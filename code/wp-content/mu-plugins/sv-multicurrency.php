@@ -7,8 +7,8 @@
  *  1. Enforces the gateway matrix per checkout currency.
  *  2. Rounds NGN prices to the nearest 100.
  *  3. Refreshes exchange rates daily from Frankfurter v2 (free, no key).
- *  4. Keeps a USD checkout fallback for CAD/EUR/GBP only while Stripe
- *     has no API keys; removes it automatically once keys are saved.
+ *  4. Keeps a USD checkout fallback for EUR/GBP until the EU/UK VAT
+ *     route is decided, and for CAD only while Stripe has no API keys.
  *  5. Provides sv_mc_convert_base() for LMS bundle/plan price displays
  *     that read raw USD meta instead of WooCommerce product prices.
  */
@@ -35,8 +35,11 @@ function sv_mc_gateway_matrix( $gateways ) {
 		'NGN' => array( 'paystack' ),
 		'USD' => array( 'paystack', 'stripe' ),
 		'CAD' => array( 'stripe' ),
-		'EUR' => array( 'stripe' ),
-		'GBP' => array( 'stripe' ),
+		// EUR/GBP: EU/UK VAT route undecided (Chris, Thu 2026-12-17) - no
+		// direct charging. Divisero fallback converts checkout to USD, so
+		// these entries only fire if the fallback is inactive: fail closed.
+		'EUR' => array(),
+		'GBP' => array(),
 	);
 	if ( ! isset( $allowed[ $currency ] ) ) {
 		return $gateways;
@@ -208,7 +211,9 @@ function sv_mc_stripe_fallback_sync() {
 		return;
 	}
 	$fallbacks = isset( $settings['fallbacks'] ) && is_array( $settings['fallbacks'] ) ? $settings['fallbacks'] : array();
-	$wanted    = $has_keys ? array() : array( 'CAD' => 'USD', 'EUR' => 'USD', 'GBP' => 'USD' );
+	// EUR/GBP keep the USD fallback until Chris decides the EU/UK VAT
+	// route (Thu 2026-12-17); CAD goes direct once Stripe keys exist.
+	$wanted    = $has_keys ? array( 'EUR' => 'USD', 'GBP' => 'USD' ) : array( 'CAD' => 'USD', 'EUR' => 'USD', 'GBP' => 'USD' );
 	$changed   = false;
 	if ( $fallbacks !== $wanted ) {
 		$settings['fallbacks'] = $wanted;
@@ -227,7 +232,8 @@ function sv_mc_stripe_fallback_sync() {
 			$diff    = false;
 			foreach ( $repo->all() as $code => $record ) {
 				if ( in_array( $code, array( 'CAD', 'EUR', 'GBP' ), true ) ) {
-					$want_checkout = $has_keys;
+					// CAD direct with keys; EUR/GBP stay display-only (VAT hold).
+					$want_checkout = ( 'CAD' === $code ) ? $has_keys : false;
 					if ( (bool) ( $record['checkout'] ?? false ) !== $want_checkout ) {
 						$record['checkout'] = $want_checkout;
 						$diff               = true;
