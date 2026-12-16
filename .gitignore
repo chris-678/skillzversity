@@ -1,0 +1,61 @@
+# Secrets — never commit
+.env
+.env.*
+*.env
+*.key
+*.pem
+*.p12
+*.pfx
+*secret*
+*credentials*
+credentials*
+wp-config.php
+wp-config-*.php
+*.sql
+*.sql.gz
+*.dump
+id_rsa*
+id_ed25519*
+*.auth
+.netrc
+
+# Backups, logs, editor files
+*.bak
+*.bak-*
+*.backup
+*.zip
+*.tar
+*.tar.gz
+*.log
+error_log
+*~
+*.swp
+.DS_Store
+
+# Media & binaries (snapshot sync is text-only; see EXCLUDED-BINARIES.md)
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.ico
+*.mp3
+*.wav
+*.mp4
+*.mov
+*.pdf
+*.woff
+*.woff2
+*.ttf
+*.otf
+*.eot
+
+# WordPress runtime data
+wp-content/uploads/
+wp-content/cache/
+wp-content/upgrade/
+tutor_import.json
+
+# Sync tooling metadata
+*.muse-github-snapshot-sync.json
+*.muse-github-snapshot-sync.json.tmp-*

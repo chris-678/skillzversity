@@ -1,0 +1,87 @@
+<p>If you are learning Excel for a data analyst role, the <strong>xlookup vs vlookup</strong> question will appear early — in practice files and probably in an interview. Both functions find a value in a table and return related information. The difference is how clearly, safely, and flexibly they do it. This guide compares them so you know what to learn first, what to keep for older files, and how to migrate formulas without breaking a workbook.</p>
+
+<h2>The short answer</h2>
+<p>Learn XLOOKUP first for new work. It defaults to an exact match, can look to the left, handles missing values cleanly, and reads clearly when a colleague opens your file. Keep VLOOKUP in your toolkit because you will still meet it in legacy workbooks, shared templates, and interview tests. A strong analyst in 2026 can write XLOOKUP confidently, read VLOOKUP without hesitation, and explain when each is appropriate.</p>
+<p>To place this skill in a wider career plan, see <a href="/how-to-become-a-data-analyst-in-2026/">how to become a data analyst in 2026</a>, then compare tools in <a href="/excel-vs-power-bi-vs-sql-what-should-a-beginner-learn-first/">Excel vs Power BI vs SQL: what should a beginner learn first</a>.</p>
+
+<h2>Syntax side by side</h2>
+<p>VLOOKUP needs a lookup value, a table, a column number, and a match type:</p>
+<p><code>=VLOOKUP(A2, $F$2:$H$100, 3, FALSE)</code></p>
+<p>This finds A2 in the first column of F2:H100 and returns the third column. FALSE means exact match. The column number is a common source of error: you must count columns, and inserting a new column can quietly change what the formula returns.</p>
+<p>XLOOKUP separates the search range from the return range:</p>
+<p><code>=XLOOKUP(A2, $F$2:$F$100, $H$2:$H$100)</code></p>
+<p>This finds A2 in F2:F100 and returns the matching value from H2:H100 — no counting, and the intent is clear. At Skillzversity, real instructors show learners how to put AI to work here too, for example explaining a formula in plain language before you check its logic yourself.</p>
+
+<h2>Exact match by default</h2>
+<p>VLOOKUP defaults to approximate match if the fourth argument is omitted or TRUE. That suits bands such as tax thresholds, but it is risky for product codes and IDs — it can return a plausible wrong answer instead of an error.</p>
+<p>XLOOKUP defaults to exact match. You choose approximate behaviour deliberately with the match mode argument. For most analyst work — joining a price to a product or a region to a store — exact match is what you want, and XLOOKUP gives it without an extra argument to forget.</p>
+
+<h2>Left lookups</h2>
+<p>VLOOKUP can only return values to the right of its lookup column. If the ID is in column C and the name you need is in column B, VLOOKUP cannot reach it without INDEX/MATCH or rearranging the table.</p>
+<p>XLOOKUP has no direction limit:</p>
+<p><code>=XLOOKUP(A2, $C$2:$C$100, $B$2:$B$100)</code></p>
+<p>The lookup and return arrays are independent, so left, right, and horizontal lookups work the same way. Real datasets rarely arrive in the column order you would choose, so this removes a frequent workaround.</p>
+
+<h2>Error handling with if_not_found</h2>
+<p>When VLOOKUP cannot find a value, it returns #N/A. A friendlier result needs a wrapper:</p>
+<p><code>=IFNA(VLOOKUP(A2, $F$2:$H$100, 3, FALSE), "Not found")</code></p>
+<p>XLOOKUP builds this in as if_not_found:</p>
+<p><code>=XLOOKUP(A2, $F$2:$F$100, $H$2:$H$100, "Not found")</code></p>
+<p>Use it thoughtfully: during cleaning, a visible #N/A helpfully flags missing keys; in a finished report, "Not found" is clearer for readers.</p>
+
+<h2>Multiple criteria</h2>
+<p>Many lookups need two conditions: the price for this product <em>in this region</em>, or the owner for this account <em>in this year</em>. VLOOKUP usually needs a helper column that joins the criteria together.</p>
+<p>XLOOKUP can combine conditions inside the lookup array:</p>
+<p><code>=XLOOKUP(1, ($F$2:$F$100=A2)*($G$2:$G$100=B2), $H$2:$H$100)</code></p>
+<p>Only rows matching both conditions become 1, and XLOOKUP finds the first 1. The logic stays in one formula, and the thinking transfers directly to Power Query and SQL joins.</p>
+
+<h2>Performance</h2>
+<p>Both are fast enough for everyday files. In larger workbooks, XLOOKUP references only the two columns it needs and can search from the last row up for the most recent match:</p>
+<p><code>=XLOOKUP(A2, $F$2:$F$100, $H$2:$H$100, "Not found", 0, -1)</code></p>
+<p>The -1 mode suits "latest price" questions. Either way, prefer bounded ranges over whole-column references in large models.</p>
+
+<h2>When VLOOKUP still appears</h2>
+<p>VLOOKUP is not obsolete. Expect it in:</p>
+<ul>
+<li><strong>Legacy workbooks</strong> built before XLOOKUP existed, especially finance and operations templates.</li>
+<li><strong>Shared files</strong> where colleagues use older Excel versions. XLOOKUP requires Microsoft 365 or Excel 2021 and later.</li>
+<li><strong>Interview tests</strong>, where employers check you can read and fix the formulas already in their files.</li>
+<li><strong>Approximate-match tasks</strong> such as commission bands, a familiar VLOOKUP pattern that XLOOKUP can also handle.</li>
+</ul>
+<p>The professional move is to understand the old formula and migrate it when the team is ready, without breaking the process around it.</p>
+
+<h2>How to migrate a VLOOKUP to XLOOKUP</h2>
+<p>Start with a typical formula:</p>
+<p><code>=VLOOKUP(A2, $F$2:$H$100, 3, FALSE)</code></p>
+<p>Keep the lookup value, A2. The lookup array is the first column of the old table, $F$2:$F$100. The return array is the column the old formula counted to: the third column of F:H is H, so $H$2:$H$100. Drop FALSE, because exact match is now the default:</p>
+<p><code>=XLOOKUP(A2, $F$2:$F$100, $H$2:$H$100)</code></p>
+<p>Test on a copy first, compare results row by row, and check former #N/A rows before migrating the full file. For guided practice, <a href="/courses/data-analysis-with-microsoft-excel/">Data Analysis with Microsoft Excel</a> ($13.99) builds these foundations, and <a href="/courses/end-to-end-data-analysis-projects-with-microsoft-excel/">End-to-End Data Analysis Projects with Microsoft Excel</a> ($24.99) applies them in complete projects.</p>
+
+<h2>Common errors</h2>
+<h3>#N/A: value not found</h3>
+<p>The value does not exist in the lookup array. Check trailing spaces, numbers stored as text, and stripped leading zeros before blaming the formula.</p>
+<h3>#REF! and shifted columns</h3>
+<p>Inserting a column inside a VLOOKUP table can shift its index and return the wrong field. XLOOKUP points directly at the return column, avoiding this trap.</p>
+<h3>#NAME? : function not recognised</h3>
+<p>If XLOOKUP returns #NAME?, the file is likely open in an unsupported Excel version, or the name is misspelled. Check the version first; for older Excel, VLOOKUP or INDEX/MATCH is the compatible choice.</p>
+<h3>Wrong results with no error</h3>
+<p>Silent errors usually come from approximate match, unsorted data, or duplicate keys. XLOOKUP's exact-match default removes one major trap, but duplicate keys still need a decision: first match, last match, or clean the reference table so keys are unique.</p>
+
+<h2>Practice exercise</h2>
+<p>Create two sheets. On Sheet1, list five product codes in column A and a region in column B. On Sheet2, build a price table with product code, region, and price — deliberately placing price to the <em>left</em> of the product code. Then:</p>
+<ul>
+<li>Write an XLOOKUP returning each price, with if_not_found showing "Check code".</li>
+<li>Extend it to match product and region together.</li>
+<li>Try the same task with VLOOKUP and note where it fails or needs a helper column.</li>
+<li>Mistype one product code and observe how each version reports the problem.</li>
+</ul>
+<p>That is the Skillzversity approach: sell careers, not courses, through real tasks with real instructors. For a broader path, the <a href="/courses/2026-data-analytics-bootcamp/">2026 Data Analytics Bootcamp</a> ($145) brings Excel together with the wider analyst toolkit.</p>
+
+<h2>Which should you learn in 2026?</h2>
+<p>Learn XLOOKUP as your default, learn to read and fix VLOOKUP, and recognise INDEX/MATCH in older files. That gives you modern, readable formulas for new work, compatibility with real business workbooks, and a confident interview answer. Then apply it: clean a messy table, join two datasets, and explain your formula in one sentence to a non-technical colleague. Browse <a href="/courses/">Skillzversity courses</a> to choose project-based training that moves you toward the analyst role you want.</p>
+
+<div class="sv-cta">
+<h3>Find your path. Build your skills.</h3>
+<p>Skillzversity sells careers, not courses. Explore project-based training with real instructors and take the next step toward the analyst role you want.</p>
+<p><a class="sv-btn" href="/courses/">Explore courses</a> <a class="sv-btn sv-btn-alt" href="/register/">Create a free account</a></p>
+</div>

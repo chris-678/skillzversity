@@ -1,0 +1,29 @@
+/* Skillzversity LMS replica — platform bundle (Integrations, Addons, Tools, What's New) */
+.sv-rp__kv{display:flex;gap:16px;align-items:baseline;padding:10px 0;border-bottom:1px solid #f0f0f1}
+.sv-rp__kv:last-of-type{border-bottom:0}
+.sv-rp__kv>span:first-child{min-width:180px;color:var(--sv-muted,#646970);font-size:13.5px}
+.sv-rp__kv strong{font-size:14.5px}
+.sv-rp__form-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.sv-rp__dropzone .dashicons-upload{font-size:34px;width:34px;height:34px;color:var(--sv-blue,#0B3DFF)}
+.sv-rp__dropzone p{margin:8px 0}
+.sv-rp__input--num{max-width:140px}
+.sv-rp__tick{color:#2ea44f}
+.sv-rp__warn{color:#dba617}
+.sv-rp__cross{color:#d63638}
+.sv-rp__hero{background:linear-gradient(135deg,#0B3DFF,#3b6bff);color:#fff;border-radius:10px;padding:34px 30px;margin-bottom:22px}
+.sv-rp__hero h2{color:#fff;margin:0 0 8px;font-size:26px}
+.sv-rp__hero p{margin:0;opacity:.92;font-size:15px}
+.sv-rp__changelog{list-style:none;margin:0;padding:0}
+.sv-rp__changelog li{padding:9px 0;border-bottom:1px solid #f0f0f1;line-height:1.55;font-size:14.5px}
+.sv-rp__changelog li:last-child{border-bottom:0}
+.sv-rp__addon-main{flex:1;min-width:0}
+.sv-rp__addon-state{font-size:13px;color:var(--sv-muted,#646970)}
+.sv-rp__addon .sv-rp__toggle input:disabled + .sv-rp__toggle-ui{opacity:.5}
+.sv-rp__search input{min-width:240px}
+.sv-rp__check{display:flex;gap:8px;align-items:flex-start;margin:10px 0;cursor:pointer}
+#svr-api-generated{background:#f4f7ff;border:1px solid var(--sv-line,#dcdcde);border-radius:8px;padding:16px;margin-top:16px}
+#svr-api-generated code{display:block;background:#fff;border:1px solid var(--sv-line,#dcdcde);border-radius:6px;padding:10px 12px;margin:6px 0 12px;word-break:break-all;font-size:13.5px}
+#svr-classroom-sync-result,#svr-classroom-result,#svr-zoom-result,#svr-meet-result{margin-top:14px}
+.sv-rp__accordion-head .dashicons{transition:transform .15s}
+.sv-rp__accordion-head[aria-expanded="true"] .dashicons{transform:rotate(180deg)}
+@media (max-width:782px){.sv-rp__kv{flex-direction:column;gap:2px}.sv-rp__kv>span:first-child{min-width:0}}

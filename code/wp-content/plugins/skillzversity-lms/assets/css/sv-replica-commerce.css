@@ -1,0 +1,117 @@
+/* Skillzversity LMS replica — commerce bundle (Orders, Subscriptions, Coupons, taxonomy) */
+
+/* ---------- Taxonomy screens (Categories / Tags) ---------- */
+body.taxonomy-sv_course_category #wpcontent,
+body.taxonomy-sv_course_tag #wpcontent { background: #f4f6fb; }
+body.taxonomy-sv_course_category .wrap > h1,
+body.taxonomy-sv_course_tag .wrap > h1 { font-size: 23px; font-weight: 600; color: #1d2327; }
+body.taxonomy-sv_course_category #col-left .form-wrap,
+body.taxonomy-sv_course_tag #col-left .form-wrap {
+  background: #fff; border: 1px solid var(--sv-line, #e3e7f0); border-radius: 10px; padding: 18px 20px;
+}
+body.taxonomy-sv_course_category #col-left .form-wrap h2,
+body.taxonomy-sv_course_tag #col-left .form-wrap h2 { margin-top: 0; font-size: 16px; }
+body.taxonomy-sv_course_category .form-field input[type="text"],
+body.taxonomy-sv_course_category .form-field textarea,
+body.taxonomy-sv_course_category .form-field select,
+body.taxonomy-sv_course_tag .form-field input[type="text"],
+body.taxonomy-sv_course_tag .form-field textarea,
+body.taxonomy-sv_course_tag .form-field select {
+  border: 1px solid #c3c4c7; border-radius: 6px; padding: 8px 10px; box-shadow: none;
+}
+body.taxonomy-sv_course_category .form-field input[type="text"]:focus,
+body.taxonomy-sv_course_category .form-field textarea:focus,
+body.taxonomy-sv_course_category .form-field select:focus,
+body.taxonomy-sv_course_tag .form-field input[type="text"]:focus,
+body.taxonomy-sv_course_tag .form-field textarea:focus,
+body.taxonomy-sv_course_tag .form-field select:focus {
+  border-color: var(--sv-blue, #0B3DFF); box-shadow: 0 0 0 1px var(--sv-blue, #0B3DFF); outline: none;
+}
+body.taxonomy-sv_course_category .button-primary,
+body.taxonomy-sv_course_tag .button-primary {
+  background: var(--sv-blue, #0B3DFF); border-color: var(--sv-blue, #0B3DFF); border-radius: 6px; box-shadow: none;
+}
+body.taxonomy-sv_course_category .wp-list-table,
+body.taxonomy-sv_course_tag .wp-list-table {
+  background: #fff; border: 1px solid var(--sv-line, #e3e7f0); border-radius: 10px; overflow: hidden; box-shadow: none;
+}
+body.taxonomy-sv_course_category .wp-list-table thead th,
+body.taxonomy-sv_course_tag .wp-list-table thead th {
+  background: #f8faff; font-weight: 600; color: #1d2327; border-bottom: 1px solid var(--sv-line, #e3e7f0);
+}
+body.taxonomy-sv_course_category .wp-list-table td,
+body.taxonomy-sv_course_tag .wp-list-table td { vertical-align: middle; }
+body.taxonomy-sv_course_category .wp-list-table .row-actions a,
+body.taxonomy-sv_course_tag .wp-list-table .row-actions a { color: var(--sv-blue, #0B3DFF); }
+body.taxonomy-sv_course_category .wp-list-table .column-name strong,
+body.taxonomy-sv_course_tag .wp-list-table .column-name strong { font-weight: 600; }
+body.taxonomy-sv_course_category .tablenav .actions select,
+body.taxonomy-sv_course_tag .tablenav .actions select { border-radius: 6px; }
+body.taxonomy-sv_course_category .tablenav .button,
+body.taxonomy-sv_course_tag .tablenav .button { border-radius: 6px; }
+.svr-term-thumb-col { width: 48px; height: 48px; object-fit: cover; border-radius: 8px; background: #eef2ff; }
+.svr-term-thumb-empty { display: inline-block; width: 48px; height: 48px; border-radius: 8px; background: #eef2ff; }
+.svr-term-thumb-preview { margin-bottom: 10px; }
+.svr-term-thumb-preview img, .svr-term-thumb-img { max-width: 120px; height: auto; border-radius: 8px; display: block; }
+.svr-term-thumb .button { margin-right: 6px; }
+
+/* ---------- Orders ---------- */
+.svr-order-item { display: flex; gap: 14px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid #f0f0f1; }
+.svr-order-item:last-child { border-bottom: 0; }
+.svr-order-item-main { flex: 1; min-width: 0; }
+.svr-order-item-price { text-align: right; font-weight: 600; white-space: nowrap; }
+.svr-note { padding: 10px 0; border-bottom: 1px solid #f0f0f1; }
+.svr-note:last-of-type { border-bottom: 0; }
+.svr-note p { margin: 0 0 4px; }
+.svr-note-form { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.svr-note-form textarea { width: 100%; border: 1px solid #c3c4c7; border-radius: 6px; padding: 8px 10px; }
+
+/* ---------- Invoice ---------- */
+.svr-invoice { background: #fff; border: 1px solid var(--sv-line, #e3e7f0); border-radius: 10px; padding: 32px; max-width: 820px; }
+.svr-invoice-head { display: flex; justify-content: space-between; gap: 24px; border-bottom: 2px solid var(--sv-blue, #0B3DFF); padding-bottom: 18px; margin-bottom: 20px; }
+.svr-invoice-head h2 { margin: 0 0 6px; font-size: 22px; }
+.svr-invoice-head p { margin: 2px 0; color: var(--sv-muted, #646970); }
+.svr-invoice-meta { text-align: right; }
+.svr-invoice-meta p { margin: 2px 0; }
+.svr-invoice-billto { margin-bottom: 20px; }
+.svr-invoice-billto h3 { margin: 0 0 6px; font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: var(--sv-muted, #646970); }
+.svr-invoice-items { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
+.svr-invoice-items th { text-align: left; background: #f8faff; padding: 10px; border-bottom: 1px solid var(--sv-line, #e3e7f0); }
+.svr-invoice-items td { padding: 10px; border-bottom: 1px solid #f0f0f1; }
+.svr-invoice-items th:last-child, .svr-invoice-items td:last-child { text-align: right; }
+.svr-invoice-totals { max-width: 360px; margin-left: auto; }
+.svr-invoice-thanks { margin-top: 24px; color: var(--sv-muted, #646970); }
+
+@media print {
+  #adminmenumain, #wpadminbar, #wpfooter, .sv-rp__head, .svr-no-print, .sv-rp__toasts, .sv-rp__notice { display: none !important; }
+  #wpcontent, #wpbody-content { margin: 0 !important; padding: 0 !important; }
+  .svr-invoice { border: 0; border-radius: 0; max-width: none; padding: 0; }
+  body { background: #fff !important; }
+}
+
+/* ---------- Subscriptions ---------- */
+.svr-sub-detail { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; padding: 6px 2px; }
+@media (max-width: 900px) { .svr-sub-detail { grid-template-columns: 1fr; } }
+.svr-sub-detail h4 { margin: 0 0 8px; font-size: 14px; }
+.svr-sub-actions { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.svr-sub-actions .svr-days { width: 76px; display: inline-block; }
+.svr-sub-status-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.svr-search-results { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; max-height: 240px; overflow: auto; }
+.svr-search-result { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--sv-line, #e3e7f0); border-radius: 8px; background: #fff; cursor: pointer; text-align: left; width: 100%; }
+.svr-search-result:hover { border-color: var(--sv-blue, #0B3DFF); }
+.svr-search-result small { color: var(--sv-muted, #646970); }
+
+/* ---------- Coupons ---------- */
+.svr-two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 900px) { .svr-two-col { grid-template-columns: 1fr; } }
+.svr-inline { display: flex; gap: 8px; }
+.svr-inline input { flex: 1; }
+.svr-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.svr-chip { display: inline-flex; align-items: center; gap: 6px; background: #eef2ff; border: 1px solid #c7d2fe; color: #1d2327; border-radius: 999px; padding: 5px 6px 5px 12px; font-size: 13px; }
+.svr-chip-remove { border: 0; background: transparent; cursor: pointer; font-size: 15px; line-height: 1; color: #646970; padding: 2px 6px; border-radius: 999px; }
+.svr-chip-remove:hover { color: var(--sv-red, #d63638); }
+.svr-items-results { display: flex; flex-direction: column; gap: 4px; max-height: 340px; overflow: auto; margin-bottom: 6px; }
+.svr-item-row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--sv-line, #e3e7f0); border-radius: 8px; cursor: pointer; }
+.svr-item-row:hover { border-color: var(--sv-blue, #0B3DFF); }
+.svr-item-row small { color: var(--sv-muted, #646970); margin-left: auto; }
+.svr-ticket-title { font-size: 16px; font-weight: 600; margin: 0 0 4px; }

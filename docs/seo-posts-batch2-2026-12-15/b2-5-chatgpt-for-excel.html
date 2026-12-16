@@ -1,0 +1,60 @@
+<p>Learning how to use ChatGPT for Excel well is less about letting a chatbot do your analysis and more about directing a fast assistant while you stay in charge of the logic. Used that way, ChatGPT for Excel can draft formulas, untangle inherited workbooks, and turn results into clear summaries — without replacing the judgement an analyst is hired for.</p>
+<p>Here are ten practical workflows, each with a prompt you can adapt. The checking habits matter as much as the formulas, alongside the core skills in our guide on <a href="/how-to-become-a-data-analyst-in-2026/">how to become a data analyst in 2026</a>.</p>
+<h2>Before you start: two habits that keep you in control</h2>
+<p>ChatGPT does not know your workbook or business rules unless you tell it, and it can sound confident while giving you a formula that is almost right.</p>
+<ul>
+<li><strong>Test on sample rows first.</strong> Run any AI-written formula on rows where you know the correct answer, checking blanks, duplicates, and text that looks like numbers, before applying it to the full column.</li>
+<li><strong>Protect sensitive data.</strong> Never paste real customer names, account numbers, salaries, or confidential figures into a public chatbot. Describe the structure instead — column names, data types, and invented example rows.</li>
+</ul>
+<p>In every prompt, state your Excel version, column layout, desired result, and rules such as “return blank instead of an error.”</p>
+<h2>1. Write and debug formulas</h2>
+<p>Describe the outcome rather than guessing the function: what each column holds, what should happen when values match, and where the result goes.</p>
+<p><code>For Microsoft 365: B has order dates, C has amounts. In D, return "Overdue" if the date is over 30 days before today and amount is over 500, otherwise "Review". Blank if B is empty.</code></p>
+<p>If a formula fails, paste it with the exact error, such as #VALUE!, and ask what each part expects — then test the fix on sample rows. For structured practice, <a href="/courses/data-analysis-with-microsoft-excel/">Data Analysis with Microsoft Excel</a> ($13.99) builds these functions step by step.</p>
+<h2>2. Explain formulas you inherited</h2>
+<p>Ask ChatGPT to break a long nested formula down in plain language and name what would break if a column moved.</p>
+<p><code>Explain this formula section by section in plain English. What does each function do, what does it assume, and where could it error? [paste formula]</code></p>
+<p>Verify the explanation against the sheet: change one input, watch the result, and confirm the behaviour matches before you rely on it.</p>
+<h2>3. Generate Power Query steps</h2>
+<p>When the same cleaning repeats weekly, Power Query beats helper columns. Let ChatGPT outline the steps while you check each preview.</p>
+<p><code>My monthly sales file has inconsistent dates, extra spaces in product names, and blank rows. List Power Query steps to clean it and load it as a table. What should I check after each step?</code></p>
+<p>Confirm row counts and a few known values after each transformation. If a step drops rows you expected to keep, fix it before moving on.</p>
+<h2>4. Clean messy text</h2>
+<p>Small suggestions save real time here: trimming spaces, fixing capitalisation, or standardising categories typed ten different ways. Describe the mess precisely; ask for one formula at a time.</p>
+<p><code>Column A has names like "  wireless  MOUSE ". Write a formula that trims extra spaces and converts the text to proper case.</code></p>
+<p>Compare the cleaned column with the original, especially names with apostrophes or acronyms proper case can mangle. Keep the original until you trust the replacement.</p>
+<h2>5. Build pivot table logic</h2>
+<p>ChatGPT cannot click through your pivot, but it can help design one: which fields go in rows, columns, and values, and how to group dates.</p>
+<p><code>I have Region, Category, Order Date, and Revenue. Design a pivot showing monthly revenue by region for 2025, with category as a filter. Which fields go where?</code></p>
+<p>Reconcile the grand total back to the source data before sharing. A neat pivot that quietly excludes blank regions is a classic source of wrong report numbers.</p>
+<h2>6. Extract patterns with regex-style logic</h2>
+<p>Combine Excel's text functions to pull codes or order numbers from longer strings. Describe the pattern, give examples, and ask for a formula that handles exceptions.</p>
+<p><code>Column A contains "Invoice INV-2041 paid". Write a formula to extract only the code after INV-. Return blank if no code is present.</code></p>
+<p>Test on rows that break the pattern, such as missing codes or extra hyphens. Pattern formulas fail quietly, returning plausible partial text, so sample checks matter most here.</p>
+<h2>7. Draft VBA snippets — with caution</h2>
+<p>ChatGPT can draft short macros for repetitive tasks. Treat every snippet as untrusted code: read it line by line, run it first on a copy, and never enable macros from a source you have not reviewed.</p>
+<p><code>Write a VBA macro that loops through every worksheet except "Summary" and pastes values only into Summary from row 2. Comment each line.</code></p>
+<p>If any line deletes data or reaches outside the workbook, pause until you understand exactly why it is there.</p>
+<h2>8. Choose the right chart</h2>
+<p>Chart choice is an analytical decision, not formatting. Describe your data, audience, and message, and ask what a chart type would emphasise or hide.</p>
+<p><code>Show monthly sign-ups for four regions over 12 months to managers. Recommend a chart type and explain what to label so the busiest region does not distort the story.</code></p>
+<p>Then check the chart against the numbers: watch for truncated axes, missing categories, and titles claiming more than the data supports.</p>
+<h2>9. Summarise insights in plain language</h2>
+<p>Once your analysis is done, let ChatGPT draft the summary — but only from numbers you have already verified. Provide the figures, comparison period, and audience.</p>
+<p><code>Verified: revenue rose from 120,000 to 138,000, Q1 to Q2, driven by Region A. Write three sentences for a manager using only these numbers. Add no causes I have not stated.</code></p>
+<p>Check the draft against your sources word by word. AI summaries can invent causes or round numbers in ways that change the meaning.</p>
+<h2>10. Create practice data</h2>
+<p>Practice data gives you rows where you know the right answer, making every other workflow safer. Ask for a table with realistic quirks.</p>
+<p><code>Create 20 rows with Customer, City, Order Date, and Amount. Include blank amounts, duplicate customers with different spellings, and two date formats.</code></p>
+<p>Test formulas there before they touch real work — also smart interview preparation. For more, see <a href="/ai-skills-for-data-analysts-practical-workflows-employers-actually-want/">AI skills for data analysts: practical workflows employers actually want</a>.</p>
+<h2>Know the limits</h2>
+<p>ChatGPT can misread a function name, suggest a feature your version lacks, or write a formula that fails on real data. It cannot take responsibility for a number in your report — that stays with you.</p>
+<p>Think of ChatGPT for Excel as a work tool you direct, not a tutor you follow. At Skillzversity, real instructors show learners how to put AI to work on real tasks while building the Excel skills underneath.</p>
+<h2>Put these workflows to work on real projects</h2>
+<p>These workflows stick fastest inside complete projects, where formulas, cleaning, pivots, and summaries must work together. <a href="/courses/end-to-end-data-analysis-projects-with-microsoft-excel/">End-to-End Data Analysis Projects with Microsoft Excel</a> ($24.99) gives you that practice, while the <a href="/courses/2026-data-analytics-bootcamp/">2026 Data Analytics Bootcamp</a> ($145) builds the broader analyst skill set.</p>
+<p>Start small: pick one workflow, test it on practice data, and verify until you trust your checks. Then browse the <a href="/courses/">Skillzversity course catalogue</a> and choose the project matching your target role.</p>
+<div class="sv-cta">
+<h3>Find your path. Build your skills.</h3>
+<p>Skillzversity sells careers, not courses. Explore project-based training with real instructors and take the next step toward the analyst role you want.</p>
+<p><a class="sv-btn" href="/courses/">Explore courses</a> <a class="sv-btn sv-btn-alt" href="/register/">Create a free account</a></p>
+</div>

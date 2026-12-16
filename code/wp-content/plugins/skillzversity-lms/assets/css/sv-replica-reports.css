@@ -1,0 +1,54 @@
+/* Skillzversity LMS replica — Reports bundle (segments 13–16) */
+
+.svr-breadcrumb{color:var(--sv-muted);font-size:13px;margin:-6px 0 14px}
+.svr-range-form{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:18px}
+.svr-range-label{display:flex;gap:8px;align-items:center;font-size:13.5px;color:var(--sv-muted)}
+.svr-range-custom{display:inline-flex;gap:8px;align-items:center}
+.svr-range-custom[hidden]{display:none}
+
+.svr-chart-head{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+.svr-chart-total{font-size:22px;font-weight:700;color:var(--sv-ink)}
+.svr-chart-card .sv-rp__chart{min-height:120px}
+
+.svr-course-head{display:flex;gap:20px;align-items:flex-start}
+.svr-course-thumb{width:150px;height:100px;object-fit:cover;border-radius:8px;border:1px solid var(--sv-line)}
+.svr-course-title{margin:0 0 6px;font-size:22px}
+
+.svr-student-head{display:flex;gap:20px;align-items:flex-start}
+.svr-student-head .sv-rp__avatar{border-radius:50%;overflow:hidden;flex:0 0 auto}
+.svr-student-meta{display:flex;gap:28px;flex-wrap:wrap;margin:8px 0}
+.svr-student-meta dt{color:var(--sv-muted);font-size:12.5px}
+.svr-student-meta dd{margin:2px 0 0;font-weight:500}
+
+.svr-progress-cell{display:inline-flex;align-items:center;gap:8px;min-width:130px}
+.svr-progress-cell .sv-rp__progress{flex:1}
+
+.svr-review-item{padding:12px 0;border-bottom:1px solid #f0f0f1}
+.svr-review-item:last-child{border-bottom:0}
+.svr-review-body{margin:6px 0 2px;color:var(--sv-ink)}
+
+.svr-item-columns{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;padding:6px 0}
+@media (max-width:900px){.svr-item-columns{grid-template-columns:1fr}}
+.svr-item-column h4{margin:0 0 8px;font-size:13.5px;color:var(--sv-muted);text-transform:uppercase;letter-spacing:.04em}
+.svr-item-check{display:flex;gap:8px;align-items:flex-start;padding:4px 0;font-size:13.5px;cursor:pointer}
+.svr-item-check input{margin-top:2px}
+
+.svr-gradebook-wrap{overflow-x:auto}
+.svr-grade-pass{color:#0b7a55;font-weight:600}
+.svr-grade-fail{color:#d92d20;font-weight:600}
+.svr-letter{display:inline-block;background:var(--sv-blue-bg);color:var(--sv-blue-deep);border-radius:6px;padding:1px 7px;font-weight:700;font-size:12.5px}
+
+.svr-settings-head{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:10px}
+.svr-settings-head .sv-rp__section-title{margin:0}
+
+.svr-account-summary{display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--sv-muted);white-space:nowrap}
+.svr-account-summary strong{color:var(--sv-ink)}
+.svr-masked{letter-spacing:2px;color:var(--sv-muted)}
+
+.svr-media-field{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}
+.svr-media-preview{width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--sv-line)}
+.svr-media-preview[hidden]{display:none}
+.svr-commission-value{width:110px;display:inline-block}
+#svr-inst-commission-type{margin-right:8px}
+.svr-field-error{border-color:#d63638 !important}
+.svr-field-error-msg{display:block;color:#d63638;font-size:12.5px;margin-top:4px}

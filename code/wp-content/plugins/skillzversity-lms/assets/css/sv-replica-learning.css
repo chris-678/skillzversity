@@ -1,0 +1,46 @@
+/* Skillzversity LMS replica — learning bundle (segments 7–12) */
+
+/* Shared bits */
+.svr-row-actions{display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap}
+.svr-linkbtn{background:none;border:0;padding:0;cursor:pointer;font-size:14px}
+.svr-linkbtn:hover{text-decoration:underline}
+.svr-sep{color:#c3c4c7}
+.svr-danger-link{color:#d63638}
+.svr-review-title{font-size:19px;margin:4px 0 16px}
+.svr-summary-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 32px}
+@media (max-width:900px){.svr-summary-grid{grid-template-columns:1fr}}
+
+/* Announcements */
+.svr-ann-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.svr-ann-head__title{margin:0 0 4px;font-size:19px}
+.svr-ann-head p{margin:0}
+.svr-ann-body{max-width:760px;line-height:1.6}
+.svr-ann-meta{margin:10px 0 0}
+
+/* Assignments */
+.svr-submission-body,.svr-instructions{background:#f8faff;border:1px solid #eef2ff;border-radius:8px;padding:14px 16px;line-height:1.6;margin-bottom:12px}
+
+/* Quiz attempts */
+.svr-mark-actions{display:inline-flex;gap:6px;flex-wrap:wrap}
+
+/* Q&A */
+.svr-qa-unread td{background:#f8faff}
+.svr-qa-states{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}
+.svr-qa-dot{width:9px;height:9px;border-radius:50%;background:#0B3DFF;display:inline-block}
+.svr-qa-star{color:#f5a623;font-size:16px;line-height:1}
+.svr-qa-post{border:1px solid #f0f0f1;border-radius:8px;padding:16px 18px;margin-bottom:14px}
+.svr-qa-post--question{background:#f8faff;border-color:#e8efff}
+.svr-qa-post--staff{border-left:3px solid #0B3DFF}
+.svr-qa-body{line-height:1.6;margin:8px 0}
+
+/* Enrol wizard */
+.svr-enroll-step1-text{font-size:16px;margin:0 0 14px}
+.svr-enroll-footer{display:flex;justify-content:flex-end;margin:6px 0 16px}
+.svr-picker-pager{display:flex;gap:8px;align-items:center;margin-top:14px;flex-wrap:wrap}
+.svr-picker-row .svr-picker-select{opacity:0;transition:opacity .12s}
+.svr-picker-row:hover .svr-picker-select,.svr-picker-row:focus-within .svr-picker-select{opacity:1}
+.svr-selected-list{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.svr-selected-list li{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#f8faff;border:1px solid #eef2ff;border-radius:8px;padding:8px 12px}
+.svr-chip-remove{border:0;background:none;font-size:18px;line-height:1;cursor:pointer;color:#57606E;padding:2px 6px}
+.svr-chip-remove:hover{color:#d63638}
+#svr-enroll-report .sv-rp__notice{margin-top:6px}

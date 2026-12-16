@@ -1,0 +1,52 @@
+/* Skillzversity Essentials — shortcode styles (loaded only when a shortcode renders) */
+.sv-btn{display:inline-block;padding:.65em 1.4em;border-radius:6px;text-decoration:none;font-weight:600;line-height:1.2;border:2px solid transparent}
+.sv-btn-primary{background:#2563eb;color:#fff}
+.sv-btn-primary:hover{background:#1d4ed8;color:#fff}
+.sv-btn-outline{background:transparent;color:#2563eb;border-color:#2563eb}
+.sv-btn-outline:hover{background:#2563eb;color:#fff}
+.sv-btn-secondary{background:#111827;color:#fff}
+.sv-btn-secondary:hover{background:#374151;color:#fff}
+.sv-columns{display:grid;gap:1.5rem;margin:1.5rem 0}
+.sv-col{min-width:0}
+@media (min-width:768px){
+.sv-columns-2{grid-template-columns:repeat(2,1fr)}
+.sv-columns-3{grid-template-columns:repeat(3,1fr)}
+.sv-columns-4{grid-template-columns:repeat(4,1fr)}
+}
+.sv-course-grid{display:grid;gap:1.25rem;margin:1.5rem 0}
+@media (min-width:640px){.sv-course-grid{grid-template-columns:repeat(2,1fr)}}
+@media (min-width:1024px){.sv-course-grid{grid-template-columns:repeat(3,1fr)}}
+.sv-course-card{border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;background:#fff}
+.sv-course-card img{width:100%;height:auto;display:block}
+.sv-course-card-body{padding:1rem}
+.sv-course-card h3{margin:.25rem 0 .5rem;font-size:1.05rem}
+.sv-course-card h3 a{color:inherit;text-decoration:none}
+.sv-course-card h3 a:hover{text-decoration:underline}
+.sv-course-excerpt{color:#4b5563;font-size:.92rem}
+.sv-testimonial{border-left:4px solid #2563eb;background:#f8fafc;padding:1rem 1.25rem;margin:1.5rem 0;border-radius:0 8px 8px 0}
+.sv-testimonial-text{font-style:italic;margin:0 0 .5rem}
+.sv-testimonial-meta{font-size:.9rem;color:#374151}
+.sv-testimonial-meta strong{color:#111827}
+.sv-divider{border:0;border-top:1px solid #e5e7eb;margin:2rem 0}
+.sv-divider-thick{border-top-width:3px}
+.sv-alert{padding:1rem 1.25rem;border-radius:8px;margin:1.25rem 0;border:1px solid}
+.sv-alert-info{background:#eff6ff;border-color:#bfdbfe;color:#1e3a5f}
+.sv-alert-success{background:#ecfdf5;border-color:#a7f3d0;color:#065f46}
+.sv-alert-warning{background:#fffbeb;border-color:#fde68a;color:#92400e}
+.sv-alert-danger{background:#fef2f2;border-color:#fecaca;color:#991b1b}
+.sv-maintenance{max-width:560px;margin:12vh auto;padding:2rem;text-align:center;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#111827}
+.sv-maintenance h1{font-size:1.8rem;margin:0 0 .75rem}
+
+/* Contact form */
+.sv-contact-form-wrap{margin:1.5rem 0}
+.sv-contact-form{display:block}
+.sv-contact-grid{display:grid;gap:1rem}
+@media(min-width:640px){.sv-contact-grid{grid-template-columns:1fr 1fr}}
+.sv-field{margin:0 0 1rem}
+.sv-field label{display:block;font-weight:650;margin:0 0 .35rem;color:var(--ink,#111827);font-size:.95rem}
+.sv-field input[type="text"],.sv-field input[type="email"],.sv-field select,.sv-field textarea{width:100%;box-sizing:border-box;padding:.8rem 1rem;border:1px solid var(--line-strong,#d8d2c4);border-radius:var(--r-md,.875rem);background:var(--surface,#fff);color:var(--ink,#111827);font:inherit;line-height:1.45}
+.sv-field input:focus,.sv-field select:focus,.sv-field textarea:focus{outline:2px solid var(--blue,#0B3DFF);outline-offset:1px;border-color:var(--blue,#0B3DFF)}
+.sv-field textarea{resize:vertical;min-height:8rem}
+.sv-hp{position:absolute!important;left:-9999px!important;width:1px;height:1px;overflow:hidden}
+.sv-contact-actions{display:flex;flex-wrap:wrap;align-items:center;gap:1rem;margin:1.25rem 0 0}
+.sv-contact-note{color:var(--muted,#5b6472);font-size:.9rem}

@@ -1,0 +1,429 @@
+=====ID 7162=====
+Privacy Policy
+privacy-policy-2
+<p><strong>Effective Date:</strong> 1st March, 2025</p>
+<p>Welcome to <strong>Skillzversity</strong>! Your privacy is important to us. This <strong>Privacy Policy</strong> explains how we collect, use, store, and protect your personal data when you use our platform.</p>
+<p>By accessing or using Skillzversity, you agree to this Privacy Policy. If you do not agree, please discontinue use of our services.</p>
+<hr />
+<h2><strong>1. Information We Collect</strong></h2>
+<p>We collect the following types of personal data when you use our platform:</p>
+<h3><strong>1.1 Information You Provide Directly</strong></h3>
+<ul>
+<li><strong>Account Information</strong> – Name, email, password, and other registration details.</li>
+<li><strong>Profile Information</strong> – Profile picture, bio, contact details, and other voluntarily provided information.</li>
+<li><strong>Payment Information</strong> – Billing details (processed securely via third-party payment processors).</li>
+<li><strong>Course Content &amp; Communications</strong> – Messages, reviews, feedback, and course interactions.</li>
+</ul>
+<h3><strong>1.2 Information We Collect Automatically</strong></h3>
+<ul>
+<li><strong>Usage Data</strong> – Device type, browser, IP address, access times, and pages visited.</li>
+<li><strong>Cookies &amp; Tracking Technologies</strong> – Cookies, pixels, and analytics tools to improve user experience.</li>
+</ul>
+<h3><strong>1.3 Information from Third Parties</strong></h3>
+<ul>
+<li><strong>Social Media Integration</strong> – If you link social media accounts, we may collect your public profile data.</li>
+<li><strong>Third-Party Payment Providers</strong> – Payment confirmation but not full card details.</li>
+</ul>
+<hr />
+<h2><strong>2. How We Use Your Information</strong></h2>
+<p>We process personal data for the following purposes:</p>
+<ul>
+<li>To <strong>provide &amp; improve our services</strong> (user accounts, course delivery, and customer support).</li>
+<li>To <strong>process payments</strong> securely via trusted third-party processors.</li>
+<li>To <strong>personalize user experience</strong> through recommendations.</li>
+<li>To <strong>communicate with users</strong> regarding updates, newsletters, and promotional emails (opt-out available).</li>
+<li>To <strong>comply with legal requirements</strong> and prevent fraud.</li>
+</ul>
+<hr />
+<h2><strong>3. How We Share Your Information</strong></h2>
+<p>Skillzversity <strong>does not sell personal data</strong>. However, we may share information in these situations:</p>
+<ul>
+<li><strong>With instructors</strong> (when you enroll in a course, your basic profile details are shared).</li>
+<li><strong>With service providers</strong> (third-party <strong>payment processors, analytics tools, and marketing partners</strong>).</li>
+<li><strong>For legal &amp; security reasons</strong> (court orders, fraud prevention).</li>
+<li><strong>With your consent</strong> (affiliates, business partners).</li>
+</ul>
+<hr />
+<h2><strong>4. Data Retention &amp; Deletion</strong></h2>
+<p>We <strong>retain personal data</strong> as long as necessary for legal, business, and operational purposes.</p>
+<ul>
+<li><strong>If you delete your account</strong>, we remove your personal data, except where legally required.</li>
+<li>Backup copies may be kept temporarily before complete deletion.</li>
+</ul>
+<p>To request <strong>data deletion</strong>, contact us at <strong>[your support email]</strong>.</p>
+<hr />
+<h2><strong>5. Cookies &amp; Tracking Technologies</strong></h2>
+<p>Skillzversity uses <strong>cookies, pixels, and tracking tools</strong> to enhance user experience.</p>
+<ul>
+<li><strong>Essential Cookies</strong> – Required for site functionality.</li>
+<li><strong>Analytics Cookies</strong> – Track user activity for improvements.</li>
+<li><strong>Advertising Cookies</strong> – Deliver relevant promotions (opt-out available).</li>
+</ul>
+<p>You can <strong>disable cookies in your browser settings</strong>, but some features may not function properly.</p>
+<p>For details, see our <strong>[Cookie Policy]</strong>.</p>
+<hr />
+<h2><strong>6. Data Security Measures</strong></h2>
+<p>We implement <strong>strong security measures</strong> to protect your personal information:</p>
+<ul>
+<li><strong>Encryption</strong> – Securing sensitive data during storage and transmission.</li>
+<li><strong>Access Controls</strong> – Limiting access to authorized personnel.</li>
+<li><strong>Monitoring &amp; Threat Prevention</strong> – Detecting fraud and cyber threats.</li>
+</ul>
+<p>If you suspect unauthorized access, please notify us immediately.</p>
+<hr />
+<h2><strong>7. Your Privacy Rights</strong></h2>
+<p>You may have <strong>legal rights</strong> over your personal data, depending on your location:</p>
+<h3><strong>7.1 Under GDPR (For EU/EEA Users)</strong></h3>
+<ul>
+<li><strong>Right to Access</strong> – Request a copy of your data.</li>
+<li><strong>Right to Rectification</strong> – Correct inaccurate or incomplete data.</li>
+<li><strong>Right to Erasure ("Right to be Forgotten")</strong> – Request deletion of personal data.</li>
+<li><strong>Right to Data Portability</strong> – Transfer data to another service.</li>
+<li><strong>Right to Object</strong> – Opt-out of data processing for marketing purposes.</li>
+</ul>
+<h3><strong>7.2 Under CCPA (For California Users)</strong></h3>
+<ul>
+<li><strong>Right to Know</strong> – Request details on personal data collected.</li>
+<li><strong>Right to Delete</strong> – Ask us to erase your data.</li>
+<li><strong>Right to Opt-Out</strong> – Decline data sales (we do not sell data).</li>
+</ul>
+<h3><strong>7.3 Under PIPEDA (For Canadian Users)</strong></h3>
+<ul>
+<li><strong>Right to Access</strong> – View and correct personal data.</li>
+<li><strong>Right to Withdraw Consent</strong> – Opt-out of certain data uses.</li>
+</ul>
+<p>To exercise these rights, email <strong>support@skillzversity.com</strong> with the subject: <strong>Privacy Request</strong>.</p>
+<hr />
+<h2><strong>8. Data Breach Response</strong></h2>
+<p>In the event of a <strong>data breach</strong>, we will:</p>
+<ol>
+<li>Investigate and contain the breach.</li>
+<li>Notify affected users if required by law.</li>
+<li>Report the breach to relevant authorities (GDPR, CCPA, PIPEDA compliance).</li>
+<li>Implement corrective actions to prevent future breaches.</li>
+</ol>
+<p>For urgent security concerns, contact <strong>support@skillzversity.com</strong> immediately.</p>
+<hr />
+<h2><strong>9. Children's Privacy</strong></h2>
+<p>Skillzversity <strong>is not intended for children under 13 years old</strong> (or under 16 in the EU).</p>
+<ul>
+<li>We do not knowingly collect personal data from minors.</li>
+<li>If we discover that a child has provided personal data, we will delete it.</li>
+<li>Parents or guardians may request removal of their child's data by contacting <strong>support@skillzversity.com</strong>.</li>
+</ul>
+<p>If you are an instructor offering courses for minors, you must comply with applicable child privacy laws.</p>
+<hr />
+<h2><strong>10. AI Usage &amp; Automated Decision-Making</strong></h2>
+<p>Skillzversity may use <strong>Artificial Intelligence (AI) and Machine Learning (ML)</strong> for:</p>
+<ul>
+<li><strong>Personalized Learning</strong> – AI-driven course recommendations.</li>
+<li><strong>Automated Grading</strong> – AI may assess quizzes or assignments.</li>
+<li><strong>Chatbots &amp; Support</strong> – AI-powered chat for instant help.</li>
+<li><strong>Content Moderation</strong> – AI may detect policy violations.</li>
+</ul>
+<h3><strong>10.1 AI &amp; Data Processing</strong></h3>
+<ul>
+<li>AI processes <strong>only necessary data</strong> for improving learning experiences.</li>
+<li>We <strong>do not use AI for fully automated decision-making</strong> that impacts users' legal rights.</li>
+<li>Users can <strong>request human review</strong> of AI-driven decisions (e.g., grading disputes).</li>
+</ul>
+<p>If you have concerns about AI processing, contact <strong>support@skillzversity.com</strong>.</p>
+<hr />
+<h2><strong>11. International Data Transfers</strong></h2>
+<p>Skillzversity operates globally, meaning personal data <strong>may be stored and processed outside your country</strong>.</p>
+<ul>
+<li>We apply <strong>adequate safeguards</strong> (e.g., Standard Contractual Clauses under GDPR) to protect transferred data.</li>
+<li>If you use Skillzversity outside your country, you <strong>consent to international data processing</strong>.</li>
+</ul>
+<hr />
+<h2><strong>12. Third-Party Links &amp; Integrations</strong></h2>
+<ul>
+<li>Skillzversity may link to <strong>third-party websites</strong> (e.g., payment gateways, social media).</li>
+<li>We <strong>are not responsible</strong> for the privacy practices of external sites.</li>
+<li>Always review third-party privacy policies before use.</li>
+</ul>
+<hr />
+<h2><strong>13. Updates to This Privacy Policy</strong></h2>
+<p>We may update this Privacy Policy periodically. If significant changes occur:</p>
+<ul>
+<li>We will notify users via <strong>email or platform announcement</strong>.</li>
+<li>Continued use after updates <strong>constitutes acceptance</strong> of the new policy.</li>
+</ul>
+<hr />
+<h2><strong>14. Contact Us</strong></h2>
+<p>For privacy-related questions or requests, reach out to us at:</p>
+<p>📧 <strong>support@skillzversity.com</strong></p>
+
+=====ID 7165=====
+Terms and Conditions
+terms-and-conditions
+<p><strong>Effective Date:</strong> 1st March, 2025</p>
+<p>Welcome to <strong>Skillzversity</strong>! These <strong>Terms and Conditions ("Terms")</strong> govern your use of our <strong>online learning platform</strong>, including our website, applications, and services (collectively, the “Platform”). By accessing or using Skillzversity, you agree to be bound by these Terms. If you do not agree, please refrain from using the Platform.</p>
+<h2><strong>1. Definitions</strong></h2>
+<ul>
+<li><strong>"Skillzversity," "we," "us,"</strong> or <strong>"our"</strong> refers to the company operating the online learning platform.</li>
+<li><strong>"User," "you," or "your"</strong> refers to any individual or entity accessing the Platform, including students, instructors, and visitors.</li>
+<li><strong>"Instructor"</strong> refers to any user who creates, uploads, or sells educational content on Skillzversity.</li>
+<li><strong>"Student"</strong> refers to any user who enrolls in courses on Skillzversity.</li>
+<li><strong>"Content"</strong> refers to all learning materials, including videos, courses, text, images, and interactive elements available on Skillzversity.</li>
+</ul>
+<hr />
+<h2><strong>2. Account Registration &amp; User Responsibilities</strong></h2>
+<h3><strong>2.1 Account Creation</strong></h3>
+<ul>
+<li>To access Skillzversity, you must <strong>create an account</strong> and provide accurate, complete information.</li>
+<li>You are responsible for maintaining the <strong>confidentiality of your login credentials</strong>.</li>
+<li>You agree not to share your account credentials with others or allow unauthorized access.</li>
+</ul>
+<h3><strong>2.2 User Conduct</strong></h3>
+<p>By using Skillzversity, you agree <strong>not to</strong>:</p>
+<ul>
+<li><strong>Violate any laws or regulations</strong>.</li>
+<li><strong>Share, resell, or distribute course content</strong> without permission.</li>
+<li><strong>Engage in fraudulent activities</strong>, such as purchasing courses with stolen payment details.</li>
+<li><strong>Harass, threaten, or abuse other users</strong> or instructors.</li>
+<li><strong>Attempt to hack, disrupt, or interfere</strong> with the Platform’s operation.</li>
+</ul>
+<p>Violation of these rules may result in <strong>account suspension or legal action</strong>.</p>
+<hr />
+<h2><strong>3. Course Enrollment &amp; License</strong></h2>
+<h3><strong>3.1 Enrollment Rights</strong></h3>
+<ul>
+<li>When you <strong>enroll in a course</strong>, Skillzversity grants you a <strong>limited, non-exclusive, non-transferable license</strong> to view and use the content for <strong>personal learning only</strong>.</li>
+<li>You <strong>do not</strong> acquire <strong>ownership</strong> of the content.</li>
+<li>Instructors retain intellectual property rights over their courses.</li>
+</ul>
+<h3><strong>3.2 Course Access</strong></h3>
+<ul>
+<li>Course access duration may be <strong>lifetime or limited</strong>, depending on the instructor’s settings.</li>
+<li>Skillzversity <strong>does not guarantee indefinite access</strong> to courses if they are removed due to policy violations or instructor requests.</li>
+</ul>
+<hr />
+<h2><strong>4. Instructor Terms &amp; Revenue Share</strong></h2>
+<h3><strong>4.1 Instructor Responsibilities</strong></h3>
+<p>By publishing courses on Skillzversity, instructors agree to:</p>
+<ul>
+<li><strong>Provide high-quality, accurate content</strong> that does not infringe on any intellectual property rights.</li>
+<li><strong>Ensure course materials are updated</strong> and relevant.</li>
+<li><strong>Comply with all laws and regulations</strong> regarding online education.</li>
+</ul>
+<h3><strong>4.2 Revenue Share &amp; Payouts</strong></h3>
+<ul>
+<li>Instructors earn a <strong>percentage of revenue</strong> from course sales, determined by our <strong>Instructor Revenue Share Policy</strong>.</li>
+<li>Skillzversity will process <strong>payouts on a regular basis</strong> (e.g., monthly) via <strong>approved payment methods</strong>.</li>
+<li>Skillzversity reserves the right to <strong>adjust commissions, with notice to instructors</strong>.</li>
+</ul>
+<hr />
+<h2><strong>5. Payment, Pricing &amp; Refund Policy</strong></h2>
+<h3><strong>5.1 Payment Methods</strong></h3>
+<ul>
+<li>Skillzversity <strong>accepts online payments</strong> through <strong>credit/debit cards, PayPal, and other third-party payment processors</strong>.</li>
+<li>All transactions are <strong>secure and encrypted</strong>.</li>
+</ul>
+<h3><strong>5.2 Pricing Policy</strong></h3>
+<ul>
+<li>Skillzversity reserves the right to <strong>adjust course prices</strong> based on promotions, market demand, and other factors.</li>
+<li>Instructors may set their own prices but must comply with our <strong>Pricing Guidelines</strong>.</li>
+</ul>
+<h3><strong>5.3 Refund Policy</strong></h3>
+<ul>
+<li>Students may request a <strong>refund within 30 days</strong> if they are unsatisfied or experience technical issues.</li>
+<li>Refunds are <strong>not</strong> available if:
+<ul>
+<li>A student <strong>completes more than 50%</strong> of the course.</li>
+<li>A student <strong>violates Skillzversity’s policies</strong>.</li>
+</ul>
+</li>
+<li>Refund requests must be made through the <strong>Refund Request Portal</strong>.</li>
+</ul>
+<hr />
+<h2><strong>6. Intellectual Property Rights</strong></h2>
+<ul>
+<li>Skillzversity and its licensors <strong>own all platform-related intellectual property</strong>, including logos, trademarks, and software.</li>
+<li>Instructors retain ownership of their course content but grant Skillzversity a <strong>license to host, distribute, and market their courses</strong>.</li>
+<li>Users may not copy, modify, or resell Skillzversity’s content without explicit permission.</li>
+</ul>
+<hr />
+<h2><strong>7. Termination &amp; Account Suspension</strong></h2>
+<h3><strong>7.1 User-Initiated Termination</strong></h3>
+<ul>
+<li>You may <strong>delete your account</strong> at any time, but Skillzversity is <strong>not obligated to provide refunds</strong> for unused courses.</li>
+</ul>
+<h3><strong>7.2 Skillzversity’s Right to Suspend or Terminate</strong></h3>
+<p>We may <strong>suspend or terminate accounts</strong> if users:</p>
+<ul>
+<li>Violate these Terms.</li>
+<li>Engage in fraudulent or harmful activities.</li>
+<li>Repeatedly infringe on intellectual property rights.</li>
+</ul>
+<p>We <strong>reserve the right</strong> to remove courses, ban users, or take legal action if necessary.</p>
+<hr />
+<h2><strong>8. Dispute Resolution &amp; Governing Law</strong></h2>
+<h3><strong>8.1 Informal Resolution</strong></h3>
+<p>We encourage users to <strong>contact our support team</strong> at <strong>[your email]</strong> to resolve disputes amicably.</p>
+<h3><strong>8.2 Arbitration Clause</strong></h3>
+<ul>
+<li>If a dispute cannot be resolved informally, it must be settled through <strong>binding arbitration</strong>.</li>
+<li>Arbitration shall be conducted under the rules of <strong>the Canadian Arbitration Association.</strong></li>
+</ul>
+<h3><strong>8.3 Governing Law</strong></h3>
+<p>These Terms shall be governed by the <strong>laws of Canada</strong>, without regard to conflict of law principles.</p>
+<hr />
+<h2><strong>9. Limitation of Liability</strong></h2>
+<ul>
+<li>Skillzversity is <strong>not liable</strong> for course content accuracy, instructor claims, or third-party actions.</li>
+<li>We are not responsible for <strong>financial losses, damages, or service interruptions</strong> beyond our control.</li>
+</ul>
+<hr />
+<h2><strong>10. Updates to These Terms</strong></h2>
+<ul>
+<li>Skillzversity may update these Terms from time to time. Continued use of the Platform after updates constitutes <strong>acceptance of the revised Terms</strong>.</li>
+</ul>
+<hr />
+<h2><strong>11. Contact Information</strong></h2>
+<p>For questions regarding these Terms, please contact us at:<br />📧 <strong>support@skillzversity.com</strong></p>
+
+=====ID 50=====
+Refund and Returns Policy
+refund_returns
+<!-- wp:paragraph -->
+<p><b>This is a sample page.</b></p>
+<!-- /wp:paragraph -->
+
+<!-- wp:heading -->
+<h2 class="wp-block-heading">Overview</h2>
+<!-- /wp:heading -->
+
+<!-- wp:paragraph -->
+<p>Our refund and returns policy lasts 30 days. If 30 days have passed since your purchase, we can’t offer you a full refund or exchange.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph -->
+<p>To be eligible for a return, your item must be unused and in the same condition that you received it. It must also be in the original packaging.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph -->
+<p>Several types of goods are exempt from being returned. Perishable goods such as food, flowers, newspapers or magazines cannot be returned. We also do not accept products that are intimate or sanitary goods, hazardous materials, or flammable liquids or gases.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph -->
+<p>Additional non-returnable items:</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:list -->
+<ul>
+<li>Gift cards</li>
+<li>Downloadable software products</li>
+<li>Some health and personal care items</li>
+</ul>
+<!-- /wp:list -->
+
+<!-- wp:paragraph -->
+<p>To complete your return, we require a receipt or proof of purchase.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph -->
+<p>Please do not send your purchase back to the manufacturer.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph -->
+<p>There are certain situations where only partial refunds are granted:</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:list -->
+<ul>
+<li>Book with obvious signs of use</li>
+<li>CD, DVD, VHS tape, software, video game, cassette tape, or vinyl record that has been opened.</li>
+<li>Any item not in its original condition, is damaged or missing parts for reasons not due to our error.</li>
+<li>Any item that is returned more than 30 days after delivery</li>
+</ul>
+<!-- /wp:list -->
+
+<!-- wp:heading -->
+<h2 class="wp-block-heading">Refunds</h2>
+<!-- /wp:heading -->
+
+<!-- wp:paragraph -->
+<p>Once your return is received and inspected, we will send you an email to notify you that we have received your returned item. We will also notify you of the approval or rejection of your refund.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph -->
+<p>If you are approved, then your refund will be processed, and a credit will automatically be applied to your credit card or original method of payment, within a certain amount of days.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:heading -->
+<h3 class="wp-block-heading">Late or missing refunds</h3>
+<!-- /wp:heading -->
+
+<!-- wp:paragraph -->
+<p>If you haven’t received a refund yet, first check your bank account again.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph -->
+<p>Then contact your credit card company, it may take some time before your refund is officially posted.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph -->
+<p>Next contact your bank. There is often some processing time before a refund is posted.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph -->
+<p>If you’ve done all of this and you still have not received your refund yet, please contact us at {email address}.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:heading -->
+<h3 class="wp-block-heading">Sale items</h3>
+<!-- /wp:heading -->
+
+<!-- wp:paragraph -->
+<p>Only regular priced items may be refunded. Sale items cannot be refunded.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:heading -->
+<h2 class="wp-block-heading">Exchanges</h2>
+<!-- /wp:heading -->
+
+<!-- wp:paragraph -->
+<p>We only replace items if they are defective or damaged. If you need to exchange it for the same item, send us an email at {email address} and send your item to: {physical address}.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:heading -->
+<h2 class="wp-block-heading">Gifts</h2>
+<!-- /wp:heading -->
+
+<!-- wp:paragraph -->
+<p>If the item was marked as a gift when purchased and shipped directly to you, you’ll receive a gift credit for the value of your return. Once the returned item is received, a gift certificate will be mailed to you.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph -->
+<p>If the item wasn’t marked as a gift when purchased, or the gift giver had the order shipped to themselves to give to you later, we will send a refund to the gift giver and they will find out about your return.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:heading -->
+<h2 class="wp-block-heading">Shipping returns</h2>
+<!-- /wp:heading -->
+
+<!-- wp:paragraph -->
+<p>To return your product, you should mail your product to: {physical address}.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph -->
+<p>You will be responsible for paying for your own shipping costs for returning your item. Shipping costs are non-refundable. If you receive a refund, the cost of return shipping will be deducted from your refund.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph -->
+<p>Depending on where you live, the time it may take for your exchanged product to reach you may vary.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph -->
+<p>If you are returning more expensive items, you may consider using a trackable shipping service or purchasing shipping insurance. We don’t guarantee that we will receive your returned item.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:heading -->
+<h2 class="wp-block-heading">Need help?</h2>
+<!-- /wp:heading -->
+
+<!-- wp:paragraph -->
+<p>Contact us at {email} for questions related to refunds and returns.</p>
+<!-- /wp:paragraph -->
+

@@ -1,0 +1,157 @@
+<p>SQL is usually tested early in a data analyst interview, and tested practically. Interviewers want clean data pulled correctly, tables joined well, results summarised clearly, and thinking explained in business terms. This guide to sql interview questions for data analysts covers 25 common questions with concise example answers and short SQL snippets for the most important ones.</p>
+
+<h2>What interviewers are really testing</h2>
+<p>Strong candidates clarify tables, state assumptions, write readable code, and check duplicates, NULLs, and date boundaries. Sketch the expected output first, test logic on a tiny example, and narrate each step as you go. If you are mapping your route into the field, see <a href="/how-to-become-a-data-analyst-in-2026/">how to become a data analyst in 2026</a> for the wider skills to build alongside SQL.</p>
+
+<h2>SQL basics: SELECT, WHERE, and ORDER BY</h2>
+
+<h3>1. What does a basic SELECT query do?</h3>
+<p>It retrieves specified columns. Name columns explicitly rather than using <code>SELECT *</code>, so your query stays clear if the schema changes.</p>
+<pre><code>SELECT customer_id, order_date, amount
+FROM orders
+WHERE amount &gt; 100
+ORDER BY order_date DESC;</code></pre>
+
+<h3>2. How does WHERE filter rows?</h3>
+<p><code>WHERE</code> filters individual rows before grouping, by status, date, or amount. Use parentheses with <code>AND</code> and <code>OR</code> so logic stays unambiguous.</p>
+
+<h3>3. What is the difference between ORDER BY and LIMIT?</h3>
+<p><code>ORDER BY</code> sorts; <code>LIMIT</code> caps rows returned. Together they answer “top N” questions. Sort first, and add a tie-breaker for stable results.</p>
+
+<h3>4. How do DISTINCT and NULL affect results?</h3>
+<p><code>DISTINCT</code> removes duplicate output rows but can hide join errors. <code>NULL</code> means missing, so test with <code>IS NULL</code>, never <code>= NULL</code>.</p>
+
+<h2>Joins: combining tables correctly</h2>
+
+<h3>5. What is the difference between INNER JOIN and LEFT JOIN?</h3>
+<p><code>INNER JOIN</code> keeps only matches. <code>LEFT JOIN</code> keeps every left-table row, with NULLs where the right table has no match.</p>
+
+<h3>6. How would you find customers who have never ordered?</h3>
+<p>Left join customers to orders and keep rows where the order key is NULL — a classic pattern worth making automatic.</p>
+<pre><code>SELECT c.customer_id, c.customer_name
+FROM customers c
+LEFT JOIN orders o
+  ON c.customer_id = o.customer_id
+WHERE o.order_id IS NULL;</code></pre>
+
+<h3>7. When would you use a SELF JOIN?</h3>
+<p>When a table relates to itself, such as pairing employees with managers. Alias the table twice so SQL treats the copies separately.</p>
+
+<h3>8. Why can a join create duplicates, and how do you check?</h3>
+<p>Non-unique keys match many rows. Count rows and distinct keys before and after joining, and confirm each table’s grain before aggregating.</p>
+
+<h2>GROUP BY and HAVING: summarising data</h2>
+
+<h3>9. What is the difference between COUNT(*) and COUNT(DISTINCT ...)?</h3>
+<p><code>COUNT(*)</code> counts rows; <code>COUNT(DISTINCT customer_id)</code> counts unique customers. “How many customers bought?” usually needs the distinct count.</p>
+
+<h3>10. How do GROUP BY and HAVING work together?</h3>
+<p><code>GROUP BY</code> forms groups for aggregates like <code>SUM</code>. <code>HAVING</code> filters groups; <code>WHERE</code> filters rows first.</p>
+<pre><code>SELECT customer_id, COUNT(*) AS order_count,
+  SUM(amount) AS total_spent
+FROM orders
+WHERE order_date &gt;= '2026-01-01'
+GROUP BY customer_id
+HAVING COUNT(*) &gt;= 3
+ORDER BY total_spent DESC;</code></pre>
+
+<h3>11. How would you find the top category by revenue?</h3>
+<p>Group by category, sum amount, sort descending, limit to one. Clarify whether refunds and cancelled orders are excluded.</p>
+
+<h3>12. Can you filter on an aggregate in WHERE?</h3>
+<p>No — <code>WHERE</code> runs before grouping. Use <code>HAVING</code>, or filter outside a CTE containing the grouped result.</p>
+
+<h2>Subqueries vs CTEs: structuring complex logic</h2>
+
+<h3>13. What is a subquery, and where can it appear?</h3>
+<p>A query nested in <code>WHERE</code>, <code>FROM</code>, or <code>SELECT</code> — for example, comparing each order with a subquery returning the average amount.</p>
+
+<h3>14. How does a CTE improve readability?</h3>
+<p>A <code>WITH</code> clause names an intermediate result, so multi-step logic reads clearly and is easier to review and debug.</p>
+<pre><code>WITH customer_totals AS (
+  SELECT customer_id, SUM(amount) AS total_spent
+  FROM orders
+  GROUP BY customer_id
+)
+SELECT customer_id, total_spent
+FROM customer_totals
+WHERE total_spent &gt; 1000
+ORDER BY total_spent DESC;</code></pre>
+
+<h3>15. When would you choose a CTE over a subquery?</h3>
+<p>For several steps, reused results, or step-by-step debugging. Keep a short subquery for one simple condition, and explain your choice.</p>
+
+<h2>Window functions: ranking and running calculations</h2>
+
+<h3>16. What does ROW_NUMBER() do?</h3>
+<p>It numbers rows uniquely within each partition, ideal for finding the latest record per customer.</p>
+<pre><code>SELECT customer_id, order_id, order_date,
+  ROW_NUMBER() OVER (
+    PARTITION BY customer_id
+    ORDER BY order_date DESC
+  ) AS rn
+FROM orders;</code></pre>
+<p>Filter <code>rn = 1</code> in an outer query to keep each customer’s most recent order.</p>
+
+<h3>17. What is the difference between RANK() and DENSE_RANK()?</h3>
+<p><code>RANK()</code> leaves gaps after ties (1, 1, 3); <code>DENSE_RANK()</code> does not (1, 1, 2). Mentioning ties sets you apart.</p>
+
+<h3>18. What does PARTITION BY do?</h3>
+<p>It groups rows for a window calculation without collapsing them, so detail rows gain a group value like share of customer spend.</p>
+
+<h3>19. How would you build a running total or compare to the previous row?</h3>
+<p>Use <code>SUM(amount) OVER (ORDER BY order_date)</code> for running totals and <code>LAG(amount)</code> to compare with the previous row.</p>
+
+<h2>Date and string functions</h2>
+
+<h3>20. How would you report revenue by month?</h3>
+<p>Format the date to month, then group and sum. MySQL uses <code>DATE_FORMAT</code>; other dialects use <code>DATE_TRUNC</code> — name yours.</p>
+<pre><code>SELECT DATE_FORMAT(order_date, '%Y-%m') AS month,
+  SUM(amount) AS revenue
+FROM orders
+GROUP BY DATE_FORMAT(order_date, '%Y-%m')
+ORDER BY month;</code></pre>
+
+<h3>21. How would you filter for the last 30 days?</h3>
+<p>Compare dates with the current date minus 30 days. Use a half-open range so boundary timestamps are never missed.</p>
+
+<h3>22. Which string functions help with messy text?</h3>
+<p><code>TRIM</code> removes spaces, <code>LOWER</code> standardises case, <code>CONCAT</code> builds labels, and <code>LIKE</code> finds partial matches.</p>
+
+<h2>Business-scenario questions</h2>
+
+<h3>23. How would you find duplicate records?</h3>
+<p>Group by columns that should be unique and keep groups counted more than once. First confirm what “duplicate” means here.</p>
+<pre><code>SELECT email, COUNT(*) AS n
+FROM customers
+GROUP BY email
+HAVING COUNT(*) &gt; 1;</code></pre>
+
+<h3>24. How would you identify repeat versus one-time customers?</h3>
+<p>Count orders per customer, label those above one as repeat buyers, then compare spend and time between orders by segment.</p>
+
+<h3>25. Revenue dropped last week. How would you investigate?</h3>
+<p>Compare daily revenue and orders with prior weeks, then split by region, channel, category, and customer type. Check missing days and cancellations too, so you separate a real business change from a data problem.</p>
+
+<h2>Interview tips that help you stand out</h2>
+<ul>
+<li><strong>Think aloud:</strong> narrate your plan and each clause.</li>
+<li><strong>Clarify the schema:</strong> ask what one row represents.</li>
+<li><strong>State assumptions:</strong> name them, then proceed confidently.</li>
+<li><strong>Handle edge cases:</strong> NULLs, duplicates, ties, date boundaries.</li>
+<li><strong>Test small:</strong> walk through a few imaginary rows.</li>
+<li><strong>Stay readable:</strong> clear aliases and CTEs for complex logic.</li>
+<li><strong>Close with meaning:</strong> state the decision your result supports.</li>
+</ul>
+<p>Put AI to work as a rehearsal partner: generate practice tables, quiz yourself on joins, or ask why duplicates appeared. Verify every suggestion and explain it yourself. Skillzversity instructors teach learners to use AI exactly that way — as a productivity tool in your hands, while real instructors show you how to apply it to genuine analyst work.</p>
+
+<h2>How to prepare in the next seven days</h2>
+<p>Spend two days on basics and joins, two on grouping and CTEs, two on window functions and dates, and one on timed business scenarios spoken aloud. Rewrite one answer from memory daily, and note the mistake you most want to avoid next time.</p>
+<p>Pair practice with structured learning: <a href="/courses/database-management-with-mysql/">Database Management with MySQL ($13.99)</a> for foundations, <a href="/courses/database-management-internship-with-sql/">Database Management Internship with SQL ($15)</a> for project-style practice, and <a href="/courses/financial-analysis-reporting-with-sql/">Financial Analysis Reporting with SQL ($14.99)</a> for reporting work. Browse our <a href="/courses/">course catalogue</a> to choose your level.</p>
+<p>Turn practice into evidence using <a href="/how-to-build-a-data-analyst-portfolio-with-excel-and-power-bi-projects/">how to build a data analyst portfolio with Excel and Power BI projects</a>. Interviewers hire people who solve problems and communicate them clearly — steady practice helps you do both.</p>
+
+<div class="sv-cta">
+<h3>Find your path. Build your skills.</h3>
+<p>Skillzversity sells careers, not courses. Explore project-based training with real instructors and take the next step toward the analyst role you want.</p>
+<p><a class="sv-btn" href="/courses/">Explore courses</a> <a class="sv-btn sv-btn-alt" href="/register/">Create a free account</a></p>
+</div>

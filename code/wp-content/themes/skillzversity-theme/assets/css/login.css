@@ -1,0 +1,101 @@
+/* Skillzversity branded login — matches theme design system */
+:root{
+  --navy:#0A1F44;--navy-2:#0E2A5C;--blue:#0B3DFF;--blue-deep:#0829B8;--orange:#FF7A00;--orange-deep:#B84E00;
+  --bg:#FBFAF6;--surface:#FFFFFF;--surface-2:#F4F1EA;--ink:#101828;--muted:#57606E;--line:#E8E3D8;--red:#D92D20;--green:#0B7A55;
+  --grad-brand:linear-gradient(120deg,#0B3DFF 0%,#1B5CFF 55%,#0070E0 100%);
+  --grad-accent:linear-gradient(120deg,#FF7A00 0%,#FF9E2C 100%);
+  --radius:14px;--radius-lg:22px;
+  --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0B1220;--surface:#111B30;--surface-2:#16233C;--ink:#F2F5FB;--muted:#A7B2C6;--line:#223254}
+}
+*{box-sizing:border-box}
+body.login{
+  font-family:var(--font);background:var(--bg);color:var(--ink);
+  margin:0;min-height:100vh;display:flex;align-items:stretch;
+}
+/* Brand panel */
+.sv-login-brand{
+  flex:0 0 44%;max-width:640px;color:#fff;position:relative;overflow:hidden;
+  background:radial-gradient(40rem 26rem at 85% -10%,rgba(27,92,255,.55),transparent 60%),radial-gradient(30rem 22rem at -10% 100%,rgba(255,122,0,.35),transparent 60%),linear-gradient(160deg,var(--navy) 0%,var(--navy-2) 60%,#081736 100%);
+  padding:clamp(2rem,5vw,4rem);display:flex;flex-direction:column;justify-content:space-between;gap:2.5rem;
+}
+.sv-login-brand .brand-lockup{display:flex;align-items:center;gap:.7rem;color:#fff;text-decoration:none;font-weight:800;font-size:1.5rem;letter-spacing:-.02em}
+.sv-login-brand .brand-lockup-img{height:54px;width:auto;display:block}
+
+.sv-login-brand h2{font-size:clamp(2rem,3.4vw,3.1rem);line-height:1.08;letter-spacing:-.03em;margin:0 0 1rem;font-weight:800}
+.sv-login-brand h2 .grad{background:linear-gradient(100deg,#7EA2FF,#38B6FF 55%,#FF9E2C);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sv-login-brand p.lede{color:#C9D6F5;font-size:1.08rem;line-height:1.6;margin:0 0 1.8rem;max-width:30rem}
+.sv-login-feats{list-style:none;margin:0;padding:0;display:grid;gap:.9rem}
+.sv-login-feats li{display:flex;gap:.7rem;align-items:flex-start;color:#E7EEFF;font-size:.98rem;line-height:1.45}
+.sv-login-feats .tick{flex:none;width:22px;height:22px;border-radius:50%;background:rgba(255,158,44,.22);display:grid;place-items:center;margin-top:.1rem}
+.sv-login-feats .tick svg{width:12px;height:12px;stroke:#FFB25E}
+.sv-login-stats{display:flex;gap:2.2rem;border-top:1px solid rgba(255,255,255,.16);padding-top:1.4rem}
+.sv-login-stats b{display:block;font-size:1.5rem;letter-spacing:-.02em}
+.sv-login-stats span{color:#A9BEEA;font-size:.82rem;text-transform:uppercase;letter-spacing:.08em}
+/* Form side */
+#login{flex:1;display:flex;flex-direction:column;justify-content:center;width:100%;max-width:480px;margin:0 auto;padding:2.2rem 1.6rem}
+/* Keep every block at natural height: the form must never shrink below its content (that clipped the Log In button out of the card on short laptop viewports). Page scrolls instead. */
+#login>*{flex-shrink:0}
+#login h1{display:none}
+.sv-login-head{margin-bottom:1.4rem}
+.sv-login-head .eyebrow{color:var(--orange-deep);font-weight:700;font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;margin:0 0 .5rem}
+.sv-login-head h2{margin:0;font-size:1.9rem;letter-spacing:-.025em;line-height:1.15}
+.sv-login-head p{color:var(--muted);margin:.5rem 0 0;line-height:1.55}
+#loginform,#registerform,#lostpasswordform,#resetpassform{
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);
+  padding:1.8rem 1.7rem 1.5rem;box-shadow:0 24px 60px -30px rgba(10,31,68,.28);margin:0;
+  flex-shrink:0;overflow:visible;
+}
+#loginform>*,#registerform>*,#lostpasswordform>*,#resetpassform>*{flex-shrink:0}
+#login form p{margin:0 0 1.05rem}
+#login label{font-size:.86rem;font-weight:650;color:var(--ink);display:block;margin-bottom:.4rem}
+#login input[type="text"],#login input[type="password"],#login input[type="email"]{
+  width:100%;font-size:1rem;padding:.78rem .95rem;border:1.5px solid var(--line);border-radius:var(--radius);
+  background:var(--surface);color:var(--ink);transition:border-color .15s,box-shadow .15s;box-shadow:none;
+}
+#login input[type="text"]:focus,#login input[type="password"]:focus,#login input[type="email"]:focus{
+  border-color:var(--blue);outline:none;box-shadow:0 0 0 4px rgba(11,61,255,.14);
+}
+#login .wp-pwd{position:relative}
+#login .button.wp-hide-pw{position:absolute;right:.4rem;top:50%;transform:translateY(-50%);background:none;border:0;color:var(--muted);cursor:pointer;padding:.4rem}
+#login .forgetmenot{display:flex;align-items:center;gap:.5rem;font-size:.9rem;color:var(--muted)}
+#login .forgetmenot input{width:17px;height:17px;accent-color:var(--blue);margin:0}
+#login .forgetmenot label{margin:0;font-weight:500}
+#login .submit{margin:1.2rem 0 .4rem}
+#login .button-primary{
+  width:100%;border:0;border-radius:999px;padding:.85rem 1.4rem;font-size:1rem;font-weight:700;color:#fff;cursor:pointer;
+  background:var(--grad-accent);box-shadow:0 12px 26px -12px rgba(255,122,0,.65);transition:transform .15s,box-shadow .15s;text-shadow:none;height:auto;line-height:1.2;
+}
+#login .button-primary:hover{transform:translateY(-1px);box-shadow:0 16px 30px -12px rgba(255,122,0,.7)}
+#login .button-primary:focus-visible{outline:3px solid rgba(11,61,255,.4);outline-offset:2px}
+#login #nav{margin:1.3rem 0 0;text-align:center;font-size:.94rem;color:var(--muted)}
+#login #nav a{color:var(--blue);font-weight:650;text-decoration:none}
+#login #nav a:hover{text-decoration:underline}
+#login #backtoblog{margin:.9rem 0 0;text-align:center}
+#login #backtoblog a{color:var(--muted);text-decoration:none;font-size:.9rem;font-weight:600}
+#login #backtoblog a:hover{color:var(--ink)}
+.login .message,.login .notice,.login #login_error{
+  border-radius:var(--radius);border:1px solid var(--line);border-left:4px solid var(--blue);
+  background:var(--surface-2);color:var(--ink);padding:.85rem 1rem;margin:0 0 1.1rem;font-size:.93rem;line-height:1.5;box-shadow:none;
+}
+.login #login_error{border-left-color:var(--red)}
+.login .message{border-left-color:var(--green)}
+.login .indicator-hint{color:var(--muted);font-size:.86rem;line-height:1.5}
+.login #pass-strength-result{border-radius:8px;border:1px solid var(--line);font-weight:650}
+.login .language-switcher{display:none}
+.sv-login-foot{margin-top:1.6rem;text-align:center;color:var(--muted);font-size:.82rem;line-height:1.6}
+.sv-login-foot a{color:var(--muted)}
+.sv-login-create{margin:.9rem 0 0;font-size:.95rem;color:var(--muted)}
+.sv-login-create a{color:var(--blue);font-weight:700;text-decoration:none}
+.sv-login-create a:hover{text-decoration:underline}
+@media (max-width:900px){
+  body.login{flex-direction:column}
+  .sv-login-brand{flex:none;max-width:none;padding:1.6rem 1.6rem 1.4rem;gap:1.2rem}
+  .sv-login-brand h2{font-size:1.7rem}
+  .sv-login-brand p.lede,.sv-login-feats,.sv-login-stats{display:none}
+  #login{justify-content:flex-start;padding-top:1.6rem}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+

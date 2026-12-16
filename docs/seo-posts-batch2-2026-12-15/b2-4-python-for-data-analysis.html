@@ -1,0 +1,105 @@
+<p>If you can sort, filter, and summarize data in Excel and write basic SQL queries, Python for data analysis is your natural next step. It does not replace those tools. It gives you a repeatable way to clean messy files, combine sources, and rerun the same analysis next week without starting over. This roadmap covers what to learn first, the pandas skills that matter most, and three projects that turn practice into proof of skill.</p>
+
+<h2>Why Learn Python After Excel and SQL Basics?</h2>
+<p>Excel is great for quick checks on small, tidy tables. SQL is great for pulling the right rows from a database. Python shines where they struggle: files with inconsistent dates, duplicate rows, and columns that need reshaping, or a cleaning process you must repeat every month.</p>
+<p>With Python, your work becomes a script instead of manual clicks. That script can be reviewed, rerun, and shared, and it handles larger datasets comfortably. It also leads naturally to automation and, later, statistics and machine learning. Still deciding your order? Our guide on <a href="/excel-vs-power-bi-vs-sql-what-should-a-beginner-learn-first/">Excel vs Power BI vs SQL: what should a beginner learn first</a> helps you sequence the foundations.</p>
+<p>In short: Excel helps you see data, SQL helps you retrieve it, and Python helps you transform and present it reproducibly.</p>
+
+<h2>Set Up: Anaconda, VS Code, and Jupyter</h2>
+<p>Keep setup simple. Most beginners do well with one of these routes:</p>
+<ul>
+<li><strong>Anaconda:</strong> Installs Python with common data libraries and Jupyter Notebook in one go, removing early installation friction.</li>
+<li><strong>VS Code:</strong> A free editor with strong Python support, good for scripts and organized project folders.</li>
+<li><strong>Jupyter Notebook:</strong> Runs code in small cells with immediate results, ideal for exploration and explaining your steps.</li>
+</ul>
+<p>A practical combination is Anaconda for installation, Jupyter for exploration, and VS Code for longer scripts. Create a folder per project and keep raw data, notebooks, and outputs separate. Then confirm everything works:</p>
+<pre><code>import pandas as pd
+print(pd.__version__)</code></pre>
+<p>If that runs without error, you are ready to load data.</p>
+
+<h2>Core Python Syntax Analysts Actually Need</h2>
+<p>You do not need all of Python before analyzing data. Focus on the building blocks you will use daily:</p>
+<ul>
+<li><strong>Variables and types:</strong> Numbers, strings, lists, and dictionaries.</li>
+<li><strong>Conditionals:</strong> <code>if</code>, <code>elif</code>, and <code>else</code> for applying rules.</li>
+<li><strong>Loops:</strong> Repeating an action across files or columns.</li>
+<li><strong>Functions:</strong> Wrapping repeated steps into reusable code.</li>
+<li><strong>String methods:</strong> Trimming spaces and standardizing text.</li>
+</ul>
+<pre><code>def clean_label(text):
+    return text.strip().title()</code></pre>
+<p>Learn these well enough to write simple code confidently, then move into pandas and deepen your Python as projects demand it. Our <a href="/courses/data-analysis-with-python-programming/">Data Analysis with Python Programming course ($14.99)</a> follows this analyst-first sequence, with real instructors applying each concept to data tasks.</p>
+
+<h2>Pandas Essentials: Five Moves You Will Use Constantly</h2>
+<p>Pandas represents a table as a DataFrame you can inspect, filter, and transform. Master these five moves and you can handle much of everyday analysis.</p>
+<h3>1. Load with read_csv</h3>
+<pre><code>df = pd.read_csv("sales.csv")
+df.head()</code></pre>
+<p>Always check rows, columns, and types with <code>df.info()</code> and <code>df.describe()</code> first.</p>
+<h3>2. Filter rows</h3>
+<pre><code>recent = df[df["order_date"] &gt;= "2026-01-01"]</code></pre>
+<h3>3. Summarize with groupby</h3>
+<pre><code>by_region = df.groupby("region")["amount"].sum()</code></pre>
+<p>This answers questions like revenue by region or orders by month.</p>
+<h3>4. Combine with merge</h3>
+<pre><code>merged = pd.merge(orders, customers, on="customer_id", how="left")</code></pre>
+<p><code>merge</code> joins tables on a shared key, like a SQL join you can rerun.</p>
+<h3>5. Reshape with pivot_table</h3>
+<pre><code>summary = df.pivot_table(values="amount", index="region", columns="month", aggfunc="sum")</code></pre>
+<p>Practice these until they feel automatic. They are the working core of python for data analysis, and every project below uses them.</p>
+
+<h2>Cleaning Messy Data</h2>
+<p>Real data brings missing values, duplicates, inconsistent spellings, numbers stored as text, and mixed date formats. Cleaning is a core analyst skill, and pandas makes it systematic:</p>
+<ul>
+<li>Find gaps with <code>df.isna().sum()</code>, then fill, flag, or drop based on meaning.</li>
+<li>Remove duplicates with <code>df.drop_duplicates()</code>.</li>
+<li>Standardize text with <code>.str.strip()</code> and <code>.str.lower()</code> so variants become one category.</li>
+<li>Convert types with <code>pd.to_numeric()</code> and <code>pd.to_datetime()</code>.</li>
+<li>Document each decision so others can follow your reasoning.</li>
+</ul>
+<p>One rule prevents most disasters: never overwrite your raw file. Clean a copy and save it separately, so you can always restart from the original.</p>
+
+<h2>Matplotlib Basics: Charts That Answer Questions</h2>
+<p>A good chart is an answer made visible, not decoration. Matplotlib covers what analysts need most: bar charts for comparing categories, line charts for trends over time, histograms for distributions, and scatter plots for relationships between two numeric variables.</p>
+<pre><code>by_region.plot(kind="bar", title="Revenue by Region")
+plt.show()</code></pre>
+<p>Label both axes, title the chart with its takeaway, and remove clutter. If a stakeholder cannot grasp it in seconds, simplify it.</p>
+
+<h2>Three Beginner Projects</h2>
+<h3>Project 1: Sales analysis</h3>
+<p>Clean a sales dataset, calculate revenue by month and region, find top products, chart the trend, and write three insights. This practices <code>read_csv</code>, filtering, <code>groupby</code>, and charts.</p>
+<h3>Project 2: Survey cleanup</h3>
+<p>Standardize messy survey categories, handle missing responses thoughtfully, and summarize counts with a pivot table. This teaches the cleaning work real analyst jobs require weekly.</p>
+<h3>Project 3: Public dataset EDA</h3>
+<p>Pick a public dataset you care about. Describe it, check distributions, compare groups, and ask your own questions. Write up what you found and what you would test next. Because the questions are yours, this project best resembles portfolio work.</p>
+<p>Want guided practice? The <a href="/courses/2026-data-analytics-bootcamp/">2026 Data Analytics Bootcamp ($145)</a> walks through the full workflow with instructor feedback, and the <a href="/courses/">Skillzversity course catalog</a> lets you compare paths first.</p>
+
+<h2>Honest Timeline Ranges</h2>
+<p>Timelines depend on your starting point and practice time, so treat these as planning ranges, not promises:</p>
+<ul>
+<li><strong>Setup and core syntax:</strong> about 1 to 2 weeks of short, regular sessions.</li>
+<li><strong>Pandas and cleaning:</strong> about 3 to 5 weeks with real, messy files.</li>
+<li><strong>Charts and first projects:</strong> about 3 to 4 weeks, overlapping the stage above.</li>
+<li><strong>Portfolio-ready EDA:</strong> about 2 to 3 more weeks done carefully.</li>
+</ul>
+<p>Many beginners practicing a few focused hours weekly can finish in roughly two to three months. For the wider career picture, see <a href="/how-to-become-a-data-analyst-in-2026/">how to become a data analyst in 2026</a>.</p>
+
+<h2>Mistakes to Avoid</h2>
+<ul>
+<li><strong>Skipping inspection:</strong> Analyzing before checking types and missing values builds confident answers on broken data.</li>
+<li><strong>Copying code you cannot explain:</strong> Employers notice this quickly in interviews.</li>
+<li><strong>Dropping rows casually:</strong> You can quietly delete an entire customer group. Decide, document, then act.</li>
+<li><strong>Chasing advanced topics too early:</strong> Strong pandas and cleaning skills get you hired sooner than machine learning.</li>
+<li><strong>Never finishing:</strong> Three completed, written-up projects beat ten abandoned notebooks.</li>
+</ul>
+
+<h2>When Python Beats Excel, and Vice Versa</h2>
+<p>Choose Python when a task repeats, data is large or messy, several files must combine, or you need an auditable script. Choose Excel when data is small, the question is quick and one-off, a stakeholder must edit assumptions directly, or you are sanity-checking by eye.</p>
+<p>Strong analysts pick the right tool for the job rather than pledging loyalty to one. If your spreadsheet foundations need work first, our <a href="/courses/data-analysis-with-microsoft-excel/">Data Analysis with Microsoft Excel course ($13.99)</a> builds the skills that make Python easier to learn.</p>
+<p>Python for data analysis is learnable in stages: set up, learn analyst syntax, master the five pandas moves, clean carefully, chart clearly, and prove it with projects. At Skillzversity, real instructors show you how to put these tools, including AI assistants for drafting and debugging code, to work on practical tasks, so you build career-ready skill. Start with one dataset this week and move closer to the analyst role you want.</p>
+
+<div class="sv-cta">
+<h3>Find your path. Build your skills.</h3>
+<p>Skillzversity sells careers, not courses. Explore project-based training with real instructors and take the next step toward the analyst role you want.</p>
+<p><a class="sv-btn" href="/courses/">Explore courses</a> <a class="sv-btn sv-btn-alt" href="/register/">Create a free account</a></p>
+</div>

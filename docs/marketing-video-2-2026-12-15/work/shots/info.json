@@ -1,0 +1,47 @@
+{
+  "theme_toggle": {
+    "x": 1078.5,
+    "y": 14.703125,
+    "w": 41.59375,
+    "h": 41.59375
+  },
+  "chat_btn": {
+    "x": 1230.21875,
+    "y": 842,
+    "w": 191.78125,
+    "h": 40
+  },
+  "excel_card": {
+    "x": 945,
+    "y": 1977.90625,
+    "w": 398,
+    "h": 223.875
+  },
+  "learn_y": 870.875,
+  "theme_toggle_dark": {
+    "x": 1078.5,
+    "y": 14.703125,
+    "w": 41.59375,
+    "h": 41.59375
+  },
+  "chat_reply": "Welcome to Skillzversity! We help you learn the skills the future pays for with practical, project-based courses taught by real instructors. \n\nA great place to start your data analytics journey is with our comprehensive [2026 Data Analytics Bootcamp (Certificate Access)](https://skillzversity.com/courses/2026-data-analytics-bootcamp/) for $145.00, or you can build fundamental spreadsheet skills with [Data Analysis with Microsoft Excel](https://skillzversity.com/courses/data-analysis-with-microsoft-excel/) for $13.99. \n\nTo get started, create a free account at https://skillzversity.com/register/ so you can enroll and unlock your first lessons!",
+  "chat_panel": {
+    "x": 1042,
+    "y": 282,
+    "w": 380,
+    "h": 540
+  },
+  "chat_link": {
+    "x": 1070,
+    "y": 454.546875,
+    "w": 275.125,
+    "h": 37,
+    "href": "https://skillzversity.com/courses/2026-data-analytics-bootcamp/"
+  },
+  "menu_btn": {
+    "x": 333.203125,
+    "y": 17.09375,
+    "w": 36.796875,
+    "h": 36.796875
+  }
+}

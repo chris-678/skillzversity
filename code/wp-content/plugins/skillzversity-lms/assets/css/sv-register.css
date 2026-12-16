@@ -1,0 +1,31 @@
+/* Skillzversity registration form — loaded only on the register page. */
+.sv-reg-hp{position:absolute!important;left:-9999px!important;width:1px;height:1px;overflow:hidden}
+.sv-register-form{position:relative}
+.sv-reg-names{display:grid;grid-template-columns:1fr 1fr;gap:.9rem}
+@media (max-width:520px){.sv-reg-names{grid-template-columns:1fr}}
+.sv-reg-field{margin-bottom:var(--s-2)}
+.sv-reg-field label{font-weight:650}
+.sv-reg-error{display:block;color:#D92D20;font-size:var(--step--2);font-weight:600;margin-top:.35rem}
+.sv-reg-hint{display:block;color:var(--muted);font-size:var(--step--2);margin-top:.35rem;line-height:1.5}
+.sv-reg-field input[aria-invalid="true"]{border-color:#D92D20;box-shadow:0 0 0 4px rgba(217,45,32,.12)}
+.sv-reg-passwrap{position:relative;display:block}
+.sv-reg-passwrap input{padding-right:3rem}
+.sv-reg-toggle{position:absolute;right:.35rem;top:50%;transform:translateY(-50%);background:none;border:0;color:var(--muted);cursor:pointer;padding:.45rem;display:grid;place-items:center;border-radius:8px}
+.sv-reg-toggle:hover{color:var(--ink)}
+.sv-reg-toggle:focus-visible{outline:3px solid rgba(11,61,255,.4);outline-offset:1px}
+.sv-reg-toggle svg{width:1.15rem;height:1.15rem}
+.sv-reg-toggle[aria-pressed="true"]{color:var(--blue)}
+.sv-reg-intent{border:0;padding:0;margin:0 0 var(--s-2)}
+.sv-reg-intent legend{font-weight:650;font-size:var(--step--1);margin-bottom:.5rem;padding:0}
+.sv-reg-pills{display:flex;gap:.6rem}
+.sv-reg-pill{flex:1;cursor:pointer;margin:0}
+.sv-reg-pill input{position:absolute;opacity:0;width:1px;height:1px}
+.sv-reg-pill span{display:flex;align-items:center;justify-content:center;gap:.45rem;padding:.7rem 1rem;border:1px solid var(--line-strong);border-radius:var(--r-pill,999px);background:var(--surface);font-weight:650;font-size:var(--step--1);color:var(--ink);transition:border-color var(--t-fast,.15s),background var(--t-fast,.15s),color var(--t-fast,.15s)}
+.sv-reg-pill:hover span{border-color:var(--blue)}
+.sv-reg-pill input:checked+span{background:var(--blue);border-color:var(--blue);color:#fff;box-shadow:0 8px 20px -10px rgba(11,61,255,.6)}
+.sv-reg-pill input:focus-visible+span{outline:3px solid rgba(11,61,255,.4);outline-offset:2px}
+.sv-reg-submit{margin-top:var(--s-3)}
+.sv-reg-terms{text-align:center;color:var(--muted);font-size:var(--step--2);line-height:1.6;margin-top:.8rem}
+.sv-reg-terms a{font-weight:600}
+.sv-reg-social{margin-top:var(--s-3)}
+.sv-reg-loginlink{justify-content:center;text-align:center}

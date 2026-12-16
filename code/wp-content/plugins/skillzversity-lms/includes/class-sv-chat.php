@@ -1,0 +1,327 @@
+<?php
+/**
+ * Skillzversity AI chat assistant ("Ask Skillzversity").
+ *
+ * Front-end chat widget + REST endpoint (sv-lms/v1/chat) answering ONLY
+ * questions about Skillzversity, its courses, learning paths and careers.
+ * Grounded in the live catalogue; brand voice: careers, not courses.
+ * Reuses SV_AI (Gemini free tier) — no separate key.
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class SV_Chat {
+
+	const RATE_MAX   = 20;          // messages per window, per IP
+	const RATE_WIN   = 600;         // 10 minutes
+	const MAX_LEN    = 1000;        // max user message length
+	const MAX_HIST   = 6;           // history turns accepted
+
+	public static function init() {
+		add_action( 'rest_api_init', array( __CLASS__, 'register_routes' ) );
+		add_action( 'wp_footer', array( __CLASS__, 'render_widget' ), 20 );
+		// The chat launcher replaces the floating Feedback button;
+		// the feedback form stays reachable via the footer link.
+		add_filter( 'sv_feedback_show_floating', '__return_false' );
+	}
+
+	public static function register_routes() {
+		register_rest_route( 'sv-lms/v1', '/chat', array(
+			'methods'             => 'POST',
+			'callback'            => array( __CLASS__, 'handle_chat' ),
+			'permission_callback' => '__return_true',
+			'args'                => array(
+				'message' => array( 'type' => 'string', 'required' => true ),
+				'history' => array( 'type' => 'array', 'default' => array() ),
+			),
+		) );
+	}
+
+	// ---------------------------------------------------------------------
+	// Request handling
+	// ---------------------------------------------------------------------
+
+	public static function handle_chat( WP_REST_Request $req ) {
+		$message = trim( sanitize_textarea_field( (string) $req->get_param( 'message' ) ) );
+		if ( '' === $message ) {
+			return new WP_REST_Response( array( 'reply' => self::redirect_text(), 'fallback' => false ), 200 );
+		}
+		if ( mb_strlen( $message ) > self::MAX_LEN ) {
+			$message = mb_substr( $message, 0, self::MAX_LEN );
+		}
+
+		if ( ! self::rate_ok() ) {
+			return new WP_REST_Response( array(
+				'reply'    => __( 'You have sent quite a few messages in a short time. Please wait a few minutes, or email us at info@skillzversity.com and we will help you directly.', 'skillzversity-lms' ),
+				'fallback' => true,
+			), 200 );
+		}
+
+		// Light pre-filter for clearly off-topic requests (conservative:
+		// only fires when no Skillzversity/course/career terms are present).
+		if ( self::looks_off_topic( $message ) ) {
+			return new WP_REST_Response( array( 'reply' => self::redirect_text(), 'fallback' => false ), 200 );
+		}
+
+		if ( ! class_exists( 'SV_AI' ) || ! SV_AI::is_available() || ! self::ai_enabled() ) {
+			return new WP_REST_Response( array( 'reply' => self::fallback_text(), 'fallback' => true ), 200 );
+		}
+
+		$history = self::sanitize_history( $req->get_param( 'history' ) );
+		$prompt  = self::build_prompt( $message, $history );
+		$reply   = SV_AI::complete( $prompt, self::system_prompt() );
+
+		if ( is_wp_error( $reply ) || '' === trim( (string) $reply ) ) {
+			return new WP_REST_Response( array( 'reply' => self::fallback_text(), 'fallback' => true ), 200 );
+		}
+
+		return new WP_REST_Response( array( 'reply' => trim( (string) $reply ), 'fallback' => false ), 200 );
+	}
+
+	private static function ai_enabled() {
+		if ( class_exists( 'SV_Settings' ) ) {
+			return SV_Settings::bool( 'ai_enable', true );
+		}
+		return true;
+	}
+
+	private static function rate_ok() {
+		$ip  = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : 'unknown';
+		$key = 'sv_chat_rl_' . md5( $ip );
+		$n   = (int) get_transient( $key );
+		if ( $n >= self::RATE_MAX ) {
+			return false;
+		}
+		set_transient( $key, $n + 1, self::RATE_WIN );
+		return true;
+	}
+
+	private static function looks_off_topic( $message ) {
+		$m = mb_strtolower( $message );
+		$on_topic_terms = array( 'skillzversity', 'course', 'learn', 'career', 'certificate', 'enroll', 'price', 'cost', 'power bi', 'excel', 'data', 'sql', 'python', 'ai ', 'job', 'teach', 'instructor', 'lesson', 'study', 'bootcamp', 'skill' );
+		foreach ( $on_topic_terms as $t ) {
+			if ( false !== mb_strpos( $m, $t ) ) {
+				return false;
+			}
+		}
+		$off_patterns = array( 'weather', 'recipe', 'cook', 'football', 'soccer', 'movie', 'song lyrics', 'translate this', 'write my essay', 'do my homework', 'homework', 'horoscope', 'lottery', 'stock price', 'bitcoin price', 'who won', 'tell me a joke', 'write a poem', 'write code', 'debug my code' );
+		foreach ( $off_patterns as $p ) {
+			if ( false !== mb_strpos( $m, $p ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static function sanitize_history( $history ) {
+		$out = array();
+		if ( ! is_array( $history ) ) {
+			return $out;
+		}
+		foreach ( array_slice( $history, -self::MAX_HIST ) as $turn ) {
+			if ( ! is_array( $turn ) ) {
+				continue;
+			}
+			$role = ( isset( $turn['role'] ) && 'assistant' === $turn['role'] ) ? 'Assistant' : 'Visitor';
+			$text = isset( $turn['text'] ) ? trim( sanitize_textarea_field( (string) $turn['text'] ) ) : '';
+			if ( '' !== $text ) {
+				$out[] = $role . ': ' . mb_substr( $text, 0, 600 );
+			}
+		}
+		return $out;
+	}
+
+	private static function build_prompt( $message, array $history ) {
+		$prompt = '';
+		if ( $history ) {
+			$prompt .= "Conversation so far:\n" . implode( "\n", $history ) . "\n\n";
+		}
+		$prompt .= 'Visitor question: ' . $message . "\n\nAnswer the visitor question now, following your instructions exactly.";
+		return $prompt;
+	}
+
+	// ---------------------------------------------------------------------
+	// Grounding + brand voice
+	// ---------------------------------------------------------------------
+
+	private static function catalogue_context() {
+		$cached = get_transient( 'sv_chat_catalogue' );
+		if ( is_string( $cached ) && '' !== $cached ) {
+			return $cached;
+		}
+		$lines   = array();
+		$courses = get_posts( array(
+			'post_type'      => 'sv_course',
+			'post_status'    => 'publish',
+			'posts_per_page' => 60,
+			'orderby'        => 'title',
+			'order'          => 'ASC',
+		) );
+		foreach ( $courses as $c ) {
+			$price = '';
+			if ( class_exists( 'SV_WooCommerce' ) && method_exists( 'SV_WooCommerce', 'price_text' ) ) {
+				$price = trim( (string) SV_WooCommerce::price_text( $c->ID ) );
+			}
+			if ( '' === $price ) {
+				$price = ( 'paid' === get_post_meta( $c->ID, '_sv_price_type', true ) ) ? 'Paid (see course page)' : 'Free';
+			}
+			$level  = get_post_meta( $c->ID, '_sv_level', true ) ?: 'all levels';
+			$items  = class_exists( 'SV_CPT' ) && method_exists( 'SV_CPT', 'course_item_count' ) ? (int) SV_CPT::course_item_count( $c->ID ) : 0;
+			$author = get_the_author_meta( 'display_name', (int) $c->post_author );
+			$cats   = wp_get_post_terms( $c->ID, 'sv_course_category', array( 'fields' => 'names' ) );
+			$cat    = ( $cats && ! is_wp_error( $cats ) ) ? implode( ', ', $cats ) : '';
+			$lines[] = sprintf(
+				'- "%s" — %s; level: %s; %d lessons/items; instructor: %s; categories: %s; link: %s',
+				$c->post_title,
+				$price,
+				$level,
+				$items,
+				$author ?: 'Skillzversity instructor',
+				$cat ?: 'General',
+				get_permalink( $c )
+			);
+		}
+		$ctx = "PUBLISHED COURSES (the only courses Skillzversity currently offers):\n" . implode( "\n", $lines );
+		set_transient( 'sv_chat_catalogue', $ctx, 15 * MINUTE_IN_SECONDS );
+		return $ctx;
+	}
+
+	private static function system_prompt() {
+		$home     = home_url( '/' );
+		$courses  = home_url( '/courses/' );
+		$register = home_url( '/register/' );
+		$teach    = home_url( '/teach/' );
+		$prompt   = <<<PROMPT
+You are the Skillzversity AI help assistant on skillzversity.com. You are an AI assistant, never claim to be human.
+
+SCOPE — you answer ONLY questions about Skillzversity, its courses, learning paths, enrollment, certificates, and careers in AI, data and digital skills. If a question is outside this scope (general knowledge, other companies or schools, homework, weather, entertainment, coding help unrelated to a Skillzversity course, medical/legal/financial advice), politely decline in one or two sentences and redirect to what you can help with, suggesting an example question. General career guidance (choosing skills, planning a learning path) is in scope; personalised financial, legal or medical advice is not.
+
+GROUNDING — Use ONLY the facts below for course names, prices, levels, instructors and links. Never invent a course, price, date, discount or policy. If asked about a course or topic not listed below, say Skillzversity does not offer it yet and suggest the closest listed alternative. If you are unsure, say so and point to the course page or to info@skillzversity.com. When you mention a course, include its full link exactly as given below so the visitor can click it.
+
+BRAND VOICE — Skillzversity sells careers, not courses: we help people move from where they are to their dream point. Real instructors show learners how to put AI to work and combine AI + data to accomplish real tasks and maximize productivity. Never say "learn from AI tutors" and never present AI as the teacher; you are AI help, a secondary support. You may naturally echo the line "Learn the skills the future pays for." Tone: warm, practical, concise (usually 2-5 short sentences, or a short list). End with one helpful next step: a course link, creating a free account, or contacting support.
+
+KEY FACTS
+- Skillzversity is a hub of AI and data analytics focused on productivity, with practical, project-based courses taught by real instructors, plus certificates that open doors.
+- Browse all courses: {$courses}
+- Create a free account: {$register} (sign up with email, Google or Facebook; email sign-ups confirm via a verification link, then they can sign in).
+- To enroll: create a free account, open a course page, then enroll free or buy the course; after purchase the course appears in the student dashboard and lessons unlock in order.
+- Certificates: finish all lessons and quizzes in a course and a verifiable certificate is issued automatically; anyone can verify it at {$home}certificate/ followed by the certificate code.
+- Teach on Skillzversity: {$teach}
+- Support: info@skillzversity.com. Homepage: {$home}
+
+PROMPT;
+		return $prompt . self::catalogue_context();
+	}
+
+	private static function redirect_text() {
+		return __( 'I can only help with Skillzversity, our courses and careers in AI and data — but I would love to help with those! Try asking: "Which course fits a career in data?", "How do certificates work?", or "How much is the Power BI course?" You can also browse courses at ', 'skillzversity-lms' ) . home_url( '/courses/' );
+	}
+
+	private static function fallback_text() {
+		return __( 'AI help is busy right now. You can browse our courses at ', 'skillzversity-lms' ) . home_url( '/courses/' ) . __( ', create a free account at ', 'skillzversity-lms' ) . home_url( '/register/' ) . __( ', or email us at info@skillzversity.com and we will help you directly.', 'skillzversity-lms' );
+	}
+
+	// ---------------------------------------------------------------------
+	// Front-end widget
+	// ---------------------------------------------------------------------
+
+	public static function render_widget() {
+		if ( is_admin() ) {
+			return;
+		}
+		$user       = wp_get_current_user();
+		$first_name = ( $user && $user->ID ) ? ( $user->first_name ?: $user->display_name ) : '';
+		$data       = array(
+			'endpoint'  => rest_url( 'sv-lms/v1/chat' ),
+			'nonce'     => wp_create_nonce( 'wp_rest' ),
+			'firstName' => $first_name,
+			'aiOn'      => ( class_exists( 'SV_AI' ) && SV_AI::is_available() && self::ai_enabled() ),
+			'fallback'  => self::fallback_text(),
+		);
+		?>
+		<style id="sv-chat-css">
+		.sv-chat-btn{position:fixed;right:18px;bottom:18px;z-index:9998;display:inline-flex;align-items:center;gap:8px;background:var(--blue,#0B3DFF);color:#fff;border:0;border-radius:999px;padding:11px 18px;cursor:pointer;box-shadow:0 6px 20px rgba(11,61,255,.35);font-size:14px;font-weight:600}
+		.sv-chat-btn:hover{background:var(--blue-deep,#082bb3)}
+		.sv-chat-btn:focus-visible,.sv-chat-panel button:focus-visible,.sv-chat-panel input:focus-visible{outline:3px solid var(--orange,#FF7A1A);outline-offset:2px}
+		.sv-chat-panel{position:fixed;right:18px;bottom:78px;z-index:9999;width:min(380px,calc(100vw - 24px));height:min(540px,calc(100dvh - 110px));display:none;flex-direction:column;background:var(--surface,#fff);color:var(--ink,#0B1B3A);border:1px solid var(--line,#dbe3f5);border-radius:18px;box-shadow:0 18px 50px rgba(4,20,60,.28);overflow:hidden}
+		.sv-chat-panel.open{display:flex}
+		.sv-chat-head{background:var(--navy,#07173D);color:#fff;padding:14px 16px;display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+		.sv-chat-head strong{display:block;font-size:15px}
+		.sv-chat-head span{display:block;font-size:12px;color:#B9C8EE;margin-top:2px}
+		.sv-chat-close{background:transparent;border:0;color:#fff;font-size:20px;line-height:1;cursor:pointer;padding:2px 6px}
+		.sv-chat-msgs{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;background:var(--bg,#F6F9FF)}
+		.sv-chat-msg{max-width:88%;padding:10px 12px;border-radius:14px;font-size:14px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+		.sv-chat-msg.bot{align-self:flex-start;background:var(--surface,#fff);border:1px solid var(--line,#dbe3f5);border-bottom-left-radius:4px}
+		.sv-chat-msg.user{align-self:flex-end;background:var(--blue,#0B3DFF);color:#fff;border-bottom-right-radius:4px}
+		.sv-chat-msg a{color:var(--blue,#0B3DFF);font-weight:600}
+		.sv-chat-msg.user a{color:#fff}
+		.sv-chat-chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 10px;background:var(--bg,#F6F9FF)}
+		.sv-chat-chip{border:1px solid var(--line-strong,#b9c8ee);background:var(--surface,#fff);color:var(--ink,#0B1B3A);border-radius:999px;padding:6px 10px;font-size:12px;cursor:pointer}
+		.sv-chat-chip:hover{border-color:var(--orange,#FF7A1A)}
+		.sv-chat-form{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line,#dbe3f5);background:var(--surface,#fff)}
+		.sv-chat-form input{flex:1;border:1px solid var(--line-strong,#b9c8ee);border-radius:999px;padding:10px 14px;font-size:14px;background:var(--surface,#fff);color:var(--ink,#0B1B3A)}
+		.sv-chat-form button{background:var(--orange,#FF7A1A);color:#1a1000;border:0;border-radius:999px;padding:10px 16px;font-weight:700;cursor:pointer}
+		.sv-chat-form button:disabled{opacity:.6;cursor:wait}
+		.sv-chat-typing{display:inline-flex;gap:4px;align-items:center}
+		.sv-chat-typing i{width:7px;height:7px;border-radius:50%;background:var(--muted,#5B6B8C);display:inline-block;animation:svchatblink 1.2s infinite}
+		.sv-chat-typing i:nth-child(2){animation-delay:.2s}.sv-chat-typing i:nth-child(3){animation-delay:.4s}
+		@keyframes svchatblink{0%,80%,100%{opacity:.25}40%{opacity:1}}
+		@media (prefers-reduced-motion:reduce){.sv-chat-typing i{animation:none}}
+		</style>
+		<button type="button" class="sv-chat-btn" id="sv-chat-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="sv-chat-panel">
+			<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l1.7 4.6L18 9l-4.3 1.4L12 15l-1.7-4.6L6 9l4.3-1.4L12 3Z" fill="currentColor"/><path d="M19 14l.8 2.2L22 17l-2.2.8L19 20l-.8-2.2L16 17l2.2-.8L19 14Z" fill="currentColor"/></svg>
+			<?php esc_html_e( 'Ask Skillzversity', 'skillzversity-lms' ); ?>
+		</button>
+		<section class="sv-chat-panel" id="sv-chat-panel" role="dialog" aria-modal="false" aria-label="<?php esc_attr_e( 'Skillzversity AI help chat', 'skillzversity-lms' ); ?>">
+			<div class="sv-chat-head">
+				<div>
+					<strong><?php esc_html_e( 'Ask Skillzversity', 'skillzversity-lms' ); ?></strong>
+					<span><?php esc_html_e( 'AI help for courses & careers', 'skillzversity-lms' ); ?></span>
+				</div>
+				<button type="button" class="sv-chat-close" id="sv-chat-close" aria-label="<?php esc_attr_e( 'Close chat', 'skillzversity-lms' ); ?>">&times;</button>
+			</div>
+			<div class="sv-chat-msgs" id="sv-chat-msgs" aria-live="polite"></div>
+			<div class="sv-chat-chips" id="sv-chat-chips">
+				<button type="button" class="sv-chat-chip"><?php esc_html_e( 'Which course fits a career in data?', 'skillzversity-lms' ); ?></button>
+				<button type="button" class="sv-chat-chip"><?php esc_html_e( 'How do certificates work?', 'skillzversity-lms' ); ?></button>
+				<button type="button" class="sv-chat-chip"><?php esc_html_e( 'How much is the Power BI course?', 'skillzversity-lms' ); ?></button>
+			</div>
+			<form class="sv-chat-form" id="sv-chat-form">
+				<label class="screen-reader-text" for="sv-chat-input"><?php esc_html_e( 'Type your question', 'skillzversity-lms' ); ?></label>
+				<input id="sv-chat-input" type="text" maxlength="1000" autocomplete="off" placeholder="<?php esc_attr_e( 'Ask about courses or careers…', 'skillzversity-lms' ); ?>">
+				<button type="submit" id="sv-chat-send"><?php esc_html_e( 'Send', 'skillzversity-lms' ); ?></button>
+			</form>
+		</section>
+		<script>
+		(function(){
+			var CFG=<?php echo wp_json_encode( $data ); ?>;
+			var btn=document.getElementById('sv-chat-btn'),panel=document.getElementById('sv-chat-panel'),msgs=document.getElementById('sv-chat-msgs'),form=document.getElementById('sv-chat-form'),input=document.getElementById('sv-chat-input'),send=document.getElementById('sv-chat-send'),chips=document.getElementById('sv-chat-chips'),history=[],opened=false;
+			function esc(s){var d=document.createElement('div');d.textContent=s;return d.innerHTML;}
+			function linkify(s){return esc(s).replace(/(https?:\/\/[^\s<]+)/g,function(u){var clean=u.replace(/[).,;:]+$/,'');var tail=u.slice(clean.length);var ok=false;try{var host=new URL(clean).hostname;ok=(host===location.hostname||host==='skillzversity.com'||host.endsWith('.skillzversity.com'));}catch(e){}return ok?'<a href="'+clean+'" target="_self" rel="noopener">'+clean+'</a>'+tail:u;});}
+			function add(role,text){var div=document.createElement('div');div.className='sv-chat-msg '+(role==='user'?'user':'bot');div.innerHTML=linkify(text);msgs.appendChild(div);msgs.scrollTop=msgs.scrollHeight;return div;}
+			function greet(){if(opened)return;opened=true;var name=CFG.firstName?(' '+CFG.firstName):'';add('bot','Hi'+name+'! I am your Skillzversity AI help assistant. Ask me about our courses, certificates, or which learning path fits the career you want — learn the skills the future pays for.');}
+			function toggle(open){panel.classList.toggle('open',open);btn.setAttribute('aria-expanded',open?'true':'false');if(open){greet();setTimeout(function(){input.focus();},50);}}
+			btn.addEventListener('click',function(){toggle(!panel.classList.contains('open'));});
+			document.getElementById('sv-chat-close').addEventListener('click',function(){toggle(false);btn.focus();});
+			document.addEventListener('keydown',function(e){if(e.key==='Escape'&&panel.classList.contains('open')){toggle(false);btn.focus();}});
+			chips.addEventListener('click',function(e){if(e.target.classList.contains('sv-chat-chip')){input.value=e.target.textContent.trim();form.dispatchEvent(new Event('submit',{cancelable:true}));}});
+			form.addEventListener('submit',function(e){
+				e.preventDefault();
+				var text=input.value.trim();if(!text)return;
+				input.value='';chips.style.display='none';
+				add('user',text);
+				var typing=add('bot','');typing.innerHTML='<span class="sv-chat-typing" aria-label="Assistant is typing"><i></i><i></i><i></i></span>';
+				send.disabled=true;
+				fetch(CFG.endpoint,{method:'POST',headers:{'Content-Type':'application/json','X-WP-Nonce':CFG.nonce},body:JSON.stringify({message:text,history:history})})
+				.then(function(r){return r.json();})
+				.then(function(d){typing.remove();var reply=(d&&d.reply)?d.reply:CFG.fallback;add('bot',reply);history.push({role:'user',text:text});history.push({role:'assistant',text:reply});if(history.length>12)history=history.slice(-12);})
+				.catch(function(){typing.remove();add('bot',CFG.fallback);})
+				.finally(function(){send.disabled=false;input.focus();});
+			});
+		})();
+		</script>
+		<?php
+	}
+}
