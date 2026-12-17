@@ -654,10 +654,41 @@ class SV_Settings_Enforcement {
 		if ( ! $user || ! isset( $user->ID ) ) {
 			return;
 		}
+		if ( self::is_social_login( (int) $user->ID ) ) {
+			// Provider-authenticated sign-in (Google/Facebook): password
+			// verification does not apply (Chris, 2026-12-15).
+			return;
+		}
 		if ( self::password_expired( $user->ID ) ) {
 			wp_logout();
 			wp_safe_redirect( add_query_arg( 'sv_notice', 'password_expired', wp_lostpassword_url() ) );
 			exit;
 		}
+	}
+
+	/**
+	 * True for a Google/Facebook sign-in in progress, or an account
+	 * created via a provider that never set a usable WP password.
+	 */
+	private static function is_social_login( $user_id ) {
+		if ( ! empty( $GLOBALS['sv_social_login_in_progress'] ) ) {
+			return true;
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing flags; OAuth state is validated by sv-social-auth.
+		if ( isset( $_GET['sv_social'] ) && ( isset( $_GET['code'] ) || isset( $_GET['state'] ) ) ) {
+			return true;
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- routing flag only; sv-social-auth verifies its nonce + pending token.
+		if ( isset( $_POST['action'] ) && 'sv_social_complete_email' === (string) $_POST['action'] ) {
+			return true;
+		}
+		$user_id = (int) $user_id;
+		if ( ! $user_id ) {
+			return false;
+		}
+		if ( '' === (string) get_user_meta( $user_id, 'sv_social_registered_via', true ) ) {
+			return false;
+		}
+		return 1 !== (int) get_user_meta( $user_id, 'sv_social_password_set', true );
 	}
 }

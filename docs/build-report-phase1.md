@@ -12,7 +12,7 @@ Also found: the live site's WooCommerce core plugin is damaged (main plugin file
 ## What was built
 
 ### 1. Staging clone (Milestone 1)
-- Full clone of live Skillzversity (7.3 GB files + 271 MB DB) at `/home/elajremo/public_html/staging`, separate database `[REDACTED: DB username]`, fresh salts, URLs rewritten to staging.skillzversity.com, `blog_public=0` (noindex), outgoing mail hard-blocked (mu-plugin + FluentSMTP/MailPoet deactivated), AutoSSL requested (origin serves a valid Cloudflare Origin CA cert).
+- Full clone of live Skillzversity (7.3 GB files + 271 MB DB) at `/home/elajremo/public_html/staging`, separate database `[db-user-staging]`, fresh salts, URLs rewritten to staging.skillzversity.com, `blog_public=0` (noindex), outgoing mail hard-blocked (mu-plugin + FluentSMTP/MailPoet deactivated), AutoSSL requested (origin serves a valid Cloudflare Origin CA cert).
 - Note: public DNS for staging.skillzversity.com does not yet resolve to the server — add a Cloudflare DNS record (A `staging` → 104.207.66.94) so Chris can open it in a browser. Server-side verification used origin resolution and everything responds correctly.
 
 ### 2. Custom LMS plugin — `skillzversity-lms` v1.0.0 (19 files, ~5,000 lines)

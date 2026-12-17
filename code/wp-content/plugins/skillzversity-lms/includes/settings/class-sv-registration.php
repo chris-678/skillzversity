@@ -562,13 +562,13 @@ class SV_Registration {
 		$name = '' !== $first ? $first : $user->display_name;
 		if ( class_exists( 'SV_P2_Notifications' ) && method_exists( 'SV_P2_Notifications', 'send' ) ) {
 			if ( 'teach' === $intent ) {
-				$body = '<p>' . esc_html( sprintf( __( 'Welcome aboard, %s!', 'skillzversity-lms' ), $name ) ) . '</p>'
-					. '<p>' . esc_html__( 'Your Skillzversity account is ready. The next step is your instructor application — tell us what you teach and share a sample lesson, and our team will review it.', 'skillzversity-lms' ) . '</p>';
-				SV_P2_Notifications::send( $user_id, __( 'Welcome to Skillzversity', 'skillzversity-lms' ), __( 'Welcome aboard!', 'skillzversity-lms' ), $body, self::teach_url(), __( 'Complete your instructor application', 'skillzversity-lms' ) );
+				$body = '<p style="margin:0 0 14px;">' . esc_html( sprintf( __( 'Hi %s,', 'skillzversity-lms' ), $name ) ) . '</p>'
+					. '<p style="margin:0 0 14px;">' . esc_html__( 'Your Skillzversity account is ready. The next step is your instructor application — tell us what you teach and share a sample lesson, and our team will review it.', 'skillzversity-lms' ) . '</p>' . '<p style="margin:0;">' . esc_html__( 'We review every application carefully and will email you as soon as there is a decision.', 'skillzversity-lms' ) . '</p>';
+				SV_P2_Notifications::send( $user_id, __( 'Welcome to Skillzversity — your route starts here', 'skillzversity-lms' ), __( 'Welcome to Skillzversity', 'skillzversity-lms' ), $body, self::teach_url(), __( 'Complete your instructor application', 'skillzversity-lms' ) );
 			} else {
-				$body = '<p>' . esc_html( sprintf( __( 'Welcome aboard, %s!', 'skillzversity-lms' ), $name ) ) . '</p>'
-					. '<p>' . esc_html__( 'Your Skillzversity account is ready. Real instructors will show you how to put AI and data to work — start with a course, build real projects, and move toward the career you want.', 'skillzversity-lms' ) . '</p>';
-				SV_P2_Notifications::send( $user_id, __( 'Welcome to Skillzversity', 'skillzversity-lms' ), __( 'Welcome aboard!', 'skillzversity-lms' ), $body, self::dashboard_url(), __( 'Go to my dashboard', 'skillzversity-lms' ) );
+				$body = '<p style="margin:0 0 14px;">' . esc_html( sprintf( __( 'Hi %s,', 'skillzversity-lms' ), $name ) ) . '</p>'
+					. '<p style="margin:0 0 14px;">' . esc_html__( 'Your Skillzversity account is ready. Your route starts here: real instructors will show you how to put AI and data to work, lesson by lesson.', 'skillzversity-lms' ) . '</p>' . '<p style="margin:0;">' . esc_html__( 'Start with a course, build real projects, and move step by step toward the career you want.', 'skillzversity-lms' ) . '</p>';
+				SV_P2_Notifications::send( $user_id, __( 'Welcome to Skillzversity — your route starts here', 'skillzversity-lms' ), __( 'Welcome to Skillzversity', 'skillzversity-lms' ), $body, self::dashboard_url(), __( 'Go to my dashboard', 'skillzversity-lms' ) );
 			}
 		} else {
 			wp_new_user_notification( $user_id, null, 'user' );

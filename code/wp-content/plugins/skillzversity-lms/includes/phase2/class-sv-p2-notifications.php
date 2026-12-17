@@ -200,32 +200,44 @@ class SV_P2_Notifications {
 
 	/** Branded HTML wrapper. $body_html is trusted internal markup. */
 	public static function template( $heading, $body_html, $cta_url = '', $cta_label = '' ) {
-		$brand = self::brand();
-		$logo  = self::logo_url();
-		$head  = $logo
-			? '<img src="' . esc_url( $logo ) . '" alt="' . esc_attr( $brand ) . '" width="220" style="display:block;height:auto;max-width:220px">'
-			: '<span style="font-size:24px;font-weight:700;color:#123a5f">' . esc_html( $brand ) . '</span>';
-		$header_html = class_exists( 'SV_Settings' ) ? trim( (string) SV_Settings::get( 'email_header', '' ) ) : '';
-		$footer_html = class_exists( 'SV_Settings' ) ? trim( (string) SV_Settings::get( 'email_footer', '' ) ) : '';
-		$cta = '';
-		if ( $cta_url && $cta_label ) {
-			$cta = '<p style="margin:24px 0"><a href="' . esc_url( $cta_url ) . '" style="background:#123a5f;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:6px;display:inline-block;font-weight:600">' . esc_html( $cta_label ) . '</a></p>';
+		if ( class_exists( 'Skillzversity\\Mailer\\EmailDesign' ) ) {
+			return \Skillzversity\Mailer\EmailDesign::shell( array(
+				'preheader' => $heading,
+				'heading'   => $heading,
+				'body'      => $body_html,
+				'cta_url'   => $cta_url,
+				'cta_label' => $cta_label,
+			) );
 		}
-		return '<!DOCTYPE html><html><body style="margin:0;padding:0;background:#f4f6f8;font-family:Arial,Helvetica,sans-serif">'
+		// Fallback (sv-mailer inactive): minimal wrapper.
+		$brand = self::brand();
+		$cta   = '';
+		if ( $cta_url && $cta_label ) {
+			$cta = '<p style="margin:24px 0"><a href="' . esc_url( $cta_url ) . '" style="background:#0B3DFF;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:6px;display:inline-block;font-weight:600">' . esc_html( $cta_label ) . '</a></p>';
+		}
+		return '<!DOCTYPE html><html><body style="margin:0;padding:0;background:#FBFAF6;font-family:Arial,Helvetica,sans-serif">'
 			. '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:28px 12px">'
-			. '<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:10px;overflow:hidden;border:1px solid #e2e8f0">'
-			. '<tr><td style="padding:22px 28px;border-bottom:3px solid #f59e0b">' . $head
-			. ( '' !== $header_html ? '<div style="margin-top:12px;color:#334155;font-size:14px;line-height:1.55">' . wp_kses_post( $header_html ) . '</div>' : '' )
-			. '</td></tr>'
-			. '<tr><td style="padding:26px 28px;color:#1e293b;font-size:15px;line-height:1.6">'
-			. '<h1 style="font-size:20px;margin:0 0 14px;color:#123a5f">' . esc_html( $heading ) . '</h1>'
+			. '<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:10px;overflow:hidden;border:1px solid #E8E3D8">'
+			. '<tr><td style="padding:26px 28px;color:#101828;font-size:15px;line-height:1.6">'
+			. '<h1 style="font-size:20px;margin:0 0 14px;color:#0A1F44">' . esc_html( $heading ) . '</h1>'
 			. $body_html . $cta
-			. '</td></tr>'
-			. '<tr><td style="padding:16px 28px;background:#f8fafc;color:#64748b;font-size:12px">'
-			. ( '' !== $footer_html ? '<div style="margin-bottom:10px;color:#475569;font-size:13px;line-height:1.55">' . wp_kses_post( $footer_html ) . '</div>' : '' )
-			. esc_html( sprintf( __( 'You received this email from %s because of activity on your account.', 'skillzversity-lms' ), $brand ) )
-			. ' <a href="' . esc_url( home_url( '/' ) ) . '" style="color:#123a5f">' . esc_html( home_url( '/' ) ) . '</a>'
 			. '</td></tr></table></td></tr></table></body></html>';
+	}
+
+	/** Plain-text counterpart for a notification body. */
+	public static function plain_text( $heading, $body_html, $cta_url = '', $cta_label = '' ) {
+		$text = preg_replace( '#</p>\s*<p[^>]*>#i', "\n\n", (string) $body_html );
+		$text = preg_replace( '#<br\s*/?>#i', "\n", $text );
+		$text = trim( html_entity_decode( wp_strip_all_tags( $text ), ENT_QUOTES, 'UTF-8' ) );
+		if ( class_exists( 'Skillzversity\\Mailer\\EmailDesign' ) ) {
+			return \Skillzversity\Mailer\EmailDesign::plain( array(
+				'heading'   => $heading,
+				'body_text' => $text,
+				'cta_url'   => $cta_url,
+				'cta_label' => $cta_label,
+			) );
+		}
+		return $heading . "\n\n" . $text . ( $cta_url ? "\n\n" . $cta_label . ': ' . $cta_url : '' ) . "\n";
 	}
 
 	/**
@@ -247,6 +259,9 @@ class SV_P2_Notifications {
 			return false;
 		}
 		$headers = array( 'Content-Type: text/html; charset=UTF-8' );
+		if ( class_exists( 'Skillzversity\\Mailer\\EmailDesign' ) ) {
+			\Skillzversity\Mailer\EmailDesign::queue_alt( self::plain_text( $heading, $body_html, $cta_url, $cta_label ) );
+		}
 		return wp_mail( $to, $subject, self::template( $heading, $body_html, $cta_url, $cta_label ), $headers );
 	}
 
@@ -329,15 +344,24 @@ class SV_P2_Notifications {
 		if ( ! $user || ! $course ) {
 			return;
 		}
-		$body = '<p>' . esc_html( sprintf( __( 'Hi %s,', 'skillzversity-lms' ), $user->display_name ) ) . '</p>'
-			. '<p>' . esc_html( sprintf( __( 'You are now enrolled in "%s". Your lessons are ready whenever you are — pick up right where the course begins.', 'skillzversity-lms' ), $course->post_title ) ) . '</p>';
+		$first = $user->first_name ? $user->first_name : $user->display_name;
+		$body  = '<p style="margin:0 0 14px;">' . esc_html( sprintf( __( 'Hi %s,', 'skillzversity-lms' ), $first ) ) . '</p>'
+			. '<p style="margin:0 0 14px;">' . esc_html( sprintf( __( 'You are enrolled in %s. Your lessons are ready whenever you are — your route continues from lesson one.', 'skillzversity-lms' ), $course->post_title ) ) . '</p>'
+			. '<p style="margin:0;">' . esc_html__( 'A good way to begin: watch the first lesson, then set aside 30 minutes a day. Small, steady progress is how careers are built.', 'skillzversity-lms' ) . '</p>';
+		if ( class_exists( 'Skillzversity\\Mailer\\EmailDesign' ) ) {
+			$body .= \Skillzversity\Mailer\EmailDesign::details_table( array(
+				__( 'Course', 'skillzversity-lms' ) => esc_html( $course->post_title ),
+				__( 'Access', 'skillzversity-lms' ) => esc_html__( 'Lifetime access, on any device', 'skillzversity-lms' ),
+				__( 'Certificate', 'skillzversity-lms' ) => esc_html__( 'Verifiable certificate on completion', 'skillzversity-lms' ),
+			) );
+		}
 		self::send(
 			$user->user_email,
-			sprintf( __( 'You are enrolled: %s', 'skillzversity-lms' ), $course->post_title ),
-			__( 'Enrollment confirmed', 'skillzversity-lms' ),
+			sprintf( __( 'Enrolment confirmed: %s', 'skillzversity-lms' ), $course->post_title ),
+			__( 'Enrolment confirmed', 'skillzversity-lms' ),
 			$body,
 			SV_LMS::learn_url( $course_id ),
-			__( 'Start learning', 'skillzversity-lms' ),
+			__( 'Start lesson one', 'skillzversity-lms' ),
 			'enrollment'
 		);
 

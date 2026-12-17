@@ -64,7 +64,7 @@ Scripts prepared (workspace hidden_files, ready to install on server): `direct-w
 
 ## DNS
 
-Cloudflare is authoritative; no API token on server. Exact records + Postmaster steps: [direct-mail-dns-records-2026-12-15.md](sandbox://workspace/goals/skillzversity-custom-lms/files/direct-mail-dns-records-2026-12-15.md). Key items: re-save `mail` SPF, add `server1` SPF, DMARC rua/ruf to postmaster@, Postmaster Tools TXT.
+Cloudflare is authoritative; no API token on server. Exact records + Postmaster steps: [direct-mail-dns-records-2026-12-15.md](direct-mail-dns-records-2026-12-15.md). Key items: re-save `mail` SPF, add `server1` SPF, DMARC rua/ruf to postmaster@, Postmaster Tools TXT.
 
 ## What remains Chris/provider-side
 

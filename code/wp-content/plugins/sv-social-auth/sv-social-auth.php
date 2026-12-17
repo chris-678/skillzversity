@@ -626,6 +626,9 @@ final class Plugin
 
         wp_set_current_user($user->ID);
         wp_set_auth_cookie($user->ID, true);
+        // Provider-authenticated sign-in: password-verification gates
+        // (forced reset / password expiry) must not interrupt this login.
+        $GLOBALS['sv_social_login_in_progress'] = $providerId;
         // Fires sv-guard's success logger and any other wp_login listeners.
         do_action('wp_login', $user->user_login, $user);
 

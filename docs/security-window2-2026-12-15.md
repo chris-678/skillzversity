@@ -14,11 +14,11 @@ Tasks 1, 2, 3 and 5 are complete and verified. Task 4 (post-rotation verificatio
 
 ## 2. Database password rotation ✅
 
-- **Staging** (`[REDACTED: DB username]` / db `[REDACTED: DB username]`): new 32-char random password set via `ALTER USER`, `wp-config.php` updated (mode 600). Verified: direct MySQL login OK, `wp db check` → "Success: Database checked.", site pages 200.
-- **Live** (`[REDACTED: DB username]` / db `[REDACTED: DB username]`): same procedure. Verified: MySQL login OK, `wp db check` success, home/courses/login → 200, checkout → 302, **407 order rows readable** via WP-CLI.
+- **Staging** (`[db-user-staging]` / db `[db-user-staging]`): new 32-char random password set via `ALTER USER`, `wp-config.php` updated (mode 600). Verified: direct MySQL login OK, `wp db check` → "Success: Database checked.", site pages 200.
+- **Live** (`[db-user-live]` / db `[db-user-live]`): same procedure. Verified: MySQL login OK, `wp db check` success, home/courses/login → 200, checkout → 302, **407 order rows readable** via WP-CLI.
 - Old passwords kept only in `db-old-{live,staging}.txt` (mode 600) in the backup dir. Confirmed the old live password no longer appears anywhere under `/home/elajremo` outside that backup.
-- Other installs use distinct DB users and were **not** touched: `[REDACTED: DB username]` (public_html root), `[REDACTED: DB username]` (stripofgaza.ca), `[REDACTED: DB username]`, `[REDACTED: DB username]` (previews) — their rotation belongs to the Elajuase relaunch decision.
-- Softaculous metadata (`~/.softaculous/installations.php`) references `[REDACTED: DB username]` but does **not** contain the old password (checked both old passwords — absent); backed up regardless. No `.my.cnf` exists.
+- Other installs use distinct DB users and were **not** touched: `[db-user-root-install]` (public_html root), `[db-user-legacy-install]` (stripofgaza.ca), `[db-user-preview-1]`, `[db-user-preview-2]` (previews) — their rotation belongs to the Elajuase relaunch decision.
+- Softaculous metadata (`~/.softaculous/installations.php`) references `[db-user-live]` but does **not** contain the old password (checked both old passwords — absent); backed up regardless. No `.my.cnf` exists.
 
 ## 3. cPanel / mailbox password rotation — prepared, NOT executed
 
@@ -32,12 +32,12 @@ Also on the account (separate passwords, not part of the shared one — rotate i
 
 | Credential | Referenced at | Notes for sequencing |
 |---|---|---|
-| Live DB password (`[REDACTED: DB username]`) | `www.skillzversity.com/wp-config.php` only | **Already rotated (Task 2).** No other live reference found. |
-| Staging DB password (`[REDACTED: DB username]`) | `public_html/staging/wp-config.php` only | **Already rotated (Task 2).** |
-| Preview DB passwords (`[REDACTED: DB username]`, `[REDACTED: DB username]`, `[REDACTED: DB username]`, `[REDACTED: DB username]`) | Their own `wp-config.php` files | Not rotated; Chris decides at Elajuase relaunch. |
-| cPanel account password (`elajremo`) | cPanel/WHM login; **main FTP account `elajremo`** (shares cPanel password); `elajremo_logs` FTP is separate | Changing cPanel password changes main FTP too. Nothing server-side stores it in plaintext (no scripts found referencing it). Chris enters new value via secure entry; then verify cPanel + FTP login. |
+| Live DB password (`[db-user-live]`) | `www.skillzversity.com/wp-config.php` only | **Already rotated (Task 2).** No other live reference found. |
+| Staging DB password (`[db-user-staging]`) | `public_html/staging/wp-config.php` only | **Already rotated (Task 2).** |
+| Preview DB passwords (`[db-user-preview-1]`, `[db-user-preview-2]`, `[db-user-legacy-install]`, `[db-user-root-install]`) | Their own `wp-config.php` files | Not rotated; Chris decides at Elajuase relaunch. |
+| cPanel account password (`elajremo`) | cPanel/WHM login; **main FTP account `elajremo`** (shares cPanel password); `[ftp-user-logs]` FTP is separate | Changing cPanel password changes main FTP too. Nothing server-side stores it in plaintext (no scripts found referencing it). Chris enters new value via secure entry; then verify cPanel + FTP login. |
 | Shared mailbox password (×10) | Dovecot/Exim account store (server-side, hashed); Chris's Gmail app (7 mailboxes); shared with mailbox users by Chris | Server change is instant per mailbox; **clients break until updated** — sequence: change server-side, then Chris updates Gmail app entries, then hand the new password to mailbox users. Inbound mail is unaffected during the gap. |
-| Brevo SMTP relay credential | `/etc/exim.brevo.auth` (login `[REDACTED: Brevo SMTP login]` + key, root:mail 640) used by `brevo_auth` in `/etc/exim.conf.local` → `smtp-relay.brevo.com:587` | **This is where the parent's Brevo rotation must land**: replace the key in `/etc/exim.brevo.auth`, restart Exim, send test mail. All site mail flows Exim → Brevo (active mail plugin is `sv-mailer` only). |
+| Brevo SMTP relay credential | `/etc/exim.brevo.auth` (login `[brevo-smtp-login]` + key, root:mail 640) used by `brevo_auth` in `/etc/exim.conf.local` → `smtp-relay.brevo.com:587` | **This is where the parent's Brevo rotation must land**: replace the key in `/etc/exim.brevo.auth`, restart Exim, send test mail. All site mail flows Exim → Brevo (active mail plugin is `sv-mailer` only). |
 | Legacy SMTP.com API key | WP option `wp_mail_smtp` (mailer `smtpcom`, key SET) | WP Mail SMTP plugin is **inactive** (not in active list) — stale credential sitting in the DB. Recommend: delete the option or rotate at SMTP.com; it was readable by the webshell. (Value deliberately not reproduced here.) |
 | Paystack live secret/public keys | WP option `woocommerce_paystack_settings` | Unchanged; Chris rotates in Paystack dashboard, then keys updated in WooCommerce → Settings → Payments → Paystack. Public key ends 1133 (confirmation still pending from Chris). |
 | Gemini / Google / Facebook secrets | WP option `sv_lms_settings` (`ai_api_key`, `social_google_secret`, `social_facebook_secret`) | Parent rotating via consoles; fingerprints baseline saved for change detection. |
@@ -66,7 +66,7 @@ Swept all three docroots: `elajuase-preview.skillzversity.com`, `stripofgaza-pre
 - Pattern hits (`gzinflate`, `str_rot13`, etc.) are all in WordPress core (pclzip, SimplePie, kses, Requests) or known plugin files (WooCommerce vendor, LiteSpeed Cache minify, WPForms) — `wp plugin verify-checksums --all` reported no mismatches; `wp core verify-checksums` passes on all three (only warning: `wp-admin/error_log` should not exist — cosmetic).
 - No exfil IP (`45.61.187.50`) or `getshell` strings.
 - Admins: exactly one per site, the original 2023 accounts (`elajuase`, `stripofgaza`). No rogue admins.
-- Credentials **not** rotated (per instructions — Chris decides at relaunch). Note for relaunch: preview DB users `[REDACTED: DB username]` / `[REDACTED: DB username]` and their WP admin passwords predate the compromise window and should be rotated before any public relaunch, as already flagged in the revival plan.
+- Credentials **not** rotated (per instructions — Chris decides at relaunch). Note for relaunch: preview DB users `[db-user-preview-1]` / `[db-user-preview-2]` and their WP admin passwords predate the compromise window and should be rotated before any public relaunch, as already flagged in the revival plan.
 
 ## Open items for the parent / Chris
 

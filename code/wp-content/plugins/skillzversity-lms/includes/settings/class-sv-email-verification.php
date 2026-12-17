@@ -216,15 +216,15 @@ class SV_Email_Verification {
 		$url   = self::verify_url( $user->ID, $raw_token );
 		$hours = self::expiry_hours();
 		$name  = $user->first_name ? $user->first_name : $user->display_name;
-		$body  = '<p>' . esc_html( sprintf( __( 'Welcome to Skillzversity, %s!', 'skillzversity-lms' ), $name ) ) . '</p>'
-			. '<p>' . esc_html__( 'Please confirm this is your email address so we can activate your account. Click the button below — it takes a second.', 'skillzversity-lms' ) . '</p>'
-			. '<p>' . esc_html( sprintf( __( 'This link expires in %d hours. If you did not create a Skillzversity account, you can ignore this email.', 'skillzversity-lms' ), $hours ) ) . '</p>';
+		$body  = '<p style="margin:0 0 14px;">' . esc_html( sprintf( __( 'Hi %s,', 'skillzversity-lms' ), $name ) ) . '</p>'
+			. '<p style="margin:0 0 14px;">' . esc_html__( 'Welcome to Skillzversity. Please confirm this is your email address so we can activate your account — it takes a second.', 'skillzversity-lms' ) . '</p>'
+			. '<p style="margin:0;">' . esc_html( sprintf( __( 'This link expires in %d hours. If you did not create a Skillzversity account, you can safely ignore this email.', 'skillzversity-lms' ), $hours ) ) . '</p>';
 		if ( class_exists( 'SV_P2_Notifications' ) && method_exists( 'SV_P2_Notifications', 'send' ) ) {
-			SV_P2_Notifications::send( (int) $user->ID, __( 'Verify your Skillzversity email', 'skillzversity-lms' ), __( 'Confirm your email', 'skillzversity-lms' ), $body, $url, __( 'Verify my email', 'skillzversity-lms' ) );
+			SV_P2_Notifications::send( (int) $user->ID, __( 'Confirm your Skillzversity email address', 'skillzversity-lms' ), __( 'Confirm your email address', 'skillzversity-lms' ), $body, $url, __( 'Verify my email', 'skillzversity-lms' ) );
 		} else {
 			wp_mail(
 				$user->user_email,
-				__( 'Verify your Skillzversity email', 'skillzversity-lms' ),
+				__( 'Confirm your Skillzversity email address', 'skillzversity-lms' ),
 				wp_strip_all_tags( $body ) . "\n\n" . $url
 			);
 		}

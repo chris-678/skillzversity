@@ -2,7 +2,7 @@
 
 The GitHub snapshot sync carries UTF-8 text files only (max 2,000 files / 16 MiB). The files below exist in the source locations but are deliberately **not** in this repo. They remain on the Skillzversity server / in the project workspace and are covered by server backups.
 
-## Server code exclusions (10 files, 696.4 KiB)
+## Server code exclusions (11 files, 721.5 KiB)
 
 Theme images (logos, favicon, OG image, screenshot) plus editor backup files and a PHP error log, under `wp-content/` on the live server:
 
@@ -10,6 +10,7 @@ Theme images (logos, favicon, OG image, screenshot) plus editor backup files and
 |---|---|
 | 0.3 KiB | `plugins/skillzversity-lms/error_log` |
 | 7.5 KiB | `plugins/skillzversity-lms/includes/class-sv-enrollment.php.bak-p2a` |
+| 25.1 KiB | `plugins/sv-mailer/sv-mailer.php.bak-2026-12-15-direct-primary` |
 | 6.6 KiB | `themes/skillzversity-theme/assets/css/login.css.bak-2026-12-15` |
 | 34.7 KiB | `themes/skillzversity-theme/assets/img/favicon-512.png` |
 | 156.8 KiB | `themes/skillzversity-theme/assets/img/logo-lockup-dark.png` |
@@ -21,15 +22,15 @@ Theme images (logos, favicon, OG image, screenshot) plus editor backup files and
 
 ## Project-docs exclusions (125 files, 221.73 MiB)
 
-Media produced during the LMS build (screenshots, marketing-video frames/audio/video, article images) under `workspace/goals/skillzversity-custom-lms/files/`:
+Media produced during the LMS build (screenshots, marketing-video frames/audio/video, article images) under the project docs source:
 
 | Type | Files | Total size |
 |---|---|---|
+| .mp4 | 10 | 112.94 MiB |
+| .wav | 11 | 86.65 MiB |
 | .png | 39 | 14.23 MiB |
 | .jpg | 39 | 5.24 MiB |
 | .mp3 | 16 | 2.36 MiB |
-| .wav | 11 | 86.65 MiB |
-| .mp4 | 10 | 112.94 MiB |
 | .webp | 10 | 321.3 KiB |
 
 Largest skipped files:
@@ -50,12 +51,11 @@ Largest skipped files:
 | 8.63 MiB | `marketing-video-2026-12-15/skillzversity-relaunch-2026-12-15-720p-mobile-nomusic-backup.mp4` |
 | 8.59 MiB | `marketing-video-2026-12-15/skillzversity-relaunch-2026-12-15-720p-mobile.mp4` |
 | 8.39 MiB | `marketing-video-2-2026-12-15/work/render/v45.mp4` |
-| 8.12 MiB | `marketing-video-2-2026-12-15/work/render/v916.mp4` |
 
 ## Other exclusions (by policy, not listed above)
 
 - **Third-party WordPress code**: WooCommerce, WooPayments, Stripe/Paystack gateways, Wordfence, Akismet, WPForms, Divisero multicurrency, WordPress core — installed from upstream, not Chris's work product.
-- **Secrets and configuration**: `wp-config.php`, `/etc/exim.brevo.auth`, database dumps, API keys/tokens (all live in server config / WP options / Secure Vault, never in this repo).
+- **Secrets and configuration**: `wp-config.php`, `/etc/exim.brevo.auth`, database dumps, API keys/tokens (all live in server config / WP options / secure storage, never in this repo).
 - **Data exports**: `tutor_import.json` (course/user data), uploads, order/student data.
 - **Generated files**: `llms.txt` (AIOSEO-generated), `maintenance.php` (plugin-generated), `temp-write-test-*` junk files, `backup.zip`, server `error_log` files.
-- **Backups**: `/home/elajremo/recovery-2026-12-15-*/` server recovery bundles stay on the server.
+- **Backups**: server recovery bundles under `/home/elajremo/recovery-*/` stay on the server.

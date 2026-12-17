@@ -15,12 +15,12 @@ code/
       sv-essentials/         Core site essentials
       sv-feedback/           Feedback collection
       sv-guard/              Registration/login guards
-      sv-mailer/             Brevo SMTP mailer
+      sv-mailer/             Transactional mailer (direct primary, Brevo fallback; branded email design)
       sv-newsletter/         Newsletter handling
       sv-seo/                SEO tooling
       sv-social-auth/        Google/Facebook social login
     themes/
-      skillzversity-theme/   Custom theme (text files; images excluded — see EXCLUDED-BINARIES.md)
+      skillzversity-theme/   Custom theme incl. WooCommerce email templates (text files; images excluded — see EXCLUDED-BINARIES.md)
     mu-plugins/              Must-use plugins (forced password reset, legacy redirects, multicurrency)
     advanced-cache.php       Custom anonymous page cache (currency-aware)
     object-cache.php         Custom Memcached object-cache drop-in

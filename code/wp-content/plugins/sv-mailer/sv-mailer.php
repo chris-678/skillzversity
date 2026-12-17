@@ -51,6 +51,7 @@ final class Plugin
             'password'       => '',
             'auth'           => 1,
             'log_enabled'    => 1,
+            'route_mode'     => 'direct_primary',
             'migrated_from_fluent' => 0,
         ];
     }
@@ -212,6 +213,8 @@ final class Plugin
 
     public static function init(): void
     {
+        require_once __DIR__ . '/includes/class-sv-email-design.php';
+        EmailDesign::register();
         add_action('admin_init', [self::class, 'register_settings']);
         add_action('admin_menu', [self::class, 'admin_menu']);
         add_action('phpmailer_init', [self::class, 'configure_phpmailer']);
@@ -255,6 +258,8 @@ final class Plugin
         $pw = isset($in['password']) ? (string) $in['password'] : '';
         // Blank means keep the stored password. Never trim interior characters.
         $out['password'] = $pw !== '' ? $pw : (string) ($old['password'] ?? '');
+        $route = sanitize_key((string) ($in['route_mode'] ?? 'direct_primary'));
+        $out['route_mode'] = in_array($route, ['direct_primary', 'brevo_primary'], true) ? $route : 'direct_primary';
         $out['migrated_from_fluent'] = !empty($old['migrated_from_fluent']) ? 1 : 0;
         self::$settings = null;
         return $out;
@@ -295,6 +300,27 @@ final class Plugin
         }
         $host = trim((string) $s['host']);
         if ($host === '') {
+            return;
+        }
+        if ((string) ($s['route_mode'] ?? 'direct_primary') === 'direct_primary') {
+            // Primary: local Exim (direct delivery, DKIM-signed; Exim falls
+            // back to Brevo on delivery failure). Brevo settings below stay
+            // intact as the secondary route.
+            $phpmailer->isSMTP();
+            $phpmailer->Host = '127.0.0.1';
+            $phpmailer->Port = 25;
+            $phpmailer->SMTPAuth = false;
+            $phpmailer->SMTPSecure = '';
+            $phpmailer->SMTPAutoTLS = false;
+            $phpmailer->Sender = 'bounces@mail.skillzversity.com';
+            $fromEmail = sanitize_email((string) $s['from_email']);
+            if (is_email($fromEmail) && !empty($s['force_from'])) {
+                try {
+                    $phpmailer->setFrom($fromEmail, (string) $s['from_name'], false);
+                } catch (\Throwable) {
+                }
+            }
+            do_action('sv_mailer_phpmailer', $phpmailer);
             return;
         }
         $phpmailer->isSMTP();
@@ -348,6 +374,8 @@ final class Plugin
         self::log($toStr, (string) ($mail['subject'] ?? ''), 'sent');
     }
 
+    private static bool $fallback_tried = false;
+
     public static function log_failure(\WP_Error $error): void
     {
         $data = $error->get_error_data();
@@ -358,7 +386,95 @@ final class Plugin
             $to = is_array($t) ? implode(', ', array_map('strval', $t)) : (string) $t;
             $subject = (string) ($data['subject'] ?? '');
         }
+        $s = self::settings();
+        // Secondary route: if local (direct) submission failed, retry once
+        // via Brevo so transactional mail is not lost.
+        if ((string) ($s['route_mode'] ?? 'direct_primary') === 'direct_primary'
+            && !self::$fallback_tried && is_array($data) && $to !== '') {
+            self::$fallback_tried = true;
+            if (self::resend_via_brevo($data)) {
+                self::log($to, $subject, 'sent', 'fallback: brevo after direct failure: ' . $error->get_error_message());
+                return;
+            }
+        }
         self::log($to, $subject, 'failed', $error->get_error_message());
+    }
+
+    /** @param array<string,mixed> $data wp_mail_failed mail data. */
+    private static function resend_via_brevo(array $data): bool
+    {
+        $s = self::settings();
+        if (trim((string) $s['host']) === '' || trim((string) $s['username']) === '') {
+            return false;
+        }
+        try {
+            $mail = new \PHPMailer\PHPMailer\PHPMailer(true);
+            $mail->isSMTP();
+            $mail->Host = (string) $s['host'];
+            $mail->Port = (int) $s['port'];
+            $mail->SMTPAuth = !empty($s['auth']);
+            $mail->Username = (string) $s['username'];
+            $mail->Password = (string) $s['password'];
+            $enc = (string) $s['encryption'];
+            $mail->SMTPSecure = $enc === 'ssl' ? 'ssl' : ($enc === 'tls' ? 'tls' : '');
+            if ($enc === 'none') {
+                $mail->SMTPAutoTLS = false;
+            }
+            $fromEmail = sanitize_email((string) $s['from_email']);
+            $mail->setFrom(is_email($fromEmail) ? $fromEmail : (string) get_option('admin_email'), (string) $s['from_name'], false);
+            $tos = is_array($data['to'] ?? null) ? $data['to'] : [(string) ($data['to'] ?? '')];
+            foreach ($tos as $t) {
+                $t = trim((string) $t);
+                if (is_email($t)) {
+                    $mail->addAddress($t);
+                }
+            }
+            if ($mail->getToAddresses() === []) {
+                return false;
+            }
+            $headers = $data['headers'] ?? [];
+            $headerLines = is_array($headers) ? $headers : preg_split('/\r\n|\r|\n/', (string) $headers);
+            foreach ((array) $headerLines as $line) {
+                $line = trim((string) $line);
+                if ($line === '' || !str_contains($line, ':')) {
+                    continue;
+                }
+                [$hn, $hv] = array_map('trim', explode(':', $line, 2));
+                $key = strtolower($hn);
+                if ($key === 'content-type') {
+                    if (str_contains(strtolower($hv), 'text/html')) {
+                        $mail->isHTML(true);
+                    }
+                    continue;
+                }
+                if (in_array($key, ['from', 'to', 'subject', 'mime-version'], true)) {
+                    continue;
+                }
+                if ($key === 'cc' || $key === 'bcc') {
+                    foreach (array_map('trim', explode(',', $hv)) as $addr) {
+                        if (is_email($addr)) {
+                            $key === 'cc' ? $mail->addCC($addr) : $mail->addBCC($addr);
+                        }
+                    }
+                    continue;
+                }
+                if ($key === 'reply-to' && is_email($hv)) {
+                    $mail->addReplyTo($hv);
+                    continue;
+                }
+                $mail->addCustomHeader($hn, $hv);
+            }
+            $mail->Subject = (string) ($data['subject'] ?? '');
+            $mail->Body = (string) ($data['message'] ?? '');
+            foreach ((array) ($data['attachments'] ?? []) as $att) {
+                if (is_string($att) && is_file($att)) {
+                    $mail->addAttachment($att);
+                }
+            }
+            return $mail->send();
+        } catch (\Throwable) {
+            return false;
+        }
     }
 
     public static function trim_log(): void
@@ -503,7 +619,7 @@ final class Plugin
         ?>
         <div class="wrap">
             <h1><?php esc_html_e('Skillzversity Mailer', 'sv-mailer'); ?></h1>
-            <p><?php esc_html_e('SMTP sending via Brevo (smtp-relay.brevo.com:587, TLS). Replaces FluentSMTP.', 'sv-mailer'); ?></p>
+            <p><?php esc_html_e('Primary route: direct server mail via local Exim (DKIM-signed). Secondary: Brevo SMTP fallback. Replaces FluentSMTP.', 'sv-mailer'); ?></p>
             <form method="post" action="options.php">
                 <?php settings_fields('sv_mailer'); ?>
                 <table class="form-table" role="presentation">
@@ -512,7 +628,16 @@ final class Plugin
                     self::field_checkbox('force_from', __('Force From', 'sv-mailer'), __('Override the From name/email on all outgoing mail.', 'sv-mailer'));
                     self::field_text('from_name', __('From name', 'sv-mailer'));
                     self::field_text('from_email', __('From email', 'sv-mailer'), '', 'email');
-                    self::field_text('host', __('SMTP host', 'sv-mailer'));
+                    ?>
+                    <tr><th scope="row"><label for="svm-route-mode"><?php esc_html_e('Mail route', 'sv-mailer'); ?></label></th><td>
+                        <select id="svm-route-mode" name="<?php echo esc_attr(self::OPTION . '[route_mode]'); ?>">
+                            <?php foreach (['direct_primary' => __('Direct server mail (primary), Brevo fallback', 'sv-mailer'), 'brevo_primary' => __('Brevo (primary)', 'sv-mailer')] as $v => $l) : ?>
+                                <option value="<?php echo esc_attr($v); ?>" <?php selected((string) ($s['route_mode'] ?? 'direct_primary'), $v); ?>><?php echo esc_html($l); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <p class="description"><?php esc_html_e('Kill-switch: switch to Brevo (primary) here to revert instantly. Server-level kill-switch: touch /etc/exim.brevo_primary.enabled', 'sv-mailer'); ?></p></td></tr>
+                    <?php
+                    self::field_text('host', __('SMTP host (Brevo fallback)', 'sv-mailer'));
                     self::field_text('port', __('SMTP port', 'sv-mailer'), __('587 for TLS, 465 for SSL.', 'sv-mailer'), 'number');
                     ?>
                     <tr><th scope="row"><label for="svm-encryption"><?php esc_html_e('Encryption', 'sv-mailer'); ?></label></th><td>

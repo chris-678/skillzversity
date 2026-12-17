@@ -43,7 +43,7 @@ Executed 2026-12-15 ~16:33–17:12 UTC (13:03–13:42 NST), before Chris's 14:30
 ## Not done in Window 1 (by design — Window 2)
 
 - Secret rotation (Gemini, Brevo, Google/Facebook app secrets, Paystack secret, DB/cPanel/mailbox passwords) — untouched.
-- Chris/Eberechi/Susan passwords — not changed during remediation; all three are force-flagged and will set new passwords at next sign-in.
+- Chris/Eberechi/Susan passwords — not changed during the session; all three are force-flagged and will set new passwords at next sign-in.
 - Wordfence WAF stays in learning mode until Window 2 reviews the log and enables blocking.
 - Pending plugin upgrades flagged by the scan: Paystack gateway 5.9.0, WooPayments 11.3.1 (payments-adjacent; recommend riding with Window 2's Paystack key rotation).
 

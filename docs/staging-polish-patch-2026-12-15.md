@@ -31,7 +31,7 @@ wp --path=/home/elajremo/public_html/staging post update <ID> --post_status=draf
 
 "2026 Data Analytics Bootcamp (Certificate Access)" ($145.00, was $999.00) shows 1 lesson. Card counts come from the migrated curriculum JSON (`svtheme_lesson_count`). At deploy time, compare against the Tutor source on staging: count Tutor `lesson` posts whose course parent is the Tutor original of this course. If Tutor also has 1 (plausible for a certificate-access product), leave it and flag it to Chris as a content question. If Tutor has more, the migration curriculum for this course needs a rebuild — report before changing data.
 
-## Deploy + verify steps (main chat, SSH key ~/workspace/proactivity/skillzversity-access/id_ed25519)
+## Deploy + verify steps (main chat, SSH deployment key)
 
 1. Back up staging `wp-content/themes/skillzversity-theme/functions.php` and `style.css` with a `-2026-12-15-polish` suffix.
 2. Copy the two edited source files to staging theme dir. Use rsync with `--no-perms --no-owner --no-group` (the plugin-overhaul incident: a plain `rsync -a` broke plugins-dir permissions). Then `chown elajremo:elajremo`, dirs 755, files 644.

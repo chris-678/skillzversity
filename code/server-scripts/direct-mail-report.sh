@@ -1,5 +1,5 @@
 #!/bin/bash
-# Direct-mail daily report: Gmail delivery health for Skillzversity direct route
+# Direct-mail daily report: Skillzversity direct-primary route health (Brevo = fallback)
 LOG=/var/log/exim_mainlog
 OUTDIR=/home/elajremo/mail-reports
 mkdir -p $OUTDIR
@@ -9,8 +9,16 @@ OUT=$OUTDIR/direct-mail-$DAY.txt
 echo "Skillzversity direct mail report - $DAY"
 echo "Generated: $(date -u +%FT%TZ)"
 echo
-echo "== Direct deliveries to Gmail (dkim_remote_smtp + direct_warmup_transport) =="
-grep "^$DAY" $LOG | grep -E "T=(dkim_remote_smtp|direct_warmup_transport)" | grep "=> " | wc -l
+echo "== Direct deliveries (direct_primary_transport + warmup) =="
+grep "^$DAY" $LOG | grep -E "T=(direct_primary_transport|direct_warmup_transport)" | grep "=> " | wc -l
+echo "== Direct deliveries by recipient domain (top 10) =="
+grep "^$DAY" $LOG | grep "T=direct_primary_transport" | grep "=> " | sed -E "s/.*=> [^@]*@([^ ]+).*/\1/" | sort | uniq -c | sort -rn | head -10
+echo "== Fallbacks to Brevo (direct route delivered via smtp-relay.brevo.com) =="
+grep "^$DAY" $LOG | grep "T=direct_primary_transport" | grep -c "H=smtp-relay.brevo.com" || true
+echo "== Brevo-primary deliveries (kill-switch or legacy router) =="
+grep "^$DAY" $LOG | grep -c "T=brevo_smtp_transport" || true
+echo "== Permanent 5xx failures on direct route =="
+grep "^$DAY" $LOG | grep "T=direct_primary_transport" | grep -E "\*\* .* 5[0-9]{2} " | wc -l
 echo "== Gmail rejections/deferrals =="
 grep "^$DAY" $LOG | grep -iE "gmail-smtp-in|googlemail" | grep -E "\*\*|==" | sed -E 's/.*: (5[0-9]{2}|4[0-9]{2}).*/\1/' | sort | uniq -c
 echo "== 554 spam-probability rejections =="
