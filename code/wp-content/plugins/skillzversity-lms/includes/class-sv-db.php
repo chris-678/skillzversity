@@ -95,10 +95,41 @@ class SV_DB {
 			) );
 		}
 
+		// Co-admin role: full learning-dashboard access without payment/commerce access.
+		if ( ! get_role( 'sv_co_admin' ) ) {
+			add_role( 'sv_co_admin', __( 'Skillzversity Co-Admin', 'skillzversity-lms' ), array(
+				'read'                      => true,
+				'upload_files'              => true,
+				'edit_posts'                => true,
+				'edit_published_posts'      => true,
+				'publish_posts'             => true,
+				'delete_posts'              => true,
+				'delete_published_posts'    => true,
+				'moderate_comments'         => true,
+				'list_users'                => true,
+				'sv_manage_courses'         => true,
+				'sv_manage_all_courses'     => true,
+				'sv_manage_enrollments'     => true,
+				'sv_view_learning_reports'  => true,
+			) );
+		}
+		$co_admin = get_role( 'sv_co_admin' );
+		if ( $co_admin ) {
+			foreach ( array( 'read', 'upload_files', 'edit_posts', 'edit_published_posts', 'publish_posts', 'delete_posts', 'delete_published_posts', 'moderate_comments', 'list_users', 'sv_manage_courses', 'sv_manage_all_courses', 'sv_manage_enrollments', 'sv_view_learning_reports' ) as $cap ) {
+				$co_admin->add_cap( $cap );
+			}
+			foreach ( array( 'manage_options', 'sv_view_reports', 'sv_view_financial_reports', 'sv_manage_ai', 'sv_run_migration', 'manage_woocommerce', 'view_woocommerce_reports', 'edit_shop_orders', 'edit_shop_coupons', 'edit_products', 'publish_products', 'delete_products', 'create_users', 'edit_users', 'promote_users', 'remove_users', 'delete_users', 'install_plugins', 'activate_plugins', 'delete_plugins', 'install_themes', 'switch_themes', 'edit_theme_options', 'update_core', 'edit_files' ) as $cap ) {
+				$co_admin->remove_cap( $cap );
+			}
+		}
+
 		$caps = array(
 			'sv_manage_courses',
+			'sv_manage_all_courses',
 			'sv_manage_enrollments',
 			'sv_view_reports',
+			'sv_view_learning_reports',
+			'sv_view_financial_reports',
 			'sv_manage_ai',
 			'sv_run_migration',
 		);
@@ -116,6 +147,8 @@ class SV_DB {
 		if ( $instructor ) {
 			$instructor->add_cap( 'sv_manage_courses' );
 			$instructor->add_cap( 'sv_view_reports' );
+			$instructor->add_cap( 'sv_view_learning_reports' );
+			$instructor->add_cap( 'sv_view_financial_reports' );
 			// Primitive caps so wp-admin list/create screens work for the sv_* CPTs.
 			// map_meta_cap (SV_CPT) restricts edit/delete/publish of sv_* content to own items.
 			foreach ( array( 'edit_posts', 'edit_published_posts', 'publish_posts', 'delete_posts', 'delete_published_posts' ) as $cap ) {

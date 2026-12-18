@@ -172,6 +172,10 @@ class SV_Replica_Students {
 		if ( ! $user_id || user_can( $user_id, 'manage_options' ) ) {
 			return false;
 		}
+		$target = get_userdata( $user_id );
+		if ( $target && in_array( 'sv_co_admin', (array) $target->roles, true ) ) {
+			return false;
+		}
 		$visible = SV_Replica_Core::visible_course_ids();
 		if ( $visible === null ) {
 			return true;

@@ -236,6 +236,7 @@ function svtheme_icon( $name ) {
 		'infinity' => '<path d="M18.6 6.6a3.4 3.4 0 0 1 0 6.8c-2.4 0-4.3-2.2-6.6-4.4-2.3 2.2-4.2 4.4-6.6 4.4a3.4 3.4 0 0 1 0-6.8c2.4 0 4.3 2.2 6.6 4.4 2.3-2.2 4.2-4.4 6.6-4.4Z"/>',
 		'download' => '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
 		'lock'     => '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+		'cart'     => '<path d="M3 4h2l2.4 12.2a1.5 1.5 0 0 0 1.5 1.2h8.9a1.5 1.5 0 0 0 1.5-1.2L21 8H6"/><circle cx="9.5" cy="20.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="17.5" cy="20.5" r="1.4" fill="currentColor" stroke="none"/>',
 	);
 	if ( ! isset( $paths[ $name ] ) ) {
 		return;
@@ -964,3 +965,87 @@ function svtheme_articles_menu_attrs( $atts, $item ) {
 }
 add_filter( 'nav_menu_link_attributes', 'svtheme_articles_menu_attrs', 10, 2 );
 
+
+
+/* ---------------------------------------------------------------
+ * Header cart icon: live count badge (WooCommerce fragments)
+ * ------------------------------------------------------------- */
+/** Cart item count badge HTML (also refreshed by AJAX fragments). */
+function svtheme_cart_count_badge() {
+	$count = ( function_exists( 'WC' ) && WC()->cart ) ? WC()->cart->get_cart_contents_count() : 0;
+	$class = $count > 0 ? 'sv-cart-count' : 'sv-cart-count is-empty';
+	return '<span class="' . esc_attr( $class ) . '" aria-hidden="true">' . esc_html( number_format_i18n( $count ) ) . '</span>';
+}
+
+/** Keep the header cart badge in sync after AJAX add-to-cart. */
+function svtheme_cart_fragments( $fragments ) {
+	$fragments['span.sv-cart-count'] = svtheme_cart_count_badge();
+	return $fragments;
+}
+add_filter( 'woocommerce_add_to_cart_fragments', 'svtheme_cart_fragments' );
+
+/** Pulse the cart icon briefly when an item is added via AJAX. */
+function svtheme_cart_bump_script() {
+	if ( ! function_exists( 'WC' ) ) {
+		return;
+	}
+	?>
+	<script>
+	(function () {
+		function bump() {
+			document.querySelectorAll('.sv-cart-link').forEach(function (el) {
+				el.classList.remove('is-bumping');
+				void el.offsetWidth;
+				el.classList.add('is-bumping');
+				setTimeout(function () { el.classList.remove('is-bumping'); }, 650);
+			});
+		}
+		function refreshBadge() {
+			fetch('/?wc-ajax=get_refreshed_fragments', { method: 'POST', credentials: 'same-origin' })
+				.then(function (r) { return r.json(); })
+				.then(function (data) {
+					if (data && data.fragments && data.fragments['span.sv-cart-count']) {
+						document.querySelectorAll('span.sv-cart-count').forEach(function (el) {
+							var tmp = document.createElement('div');
+							tmp.innerHTML = data.fragments['span.sv-cart-count'];
+							el.replaceWith(tmp.firstChild);
+						});
+					}
+				})
+				.catch(function () {});
+		}
+		if (window.jQuery) {
+			window.jQuery(document.body).on('added_to_cart', bump);
+			window.jQuery(document.body).on('added_to_cart removed_from_cart updated_cart_totals updated_wc_div', refreshBadge);
+		}
+	})();
+	</script>
+	<?php
+}
+add_action( 'wp_footer', 'svtheme_cart_bump_script', 20 );
+
+/* sv_marketplace_rename: Shop section presented as Marketplace (2026-12-17) */
+add_filter('woocommerce_page_title', function ($title) {
+    return is_shop() ? 'Marketplace' : $title;
+});
+add_filter('woocommerce_get_breadcrumb', function ($crumbs) {
+    foreach ($crumbs as $i => $c) {
+        if (isset($c[0]) && $c[0] === 'Shop') {
+            $crumbs[$i][0] = 'Marketplace';
+        }
+    }
+    return $crumbs;
+});
+add_filter('gettext', function ($translated, $text, $domain) {
+    if ($domain === 'woocommerce' && $text === 'Return to shop') {
+        return 'Return to marketplace';
+    }
+    return $translated;
+}, 10, 3);
+add_action('template_redirect', function () {
+    $path = trim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), '/');
+    if ($path === 'marketplace') {
+        wp_redirect(wc_get_page_permalink('shop'), 301);
+        exit;
+    }
+});

@@ -80,7 +80,7 @@ class SV_Replica_Courses {
 		if ( ! $post ) {
 			return false;
 		}
-		if ( current_user_can( 'manage_options' ) ) {
+		if ( current_user_can( 'manage_options' ) || current_user_can( 'sv_manage_all_courses' ) ) {
 			return true;
 		}
 		if ( 'sv_bundle' === $post->post_type ) {
@@ -101,7 +101,10 @@ class SV_Replica_Courses {
 		if ( ! is_array( $matrix ) || ! isset( $matrix[ $key ] ) ) {
 			return true;
 		}
-		$role = current_user_can( 'manage_options' ) ? 'admin' : 'instructor';
+		if ( 'price' === $key && ! self::can_view_financials() ) {
+			return false;
+		}
+		$role = ( current_user_can( 'manage_options' ) || current_user_can( 'sv_manage_all_courses' ) ) ? 'admin' : 'instructor';
 		return ! empty( $matrix[ $key ][ $role ] );
 	}
 
@@ -145,7 +148,14 @@ class SV_Replica_Courses {
 		return array_values( array_unique( array_map( 'absint', array_merge( (array) $ids, (array) $multi ) ) ) );
 	}
 
+	private static function can_view_financials() {
+		return class_exists( 'SV_LMS' ) ? SV_LMS::can_view_financials() : current_user_can( 'manage_options' );
+	}
+
 	private static function list_price_html( $post ) {
+		if ( ! self::can_view_financials() ) {
+			return esc_html__( 'Hidden', 'skillzversity-lms' );
+		}
 		if ( 'sv_bundle' === $post->post_type ) {
 			$price = (float) get_post_meta( $post->ID, '_sv_bundle_price', true );
 			return $price > 0 ? SV_Replica_Core::money( $price ) : esc_html__( 'Free', 'skillzversity-lms' );
@@ -163,7 +173,7 @@ class SV_Replica_Courses {
 
 	/** Instructor publish gate: returns target status for a publish request. */
 	private static function publish_target_status( $post ) {
-		if ( current_user_can( 'manage_options' ) ) {
+		if ( current_user_can( 'manage_options' ) || current_user_can( 'sv_manage_all_courses' ) ) {
 			return 'publish';
 		}
 		$can_publish = SV_Replica_Core::settings_get( 'instructor_publish_course', 1 );
@@ -648,7 +658,12 @@ class SV_Replica_Courses {
 								?>
 							</div>
 
-							<?php if ( ! $bundle ) : ?>
+							<?php if ( ! self::can_view_financials() ) : ?>
+							<div class="sv-rp__card">
+								<h3 class="svr-b__card-title"><?php esc_html_e( 'Pricing', 'skillzversity-lms' ); ?></h3>
+								<p class="svr-b__hint"><?php esc_html_e( 'Pricing and payment details are owner-only.', 'skillzversity-lms' ); ?></p>
+							</div>
+							<?php elseif ( ! $bundle ) : ?>
 							<div class="sv-rp__card">
 								<div class="svr-b__tabs" role="tablist">
 									<button type="button" class="svr-b__tab is-active" data-opt-tab="general"><?php esc_html_e( 'General', 'skillzversity-lms' ); ?></button>
@@ -1341,8 +1356,9 @@ class SV_Replica_Courses {
 			'pause_enrollment' => (int) get_post_meta( $id, '_sv_pause_enrollment', true ),
 			'price_type'      => SV_Enrollment::price_type( $id ),
 			'purchase_option' => (string) ( get_post_meta( $id, '_sv_purchase_option', true ) ?: 'one-time' ),
-			'regular_price'   => $regular,
-			'sale_price'      => '' === $sale ? '' : (float) $sale,
+			'regular_price'   => self::can_view_financials() ? $regular : 0,
+			'sale_price'      => self::can_view_financials() ? ( '' === $sale ? '' : (float) $sale ) : '',
+			'price_hidden'    => self::can_view_financials() ? 0 : 1,
 			'categories'      => array_map( 'intval', wp_get_object_terms( $id, 'sv_course_category', array( 'fields' => 'ids' ) ) ),
 			'tags'            => array_values( wp_get_object_terms( $id, 'sv_course_tag', array( 'fields' => 'names' ) ) ),
 			'author_id'       => (int) $post->post_author,
@@ -1371,7 +1387,8 @@ class SV_Replica_Courses {
 			'slug'          => $post->post_name,
 			'content'       => $post->post_content,
 			'status'        => $post->post_status,
-			'price'         => (float) get_post_meta( $post->ID, '_sv_bundle_price', true ),
+			'price'         => self::can_view_financials() ? (float) get_post_meta( $post->ID, '_sv_bundle_price', true ) : 0,
+			'price_hidden'  => self::can_view_financials() ? 0 : 1,
 			'course_ids'    => SV_P2_Commerce::bundle_courses( $post->ID ),
 			'thumbnail_id'  => $thumb_id,
 			'thumbnail_url' => $thumb_id ? wp_get_attachment_image_url( $thumb_id, 'medium' ) : '',
@@ -1546,7 +1563,7 @@ class SV_Replica_Courses {
 		update_post_meta( $course_id, '_sv_intro_video_url', $intro );
 
 		// Pricing (matrix-gated).
-		if ( self::field_visible( 'price' ) ) {
+		if ( self::field_visible( 'price' ) && self::can_view_financials() ) {
 			$price_type = 'paid' === self::post_str( 'price_type' ) ? 'paid' : 'free';
 			update_post_meta( $course_id, '_sv_price_type', $price_type );
 			$purchase = sanitize_key( self::post_str( 'purchase_option', 'one-time' ) );
@@ -1791,7 +1808,7 @@ class SV_Replica_Courses {
 				$new_curriculum[] = array( 'id' => wp_generate_uuid4(), 'title' => $topic['title'], 'summary' => $topic['summary'], 'items' => $items );
 			}
 			SV_CPT::save_curriculum( $new_id, $new_curriculum );
-			if ( 'paid' === SV_Enrollment::price_type( $new_id ) ) {
+			if ( 'paid' === SV_Enrollment::price_type( $new_id ) && self::can_view_financials() ) {
 				$product_id = SV_P2A_Core::sync_product( 0, get_the_title( $new_id ), (float) get_post_meta( $new_id, '_sv_regular_price', true ), '_sv_course_id', $new_id );
 				if ( $product_id ) {
 					update_post_meta( $new_id, '_sv_product_id', $product_id );
@@ -2334,7 +2351,7 @@ class SV_Replica_Courses {
 			'bundle_id'   => $bundle_id,
 			'name'        => self::post_str( 'title' ),
 			'description' => isset( $_POST['content'] ) ? sanitize_textarea_field( wp_unslash( $_POST['content'] ) ) : '', // phpcs:ignore WordPress.Security.NonceVerification.Missing
-			'price'       => max( 0, (float) ( $_POST['price'] ?? 0 ) ), // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			'price'       => self::can_view_financials() ? max( 0, (float) ( $_POST['price'] ?? 0 ) ) : ( $bundle_id ? (float) get_post_meta( $bundle_id, '_sv_bundle_price', true ) : 0 ), // phpcs:ignore WordPress.Security.NonceVerification.Missing
 			'course_ids'  => array_map( 'absint', self::json_param( 'course_ids' ) ),
 		) );
 		if ( is_wp_error( $saved ) ) {

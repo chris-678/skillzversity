@@ -339,11 +339,24 @@ class SV_P2_Notifications {
 	// ---------------------------------------------------------------------
 
 	public static function on_enrolled( $user_id, $course_id, $source = '' ) {
+		// Anti-spam guard (2026-12-16): migration/import enrollments are not
+		// new signups — never email students for them.
+		$silent_sources = array( 'tutor-migration', 'migration', 'import', 'bulk', 'seed', 'backfill' );
+		if ( in_array( sanitize_key( (string) $source ), $silent_sources, true ) ) {
+			return;
+		}
+		// Anti-spam guard: one enrollment email per student per course, ever.
+		// Re-enrolls, status refreshes and repeat hook fires stay silent.
+		$sent_key = 'sv_enroll_email_sent_' . (int) $course_id;
+		if ( get_user_meta( (int) $user_id, $sent_key, true ) ) {
+			return;
+		}
 		$user   = get_userdata( $user_id );
 		$course = get_post( $course_id );
 		if ( ! $user || ! $course ) {
 			return;
 		}
+		update_user_meta( (int) $user_id, $sent_key, current_time( 'mysql' ) );
 		$first = $user->first_name ? $user->first_name : $user->display_name;
 		$body  = '<p style="margin:0 0 14px;">' . esc_html( sprintf( __( 'Hi %s,', 'skillzversity-lms' ), $first ) ) . '</p>'
 			. '<p style="margin:0 0 14px;">' . esc_html( sprintf( __( 'You are enrolled in %s. Your lessons are ready whenever you are — your route continues from lesson one.', 'skillzversity-lms' ), $course->post_title ) ) . '</p>'
@@ -385,11 +398,17 @@ class SV_P2_Notifications {
 	}
 
 	public static function on_completed( $user_id, $course_id ) {
+		// Anti-spam guard (2026-12-16): one completion email per student per course, ever.
+		$sent_key = 'sv_completion_email_sent_' . (int) $course_id;
+		if ( get_user_meta( (int) $user_id, $sent_key, true ) ) {
+			return;
+		}
 		$user   = get_userdata( $user_id );
 		$course = get_post( $course_id );
 		if ( ! $user || ! $course ) {
 			return;
 		}
+		update_user_meta( (int) $user_id, $sent_key, current_time( 'mysql' ) );
 		$cert     = SV_Certificates::get_for_user_course( $user_id, $course_id );
 		$cert_url = $cert ? SV_Certificates::url( $cert->cert_code ) : self::dashboard_url();
 		$body     = '<p>' . esc_html( sprintf( __( 'Congratulations %s!', 'skillzversity-lms' ), $user->display_name ) ) . '</p>'
@@ -515,11 +534,17 @@ class SV_P2_Notifications {
 
 	/** Certificate issued (sv_certificate_issued). */
 	public static function on_certificate_issued( $user_id, $course_id, $code ) {
+		// Anti-spam guard (2026-12-16): one certificate email per student per course, ever.
+		$sent_key = 'sv_certificate_email_sent_' . (int) $course_id;
+		if ( get_user_meta( (int) $user_id, $sent_key, true ) ) {
+			return;
+		}
 		$user   = get_userdata( (int) $user_id );
 		$course = get_post( (int) $course_id );
 		if ( ! $user ) {
 			return;
 		}
+		update_user_meta( (int) $user_id, $sent_key, current_time( 'mysql' ) );
 		$link = SV_Certificates::url( $code );
 		$body = '<p>' . esc_html( sprintf( __( 'Congratulations %s!', 'skillzversity-lms' ), $user->display_name ) ) . '</p>'
 			. '<p>' . esc_html( sprintf( __( 'You completed "%s" and earned your certificate.', 'skillzversity-lms' ), $course ? $course->post_title : '' ) ) . '</p>'

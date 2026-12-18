@@ -66,6 +66,12 @@
 				<span class="icon-moon"><?php svtheme_icon( 'moon' ); ?></span>
 				<span class="icon-sun"><?php svtheme_icon( 'sun' ); ?></span>
 			</button>
+			<?php if ( function_exists( 'WC' ) ) : ?>
+				<a class="icon-btn sv-cart-link" href="<?php echo esc_url( wc_get_cart_url() ); ?>" aria-label="<?php esc_attr_e( 'View your cart', 'skillzversity-theme' ); ?>">
+					<?php svtheme_icon( 'cart' ); ?>
+					<?php echo svtheme_cart_count_badge(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- badge HTML is escaped in svtheme_cart_count_badge(). ?>
+				</a>
+			<?php endif; ?>
 			<?php if ( is_user_logged_in() ) : ?>
 				<?php $sv_user = wp_get_current_user(); ?>
 				<div class="account-menu" data-account-menu>
@@ -123,6 +129,9 @@
 				<a href="<?php echo esc_url( home_url( '/dashboard/' ) ); ?>"><?php esc_html_e( 'My Dashboard', 'skillzversity-theme' ); ?></a>
 				<a href="<?php echo esc_url( home_url( '/dashboard/#my-courses' ) ); ?>"><?php esc_html_e( 'My Courses', 'skillzversity-theme' ); ?></a>
 				<a href="<?php echo esc_url( home_url( '/settings/' ) ); ?>"><?php esc_html_e( 'Settings', 'skillzversity-theme' ); ?></a>
+				<?php if ( function_exists( 'WC' ) ) : ?>
+					<a class="drawer-cart" href="<?php echo esc_url( wc_get_cart_url() ); ?>"><?php esc_html_e( 'My Cart', 'skillzversity-theme' ); ?> <?php echo svtheme_cart_count_badge(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- badge HTML is escaped in svtheme_cart_count_badge(). ?></a>
+				<?php endif; ?>
 				<a class="drawer-logout" href="<?php echo esc_url( wp_logout_url( home_url( '/' ) ) ); ?>"><?php esc_html_e( 'Log out', 'skillzversity-theme' ); ?></a>
 			</nav>
 		</div>

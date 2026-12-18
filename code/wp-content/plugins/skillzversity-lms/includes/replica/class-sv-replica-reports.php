@@ -267,7 +267,7 @@ class SV_Replica_Reports {
 	// ---------------------------------------------------------------------
 
 	public static function page_reports() {
-		if ( ! current_user_can( 'sv_view_reports' ) ) {
+		if ( ! current_user_can( 'sv_view_financial_reports' ) ) {
 			wp_die( esc_html__( 'Access denied.', 'skillzversity-lms' ) );
 		}
 		$tab   = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'overview'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -1648,7 +1648,7 @@ class SV_Replica_Reports {
 	// ---------------------------------------------------------------------
 
 	public static function ajax_series() {
-		SV_Replica_Core::check_ajax( 'sv_view_reports' );
+		SV_Replica_Core::check_ajax( 'sv_view_financial_reports' );
 		$metric    = isset( $_POST['metric'] ) ? sanitize_key( wp_unslash( $_POST['metric'] ) ) : 'earning'; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified in check_ajax.
 		$course_id = isset( $_POST['course_id'] ) ? absint( wp_unslash( $_POST['course_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		if ( $course_id && ! SV_Replica_Core::can_manage_course( $course_id ) ) {
@@ -1670,7 +1670,7 @@ class SV_Replica_Reports {
 	}
 
 	public static function ajax_review_status() {
-		SV_Replica_Core::check_ajax( 'sv_view_reports' );
+		SV_Replica_Core::check_ajax( 'sv_view_financial_reports' );
 		$id     = isset( $_POST['id'] ) ? absint( wp_unslash( $_POST['id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$status = isset( $_POST['status'] ) ? sanitize_key( wp_unslash( $_POST['status'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		global $wpdb;
@@ -1697,7 +1697,7 @@ class SV_Replica_Reports {
 	}
 
 	public static function ajax_review_delete() {
-		SV_Replica_Core::check_ajax( 'sv_view_reports' );
+		SV_Replica_Core::check_ajax( 'sv_view_financial_reports' );
 		$id = isset( $_POST['id'] ) ? absint( wp_unslash( $_POST['id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		global $wpdb;
 		$table  = SV_DB::table( 'reviews' );
@@ -1759,7 +1759,7 @@ class SV_Replica_Reports {
 	}
 
 	public static function ajax_toggle_item() {
-		SV_Replica_Core::check_ajax( 'sv_view_reports' );
+		SV_Replica_Core::check_ajax( 'sv_view_financial_reports' );
 		$student_id = isset( $_POST['student_id'] ) ? absint( wp_unslash( $_POST['student_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$course_id  = isset( $_POST['course_id'] ) ? absint( wp_unslash( $_POST['course_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$item_id    = isset( $_POST['item_id'] ) ? absint( wp_unslash( $_POST['item_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
@@ -1812,7 +1812,7 @@ class SV_Replica_Reports {
 	}
 
 	public static function ajax_reset_progress() {
-		SV_Replica_Core::check_ajax( 'sv_view_reports' );
+		SV_Replica_Core::check_ajax( 'sv_view_financial_reports' );
 		$student_id = isset( $_POST['student_id'] ) ? absint( wp_unslash( $_POST['student_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		if ( ! $student_id && isset( $_POST['id'] ) ) {
 			$student_id = absint( wp_unslash( $_POST['id'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing

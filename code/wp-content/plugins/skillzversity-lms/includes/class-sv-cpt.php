@@ -92,6 +92,12 @@ class SV_CPT {
 			'public'            => true,
 			'show_in_rest'      => true,
 			'show_admin_column' => true,
+			'capabilities'  => array(
+				'manage_terms' => 'sv_manage_courses',
+				'edit_terms'   => 'sv_manage_courses',
+				'delete_terms' => 'sv_manage_courses',
+				'assign_terms' => 'sv_manage_courses',
+			),
 			'rewrite'           => array( 'slug' => 'course-category', 'with_front' => false ),
 		) );
 	}
@@ -112,6 +118,9 @@ class SV_CPT {
 		}
 		if ( user_can( $user_id, 'manage_options' ) ) {
 			return array( 'manage_options' );
+		}
+		if ( user_can( $user_id, 'sv_manage_all_courses' ) ) {
+			return array( 'sv_manage_courses' );
 		}
 		if ( user_can( $user_id, 'sv_manage_courses' ) ) {
 			// Own content only (or content belonging to a course they instruct).

@@ -43,7 +43,7 @@ $email = $email ?? null;
 												<table border="0" cellpadding="10" cellspacing="0" width="100%" role="presentation">
 													<tr>
 														<td colspan="2" valign="middle" id="credit">
-															<?php echo class_exists( 'Skillzversity\Mailer\EmailDesign' ) ? Skillzversity\Mailer\EmailDesign::footer_html( 'You are receiving this email because of an order or activity on your Skillzversity account.' ) : '<p style="margin:0;font-size:13px;color:#dbe4f5;">Skillzversity — Learn the skills the future pays for.</p>'; ?>
+															<?php echo class_exists( 'Skillzversity\Mailer\EmailDesign' ) ? Skillzversity\Mailer\EmailDesign::footer_html( 'You are receiving this email because of an order or activity on your Skillzversity account.', ( $email && method_exists( $email, 'get_recipient' ) ) ? (string) $email->get_recipient() : '' ) : '<p style="margin:0;font-size:13px;color:#dbe4f5;">Skillzversity — Learn the skills the future pays for.</p>'; ?>
 														</td>
 													</tr>
 												</table>

@@ -48,6 +48,15 @@ class SV_Enrollment {
 		) );
 	}
 
+	/** Paused enrolment: row + progress kept, lesson access suspended (ended cohort session). */
+	public static function is_paused( $user_id, $course_id ) {
+		if ( ! $user_id || ! $course_id ) {
+			return false;
+		}
+		$row = self::get_enrollment( $user_id, $course_id );
+		return $row && 'paused' === (string) ( $row->status ?? '' );
+	}
+
 	/**
 	 * Enroll a user. Idempotent.
 	 * @return true|WP_Error
@@ -176,10 +185,10 @@ class SV_Enrollment {
 		return $deleted;
 	}
 
-	/** Replica: change enrollment status (active|pending|cancelled). Fires sv_enrollment_status_changed. */
+	/** Replica: change enrollment status (active|pending|cancelled|paused). Fires sv_enrollment_status_changed. */
 	public static function set_status( $user_id, $course_id, $status ) {
 		$status = sanitize_key( $status );
-		if ( ! in_array( $status, array( 'active', 'pending', 'cancelled' ), true ) ) {
+		if ( ! in_array( $status, array( 'active', 'pending', 'cancelled', 'paused' ), true ) ) {
 			return new WP_Error( 'sv_bad_status', __( 'Invalid enrollment status.', 'skillzversity-lms' ) );
 		}
 		$row = self::get_enrollment( $user_id, $course_id );

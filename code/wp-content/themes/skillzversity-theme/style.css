@@ -969,7 +969,15 @@ body.drawer-open{overflow:hidden}
   .course-mobile-bar-cta .sv-enroll-cta{display:flex;gap:.5rem;align-items:center}
   .course-mobile-bar-cta .sv-enroll-cta .sv-btn{flex:1}
   .course-mobile-bar-cta .sv-enroll-msg,.course-mobile-bar-cta .sv-progress,.course-mobile-bar-cta .sv-enrolled-note{display:none}
-  .course-layout{padding-bottom:var(--s-4)}
+  .course-mobile-bar-cta .sv-paused-notice{border:0;background:transparent;padding:0;margin:0}
+  .course-mobile-bar-cta .sv-paused-notice p,.course-mobile-bar-cta .sv-paused-notice .sv-progress{display:none}
+  .course-mobile-bar-cta .sv-paused-notice .sv-btn{white-space:normal;text-align:center;line-height:1.25}
+  .course-mobile-bar{flex-direction:column;align-items:stretch;gap:.45rem}
+  .course-mobile-bar-price{text-align:left}
+  .course-mobile-bar-cta .sv-btn{width:100%;text-align:center}
+  body.single-sv_course .sv-chat-btn{bottom:12.5rem}
+  body.single-sv_course .sv-notif-bell{bottom:9rem}
+  .course-layout{padding-bottom:5.5rem}
 }
 
 /* Real logo mark (PNG) sizing + dark-mode chip */
@@ -1158,3 +1166,61 @@ body.sv-sidebar-none .course-layout{grid-template-columns:minmax(0,1fr)}
 .sv-currency-switcher--drawer{margin-bottom:.75rem}
 .sv-currency-switcher--drawer .divisero-switcher__select{width:100%}
 @media (max-width:640px){.header-actions .sv-currency-switcher .divisero-switcher__flag{display:none}.header-actions .sv-currency-switcher .divisero-switcher__select{font-size:.78rem;padding:.4rem 1.4rem .4rem .55rem}}
+
+/* Notifications bell sits above the Ask Skillzversity pill */
+body .sv-notif-bell{bottom:5.5rem}
+
+
+/* Header cart icon + count badge (2026-12-17) */
+.sv-cart-link { position: relative; }
+.sv-cart-count {
+  position: absolute; top: -4px; right: -4px;
+  min-width: 19px; height: 19px; padding: 0 5px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 999px; background: #f97316; color: #fff;
+  font-size: 11px; font-weight: 700; line-height: 1;
+  box-shadow: 0 1px 4px rgba(0,0,0,.25);
+}
+.sv-cart-count.is-empty { display: none; }
+.drawer-cart .sv-cart-count { position: static; margin-left: 6px; vertical-align: 1px; }
+@keyframes sv-cart-bump {
+  0% { transform: scale(1); } 30% { transform: scale(1.22); }
+  55% { transform: scale(.94); } 100% { transform: scale(1); }
+}
+.sv-cart-link.is-bumping svg { animation: sv-cart-bump .6s ease; }
+.sv-cart-link.is-bumping .sv-cart-count { animation: sv-cart-bump .6s ease; }
+
+
+/* Cart icon follow-up fixes (2026-12-17): mobile header fit + drawer offset */
+.header-inner { min-width: 0; }
+.header-actions { min-width: 0; flex-wrap: nowrap; }
+.nav-toggle { position: relative; z-index: 6; flex: none; }
+body.admin-bar .drawer { top: 32px; }
+@media (max-width: 782px) { body.admin-bar .drawer { top: 46px; } }
+@media (max-width: 30rem) {
+  .account-name { display: none; }
+  .account-btn { padding: .2rem; gap: 0; }
+  .account-caret { display: none; }
+  .sv-currency-switcher img { display: none; }
+  .header-actions { gap: .35rem; }
+}
+@media (max-width: 22.5rem) {
+  .sv-currency-switcher { display: none; }
+}
+
+/* Currency switcher: keep code readable at mobile widths (2026-12-17) */
+.sv-currency-switcher { flex: none; }
+.sv-currency-switcher select { min-width: 4.2rem; }
+
+/* Header fit hardening (2026-12-17): cart icon always visible on phones */
+.sv-cart-link { flex: none; }
+@media (max-width: 40rem) {
+  .account-name { display: none; }
+  .account-btn { padding: .2rem; gap: 0; }
+  .account-caret { display: none; }
+  .header-actions { gap: .35rem; }
+}
+
+/* sv-marketplace-sale-brand: Sale badge + sale price in Skillzversity brand blue (2026-12-17) */
+.woocommerce span.onsale{background:var(--sv-blue)!important;color:#fff!important}
+.woocommerce .price ins{color:var(--sv-blue)!important}

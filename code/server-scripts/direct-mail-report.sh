@@ -28,7 +28,7 @@ find /home/elajremo/mail/skillzversity.com/bounces -type f -mtime -1 2>/dev/null
 echo "== STARTTLS offered by Gmail MX? =="
 echo | timeout 15 openssl s_client -starttls smtp -connect gmail-smtp-in.l.google.com:25 -servername gmail-smtp-in.l.google.com 2>&1 | grep -iE "STARTTLS|Verify return code|Cipher is" | head -3
 echo "== Queue =="
-exim -bpc
+/usr/sbin/exim -bpc
 } > $OUT 2>&1
 # Email summary via Brevo route (sender info@)
 printf "From: Skillzversity Mail Monitor <info@skillzversity.com>\nTo: info@skillzversity.com\nSubject: Direct mail report %s\n\n%s\n" "$DAY" "$(cat $OUT)" | /usr/sbin/sendmail -f info@skillzversity.com info@skillzversity.com

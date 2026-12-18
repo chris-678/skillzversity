@@ -55,27 +55,109 @@ final class EmailDesign
         return '<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:0 auto;"><tr>' . $cells . '</tr></table>';
     }
 
+    /** Signed one-click unsubscribe URL for a recipient. */
+    public static function unsubscribe_url(string $email = ''): string
+    {
+        $email = strtolower(trim($email));
+        if ($email === '' || !is_email($email)) {
+            return home_url('/unsubscribe/');
+        }
+        $token = hash_hmac('sha256', $email, wp_salt());
+        return add_query_arg(['e' => rawurlencode($email), 't' => $token], home_url('/unsubscribe/'));
+    }
+
+    public static function register_unsubscribe_endpoint(): void
+    {
+        add_rewrite_rule('^unsubscribe/?$', 'index.php?sv_unsubscribe=1', 'top');
+    }
+
+    public static function unsubscribe_query_vars($vars)
+    {
+        $vars[] = 'sv_unsubscribe';
+        return $vars;
+    }
+
+    /** Apply an unsubscribe: newsletter list + marketing opt-out flag. */
+    public static function apply_unsubscribe(string $email): void
+    {
+        global $wpdb;
+        $email = strtolower(trim($email));
+        $table = $wpdb->prefix . 'sv_subscribers';
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) === $table) {
+            $wpdb->update($table, ['status' => 'unsubscribed'], ['email' => $email], ['%s'], ['%s']);
+        }
+        $user = get_user_by('email', $email);
+        if ($user) {
+            update_user_meta((int) $user->ID, 'sv_marketing_optout', 1);
+        }
+    }
+
+    public static function handle_unsubscribe(): void
+    {
+        if (!get_query_var('sv_unsubscribe')) {
+            return;
+        }
+        $email = isset($_REQUEST['e']) ? sanitize_email(wp_unslash($_REQUEST['e'])) : '';
+        $token = isset($_REQUEST['t']) ? sanitize_text_field(wp_unslash($_REQUEST['t'])) : '';
+        $valid = $email !== '' && is_email($email) && hash_equals(hash_hmac('sha256', strtolower($email), wp_salt()), $token);
+        $done = false;
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            if ($valid) {
+                self::apply_unsubscribe($email);
+                $done = true;
+            } elseif ($email !== '' && is_email($email) && isset($_POST['sv_unsub_nonce']) && wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['sv_unsub_nonce'])), 'sv_unsubscribe')) {
+                self::apply_unsubscribe($email);
+                $done = true;
+            }
+        }
+        status_header(200);
+        nocache_headers();
+        $title = $done ? 'You have been unsubscribed' : 'Unsubscribe from Skillzversity emails';
+        echo '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . esc_html($title) . ' — Skillzversity</title></head>';
+        echo '<body style="margin:0;padding:40px 16px;background:#f4f6fb;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#16233c;">';
+        echo '<div style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #e3e8f2;border-radius:12px;padding:32px;">';
+        echo '<p style="margin:0 0 6px;font-size:13px;font-weight:700;letter-spacing:.4px;color:#0b3dff;">SKILLZVERSITY</p>';
+        if ($done) {
+            echo '<h1 style="margin:0 0 12px;font-size:22px;">You have been unsubscribed</h1>';
+            echo '<p style="font-size:15px;line-height:1.6;">' . esc_html($email) . ' will no longer receive Skillzversity marketing emails or newsletters. Important account emails (orders, password resets, course access) will still be sent when needed.</p>';
+            echo '<p style="font-size:15px;line-height:1.6;">Changed your mind? You can resubscribe any time at <a href="' . esc_url(home_url('/')) . '" style="color:#0b3dff;">skillzversity.com</a>.</p>';
+        } else {
+            echo '<h1 style="margin:0 0 12px;font-size:22px;">Unsubscribe from Skillzversity emails</h1>';
+            echo '<p style="font-size:15px;line-height:1.6;">Enter the email address you want to unsubscribe from Skillzversity marketing emails and newsletters. Important account emails (orders, password resets, course access) will still be sent when needed.</p>';
+            echo '<form method="post" action="' . esc_url(home_url('/unsubscribe/')) . '">';
+            echo '<input type="email" name="e" required value="' . esc_attr($email) . '" placeholder="you@example.com" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #c9d3e6;border-radius:8px;font-size:15px;margin:8px 0 14px;">';
+            echo '<input type="hidden" name="t" value="' . esc_attr($token) . '">';
+            echo wp_nonce_field('sv_unsubscribe', 'sv_unsub_nonce', true, false);
+            echo '<button type="submit" style="background:#0b3dff;color:#ffffff;border:0;border-radius:8px;padding:12px 26px;font-size:15px;font-weight:600;cursor:pointer;">Unsubscribe</button>';
+            echo '</form>';
+        }
+        echo '</div></body></html>';
+        exit;
+    }
+
     /** Rich professional footer shared by the shell and WooCommerce templates. */
-    public static function footer_html(string $why): string
+    public static function footer_html(string $why, string $recipient = ''): string
     {
         $link = 'color:#dbe4f5;text-decoration:none;';
         return '<p style="margin:0 0 4px;font-size:15px;font-weight:700;color:#ffffff;">Skillzversity</p>'
             . '<p style="margin:0 0 14px;font-size:13px;line-height:1.6;color:#dbe4f5;">' . self::TAGLINE . '</p>'
-            . '<p style="margin:0 0 4px;font-size:13px;line-height:1.7;color:#dbe4f5;">Online — serving learners worldwide</p>'
+            . '<p style="margin:0 0 4px;font-size:13px;line-height:1.7;color:#dbe4f5;">Online, serving learners worldwide</p>'
             . '<p style="margin:0 0 4px;font-size:13px;line-height:1.7;color:#dbe4f5;">Student support: <a href="mailto:' . self::SUPPORT_EMAIL . '" style="' . $link . '">' . self::SUPPORT_EMAIL . '</a></p>'
             . '<p style="margin:0 0 4px;font-size:13px;line-height:1.7;color:#dbe4f5;">General enquiries: <a href="mailto:' . self::INFO_EMAIL . '" style="' . $link . '">' . self::INFO_EMAIL . '</a> &nbsp;·&nbsp; Partnerships: <a href="mailto:' . self::SALES_EMAIL . '" style="' . $link . '">' . self::SALES_EMAIL . '</a></p>'
             . '<p style="margin:0 0 4px;font-size:13px;line-height:1.7;color:#dbe4f5;"><a href="' . esc_url(home_url('/')) . '" style="' . $link . '">skillzversity.com</a> &nbsp;·&nbsp; <a href="' . esc_url(home_url('/courses/')) . '" style="' . $link . '">Browse courses</a></p>'
             . '<div style="margin:16px 0 6px;">' . self::social_icons_html() . '</div>'
             . '<p style="margin:0 0 14px;font-size:12px;line-height:1.6;color:#93a5c4;text-align:center;">Follow Skillzversity and join the community</p>'
-            . '<p style="margin:0;font-size:12px;line-height:1.6;color:#93a5c4;">' . esc_html($why) . '<br>© ' . esc_html(gmdate('Y')) . ' Skillzversity. All rights reserved.</p>';
+            . '<p style="margin:0 0 10px;font-size:12px;line-height:1.6;color:#93a5c4;">' . esc_html($why) . '</p>'
+            . '<p style="margin:0 0 14px;"><a href="' . esc_url(self::unsubscribe_url($recipient)) . '" style="color:#dbe4f5;text-decoration:underline;">Unsubscribe</a></p>'
+            . '<p style="margin:0;font-size:12px;line-height:1.6;color:#93a5c4;">© ' . esc_html(gmdate('Y')) . ' Skillzversity. All rights reserved.</p>';
     }
 
     /** Plain-text footer with the same contacts and links. */
-    public static function footer_text(string $why): string
+    public static function footer_text(string $why, string $recipient = ''): string
     {
         $lines = [
-            'Skillzversity — ' . self::TAGLINE,
-            'Online — serving learners worldwide',
+            'Skillzversity, ' . self::TAGLINE,
+            'Online, serving learners worldwide',
             'Student support: ' . self::SUPPORT_EMAIL,
             'General enquiries: ' . self::INFO_EMAIL,
             'Partnerships: ' . self::SALES_EMAIL,
@@ -90,6 +172,7 @@ final class EmailDesign
         }
         $lines[] = '';
         $lines[] = $why;
+        $lines[] = 'Unsubscribe from marketing emails: ' . self::unsubscribe_url($recipient);
         $lines[] = '© ' . gmdate('Y') . ' Skillzversity. All rights reserved.';
         return implode("\n", $lines);
     }
@@ -101,6 +184,9 @@ final class EmailDesign
     {
         add_action('phpmailer_init', [self::class, 'apply_alt_body'], 30);
         add_filter('wp_mail', [self::class, 'ensure_signature'], 99);
+        add_action('init', [self::class, 'register_unsubscribe_endpoint']);
+        add_filter('query_vars', [self::class, 'unsubscribe_query_vars']);
+        add_action('template_redirect', [self::class, 'handle_unsubscribe']);
 
         // Password reset (WordPress core).
         add_filter('retrieve_password_title', [self::class, 'password_reset_subject'], 10, 3);
@@ -216,12 +302,12 @@ final class EmailDesign
             . '<div style="font-size:15px;line-height:1.65;">' . $body . '</div>'
             . $details_html
             . $cta_html
-            . '<p style="margin:26px 0 0;font-size:15px;line-height:1.65;">Questions? Reply to this email or write to us at <a href="mailto:' . self::SUPPORT_EMAIL . '" style="color:' . self::BLUE . ';">' . self::SUPPORT_EMAIL . '</a> — we are happy to help.</p>'
+            . '<p style="margin:26px 0 0;font-size:15px;line-height:1.65;">Questions? Reply to this email or write to us at <a href="mailto:' . self::SUPPORT_EMAIL . '" style="color:' . self::BLUE . ';">' . self::SUPPORT_EMAIL . '</a>, we are happy to help.</p>'
             . '<p style="margin:18px 0 26px;font-size:15px;line-height:1.65;">Warm regards,<br><strong>' . esc_html($signoff) . '</strong></p>'
             . '</td></tr>'
             // Footer
             . '<tr><td style="background:' . self::NAVY . ';padding:24px 32px;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;">'
-            . self::footer_html($why)
+            . self::footer_html($why, (string) ($args['recipient'] ?? ''))
             . '</td></tr>'
             . '</table></td></tr></table></body></html>';
     }
@@ -248,13 +334,13 @@ final class EmailDesign
             $lines[] = $cta_url;
         }
         $lines[] = '';
-        $lines[] = 'Questions? Reply to this email or write to us at ' . self::SUPPORT_EMAIL . ' — we are happy to help.';
+        $lines[] = 'Questions? Reply to this email or write to us at ' . self::SUPPORT_EMAIL . ', we are happy to help.';
         $lines[] = '';
         $lines[] = 'Warm regards,';
         $lines[] = $signoff;
         $lines[] = '';
         $lines[] = str_repeat('-', 48);
-        $lines[] = self::footer_text($why);
+        $lines[] = self::footer_text($why, (string) ($args['recipient'] ?? ''));
         return implode("\n", $lines) . "\n";
     }
 
@@ -319,9 +405,20 @@ final class EmailDesign
             $heading = 'Skillzversity';
         }
         $why = 'You are receiving this email from Skillzversity.';
+        $to_raw = $atts['to'] ?? '';
+        $recipient = '';
+        if (is_array($to_raw)) {
+            $recipient = (string) reset($to_raw);
+        } elseif (is_string($to_raw)) {
+            $recipient = trim(explode(',', $to_raw)[0]);
+        }
+        if (preg_match('/<([^>]+)>/', $recipient, $m)) {
+            $recipient = $m[1];
+        }
+        $recipient = strtolower(trim($recipient));
         $is_full_doc = stripos($message, '<html') !== false || stripos($message, '<!DOCTYPE') !== false;
         if ($is_full_doc) {
-            $footer = '<div style="background:' . self::NAVY . ';padding:24px 32px;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;">' . self::footer_html($why) . '</div>';
+            $footer = '<div style="background:' . self::NAVY . ';padding:24px 32px;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;">' . self::footer_html($why, $recipient) . '</div>';
             $pos = stripos($message, '</body>');
             $atts['message'] = $pos === false ? $message . $footer : substr($message, 0, $pos) . $footer . substr($message, $pos);
             return $atts;
@@ -349,6 +446,7 @@ final class EmailDesign
             'body' => $body,
             'body_text' => $plain,
             'why' => $why,
+            'recipient' => $recipient,
         ];
         self::queue_alt(self::plain($args));
         $headers = $atts['headers'] ?? [];
@@ -357,6 +455,8 @@ final class EmailDesign
         }
         $headers = array_values(array_filter((array) $headers, static fn($h) => stripos((string) $h, 'Content-Type:') !== 0));
         $headers[] = 'Content-Type: text/html; charset=UTF-8';
+        $headers[] = 'List-Unsubscribe: <' . self::unsubscribe_url($recipient) . '>, <mailto:' . self::SUPPORT_EMAIL . '?subject=Unsubscribe>';
+        $headers[] = 'List-Unsubscribe-Post: List-Unsubscribe=One-Click';
         $atts['headers'] = $headers;
         $atts['message'] = self::shell($args);
         return $atts;
@@ -374,8 +474,14 @@ final class EmailDesign
             $args['details'] = self::details_table($rows);
             $args['details_text'] = self::details_text($rows);
         }
+        $args['recipient'] = strtolower(trim($to));
         self::queue_alt(self::plain($args));
-        return (bool) wp_mail($to, $subject, self::shell($args), ['Content-Type: text/html; charset=UTF-8']);
+        $headers = [
+            'Content-Type: text/html; charset=UTF-8',
+            'List-Unsubscribe: <' . self::unsubscribe_url($to) . '>, <mailto:' . self::SUPPORT_EMAIL . '?subject=Unsubscribe>',
+            'List-Unsubscribe-Post: List-Unsubscribe=One-Click',
+        ];
+        return (bool) wp_mail($to, $subject, self::shell($args), $headers);
     }
 
     // -----------------------------------------------------------------

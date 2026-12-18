@@ -116,9 +116,9 @@ class SV_P2_Reports {
 	}
 
 	public static function menu() {
-		add_submenu_page( 'skillzversity-lms', __( 'Reports', 'skillzversity-lms' ), __( 'Reports', 'skillzversity-lms' ), 'sv_view_reports', 'sv-p2-reports', array( __CLASS__, 'page_reports' ) );
+		add_submenu_page( 'skillzversity-lms', __( 'Reports', 'skillzversity-lms' ), __( 'Reports', 'skillzversity-lms' ), 'sv_view_financial_reports', 'sv-p2-reports', array( __CLASS__, 'page_reports' ) );
 		if ( self::gradebook_enabled() ) {
-			add_submenu_page( 'skillzversity-lms', __( 'Gradebook', 'skillzversity-lms' ), __( 'Gradebook', 'skillzversity-lms' ), 'sv_view_reports', 'sv-p2-gradebook', array( __CLASS__, 'page_gradebook' ) );
+			add_submenu_page( 'skillzversity-lms', __( 'Gradebook', 'skillzversity-lms' ), __( 'Gradebook', 'skillzversity-lms' ), 'sv_view_learning_reports', 'sv-p2-gradebook', array( __CLASS__, 'page_gradebook' ) );
 		}
 	}
 
@@ -385,7 +385,7 @@ class SV_P2_Reports {
 	}
 
 	public static function page_reports() {
-		if ( ! current_user_can( 'sv_view_reports' ) ) {
+		if ( ! current_user_can( 'sv_view_financial_reports' ) ) {
 			wp_die( esc_html__( 'Access denied.', 'skillzversity-lms' ) );
 		}
 		$range     = self::current_range();
@@ -511,7 +511,7 @@ class SV_P2_Reports {
 	}
 
 	public static function handle_export_report() {
-		if ( ! current_user_can( 'sv_view_reports' ) ) {
+		if ( ! current_user_can( 'sv_view_financial_reports' ) ) {
 			wp_die( esc_html__( 'Access denied.', 'skillzversity-lms' ) );
 		}
 		if ( ! isset( $_GET['_wpnonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ), 'sv_p2_export_report' ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -967,7 +967,7 @@ class SV_P2_Reports {
 	}
 
 	public static function page_gradebook() {
-		if ( ! current_user_can( 'sv_view_reports' ) ) {
+		if ( ! current_user_can( 'sv_view_learning_reports' ) ) {
 			wp_die( esc_html__( 'Access denied.', 'skillzversity-lms' ) );
 		}
 		if ( ! self::gradebook_enabled() ) {
@@ -1101,7 +1101,7 @@ class SV_P2_Reports {
 	}
 
 	public static function handle_export_gradebook() {
-		if ( ! current_user_can( 'sv_view_reports' ) ) {
+		if ( ! current_user_can( 'sv_view_learning_reports' ) ) {
 			wp_die( esc_html__( 'Access denied.', 'skillzversity-lms' ) );
 		}
 		if ( ! self::gradebook_enabled() ) {

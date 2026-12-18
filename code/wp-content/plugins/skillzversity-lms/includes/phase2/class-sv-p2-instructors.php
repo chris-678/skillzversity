@@ -1093,7 +1093,7 @@ class SV_P2_Instructors {
 
 	public static function menu() {
 		add_submenu_page( 'skillzversity-lms', __( 'Instructor Applications', 'skillzversity-lms' ), __( 'Instructor Applications', 'skillzversity-lms' ), 'manage_options', 'sv-p2-applications', array( __CLASS__, 'page_applications' ) );
-		add_submenu_page( 'skillzversity-lms', __( 'Earnings & Withdrawals', 'skillzversity-lms' ), __( 'Earnings & Withdrawals', 'skillzversity-lms' ), 'sv_view_reports', 'sv-p2-earnings', array( __CLASS__, 'page_earnings' ) );
+		add_submenu_page( 'skillzversity-lms', __( 'Earnings & Withdrawals', 'skillzversity-lms' ), __( 'Earnings & Withdrawals', 'skillzversity-lms' ), 'sv_view_financial_reports', 'sv-p2-earnings', array( __CLASS__, 'page_earnings' ) );
 	}
 
 	public static function page_applications() {
@@ -1142,7 +1142,7 @@ class SV_P2_Instructors {
 	}
 
 	public static function page_earnings() {
-		if ( ! current_user_can( 'sv_view_reports' ) ) {
+		if ( ! current_user_can( 'sv_view_financial_reports' ) ) {
 			wp_die( esc_html__( 'Access denied.', 'skillzversity-lms' ) );
 		}
 		$is_admin = current_user_can( 'manage_options' );

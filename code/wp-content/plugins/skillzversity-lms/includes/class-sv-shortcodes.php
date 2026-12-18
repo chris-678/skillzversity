@@ -124,7 +124,7 @@ class SV_Shortcodes {
 		<article class="sv-card sv-course-card" data-title="<?php echo esc_attr( strtolower( $course->post_title ) ); ?>" data-categories="<?php echo esc_attr( is_wp_error( $terms ) ? '' : implode( ',', array_map( 'strtolower', $terms ) ) ); ?>">
 			<a class="sv-course-card__media" href="<?php echo esc_url( get_permalink( $course ) ); ?>">
 				<?php if ( $thumb ) : ?>
-					<img src="<?php echo esc_url( $thumb ); ?>" alt="<?php echo esc_attr( $course->post_title ); ?>" loading="lazy">
+					<img src="<?php echo esc_url( $thumb ); ?>" alt="<?php echo esc_attr( $course->post_title ); ?>" loading="eager">
 				<?php else : ?>
 					<span class="sv-course-card__placeholder" aria-hidden="true">🎓</span>
 				<?php endif; ?>
@@ -141,7 +141,11 @@ class SV_Shortcodes {
 					<?php if ( $level ) : ?> · <?php echo esc_html( self::level_label( $level ) ); ?><?php endif; ?>
 					· <?php echo esc_html( sprintf( __( '%d students', 'skillzversity-lms' ), SV_Enrollment::student_count( $course->ID ) ) ); ?>
 				</p>
-				<?php if ( $enrolled ) : ?>
+				<?php if ( $user_id && SV_Enrollment::is_paused( $user_id, $course->ID ) ) : ?>
+					<p style="margin:0 0 8px;font-weight:600;"><?php esc_html_e( 'Session ended — progress saved', 'skillzversity-lms' ); ?></p>
+					<div class="sv-progress" role="progressbar" aria-valuenow="<?php echo esc_attr( SV_Progress::course_percent( $user_id, $course->ID ) ); ?>" aria-valuemin="0" aria-valuemax="100"><span style="width:<?php echo esc_attr( SV_Progress::course_percent( $user_id, $course->ID ) ); ?>%"></span></div>
+					<a class="sv-btn sv-btn--primary" href="<?php echo esc_url( get_permalink( $course ) ); ?>"><?php esc_html_e( 'Continue — lifetime access', 'skillzversity-lms' ); ?></a>
+				<?php elseif ( $enrolled ) : ?>
 					<div class="sv-progress" role="progressbar" aria-valuenow="<?php echo esc_attr( SV_Progress::course_percent( $user_id, $course->ID ) ); ?>" aria-valuemin="0" aria-valuemax="100"><span style="width:<?php echo esc_attr( SV_Progress::course_percent( $user_id, $course->ID ) ); ?>%"></span></div>
 					<a class="sv-btn sv-btn--primary" href="<?php echo esc_url( SV_LMS::learn_url( $course->ID ) ); ?>"><?php esc_html_e( 'Continue learning', 'skillzversity-lms' ); ?></a>
 				<?php else : ?>
@@ -226,6 +230,29 @@ class SV_Shortcodes {
 		return self::render_course_landing( $course );
 	}
 
+
+	/** Paused-cohort notice: session ended, progress saved, pay once for lifetime access. */
+	public static function paused_notice( $course ) {
+		$user_id = get_current_user_id();
+		$percent = $user_id ? SV_Progress::course_percent( $user_id, $course->ID ) : 0;
+		$buy = SV_WooCommerce::buy_url( $course->ID );
+		ob_start();
+		?>
+		<div class="sv-paused-notice" style="border:1px solid #f2a900;background:#fff8e6;border-radius:10px;padding:16px;margin:0 0 14px;">
+			<p style="margin:0 0 6px;font-weight:700;"><?php esc_html_e( 'Your free cohort session has ended', 'skillzversity-lms' ); ?></p>
+			<p style="margin:0 0 10px;"><?php echo esc_html( sprintf( __( 'Your progress is saved — you completed %d%% of this course. Enrol now to pick up exactly where you left off.', 'skillzversity-lms' ), $percent ) ); ?></p>
+			<div class="sv-progress" role="progressbar" aria-valuenow="<?php echo esc_attr( $percent ); ?>" aria-valuemin="0" aria-valuemax="100"><span style="width:<?php echo esc_attr( $percent ); ?>%"></span></div>
+			<?php if ( $buy ) : ?>
+				<a class="sv-btn sv-btn--primary sv-btn--block" href="<?php echo esc_url( $buy ); ?>"><?php esc_html_e( 'Continue learning — pay once, lifetime access', 'skillzversity-lms' ); ?></a>
+			<?php else : ?>
+				<a class="sv-btn sv-btn--primary sv-btn--block" href="<?php echo esc_url( get_permalink( $course ) ); ?>"><?php esc_html_e( 'Continue learning — lifetime access', 'skillzversity-lms' ); ?></a>
+			<?php endif; ?>
+			<p style="margin:8px 0 0;font-size:13px;"><?php esc_html_e( 'One payment. No expiry — the course stays yours for life.', 'skillzversity-lms' ); ?></p>
+		</div>
+		<?php
+		return ob_get_clean();
+	}
+
 	/** [sv_enroll_button course_id=] enrolment CTA (price + action). */
 	public static function enroll_button( $atts ) {
 		self::enqueue();
@@ -248,7 +275,9 @@ class SV_Shortcodes {
 		ob_start();
 		?>
 		<div class="sv-enroll-cta">
-			<?php if ( $enrolled ) : ?>
+			<?php if ( $user_id && SV_Enrollment::is_paused( $user_id, $course->ID ) ) : ?>
+				<?php echo self::paused_notice( $course ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+			<?php elseif ( $enrolled ) : ?>
 				<p class="sv-enrolled-note"><?php esc_html_e( 'You are enrolled in this course.', 'skillzversity-lms' ); ?></p>
 				<div class="sv-progress" role="progressbar" aria-valuenow="<?php echo esc_attr( SV_Progress::course_percent( $user_id, $course->ID ) ); ?>" aria-valuemin="0" aria-valuemax="100"><span style="width:<?php echo esc_attr( SV_Progress::course_percent( $user_id, $course->ID ) ); ?>%"></span></div>
 				<a class="sv-btn sv-btn--primary sv-btn--block" href="<?php echo esc_url( SV_LMS::learn_url( $course->ID ) ); ?>"><?php esc_html_e( 'Go to course', 'skillzversity-lms' ); ?></a>
@@ -313,7 +342,9 @@ class SV_Shortcodes {
 			</header>
 
 			<aside class="sv-card sv-course-landing__cta">
-				<?php if ( $enrolled ) : ?>
+				<?php if ( $user_id && SV_Enrollment::is_paused( $user_id, $course->ID ) ) : ?>
+					<?php echo self::paused_notice( $course ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+				<?php elseif ( $enrolled ) : ?>
 					<p><?php esc_html_e( 'You are enrolled in this course.', 'skillzversity-lms' ); ?></p>
 					<div class="sv-progress" role="progressbar" aria-valuenow="<?php echo esc_attr( SV_Progress::course_percent( $user_id, $course->ID ) ); ?>" aria-valuemin="0" aria-valuemax="100"><span style="width:<?php echo esc_attr( SV_Progress::course_percent( $user_id, $course->ID ) ); ?>%"></span></div>
 					<a class="sv-btn sv-btn--primary sv-btn--block" href="<?php echo esc_url( SV_LMS::learn_url( $course->ID ) ); ?>"><?php esc_html_e( 'Go to course', 'skillzversity-lms' ); ?></a>
@@ -408,11 +439,15 @@ class SV_Shortcodes {
 			?>
 			<div class="sv-card">
 				<h2><?php echo esc_html( $course->post_title ); ?></h2>
+				<?php if ( SV_Enrollment::is_paused( $user_id, $course_id ) ) : ?>
+					<?php echo self::paused_notice( $course ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+				<?php else : ?>
 				<p><?php esc_html_e( 'Enroll in this course to access the lessons.', 'skillzversity-lms' ); ?></p>
 				<?php if ( $price_type === 'free' ) : ?>
 					<button class="sv-btn sv-btn--primary" data-sv-enroll="<?php echo esc_attr( $course_id ); ?>"><?php esc_html_e( 'Enroll now', 'skillzversity-lms' ); ?></button>
 				<?php else : ?>
 					<a class="sv-btn sv-btn--primary" href="<?php echo esc_url( SV_WooCommerce::buy_url( $course_id ) ); ?>"><?php esc_html_e( 'Buy this course', 'skillzversity-lms' ); ?></a>
+				<?php endif; ?>
 				<?php endif; ?>
 				<p class="sv-enroll-msg" role="status" aria-live="polite"></p>
 				<p><a href="<?php echo esc_url( get_permalink( $course ) ); ?>"><?php esc_html_e( 'View course details', 'skillzversity-lms' ); ?></a></p>
@@ -881,7 +916,13 @@ class SV_Shortcodes {
 			'posts_per_page' => -1,
 			'meta_query'     => array( array( 'key' => '_sv_instructor_id', 'value' => $user_id ) ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
 		) );
-		if ( current_user_can( 'manage_options' ) ) {
+		if ( current_user_can( 'manage_options' ) || current_user_can( 'sv_manage_all_courses' ) ) {
+			$courses = get_posts( array(
+				'post_type'      => 'sv_course',
+				'post_status'    => array( 'publish', 'draft', 'pending' ),
+				'posts_per_page' => -1,
+			) );
+		} elseif ( current_user_can( 'manage_options' ) ) {
 			$authored = get_posts( array(
 				'post_type'      => 'sv_course',
 				'post_status'    => array( 'publish', 'draft', 'pending' ),
@@ -948,9 +989,11 @@ class SV_Shortcodes {
 					<label class="sv-field"><span><?php esc_html_e( 'Level', 'skillzversity-lms' ); ?></span>
 						<select name="level"><option value="beginner"><?php esc_html_e( 'Beginner', 'skillzversity-lms' ); ?></option><option value="intermediate"><?php esc_html_e( 'Intermediate', 'skillzversity-lms' ); ?></option><option value="advanced"><?php esc_html_e( 'Advanced', 'skillzversity-lms' ); ?></option></select>
 					</label>
+					<?php if ( ! class_exists( 'SV_LMS' ) || SV_LMS::can_view_financials() ) : ?>
 					<label class="sv-field"><span><?php esc_html_e( 'Price type', 'skillzversity-lms' ); ?></span>
 						<select name="price_type"><option value="free"><?php esc_html_e( 'Free', 'skillzversity-lms' ); ?></option><option value="paid"><?php esc_html_e( 'Paid (link a WooCommerce product later)', 'skillzversity-lms' ); ?></option></select>
 					</label>
+					<?php endif; ?>
 					<button type="submit" class="sv-btn sv-btn--primary"><?php esc_html_e( 'Create draft course', 'skillzversity-lms' ); ?></button>
 				</form>
 			</section>
@@ -1001,7 +1044,7 @@ class SV_Shortcodes {
 			update_post_meta( $course_id, '_sv_instructor_id', get_current_user_id() );
 			update_post_meta( $course_id, '_sv_short_desc', isset( $_POST['short_desc'] ) ? sanitize_textarea_field( wp_unslash( $_POST['short_desc'] ) ) : '' );
 			update_post_meta( $course_id, '_sv_level', isset( $_POST['level'] ) ? sanitize_key( wp_unslash( $_POST['level'] ) ) : 'beginner' );
-			update_post_meta( $course_id, '_sv_price_type', ( isset( $_POST['price_type'] ) && $_POST['price_type'] === 'paid' ) ? 'paid' : 'free' );
+			update_post_meta( $course_id, '_sv_price_type', ( class_exists( 'SV_LMS' ) && SV_LMS::can_view_financials() && isset( $_POST['price_type'] ) && $_POST['price_type'] === 'paid' ) ? 'paid' : 'free' );
 		}
 		$redirect = wp_get_referer() ?: home_url( '/' );
 		if ( self::setting_bool( 'redirect_my_courses', false ) && ! self::setting_bool( 'instructor_redirect_dashboard', true ) ) {

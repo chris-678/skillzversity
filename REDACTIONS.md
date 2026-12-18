@@ -1,8 +1,8 @@
 # Redactions
 
-Secret scan run 2026-12-16 over the full staging tree before this snapshot push (previous scan 2026-12-15). Patterns covered: Stripe/Paystack live & test keys (`sk_live_`, `rk_live_`, `sk_test_`, `rk_test_`, `pk_live_`, `pk_test_`), Google API keys (`AIza…`) and OAuth client secrets (`GOCSPX-…`), Brevo keys (`xkeysib-…`), generic `sk-…` keys, GitHub tokens, AWS access keys, PEM private keys, credential assignments (`password`/`secret`/`api_key`/`token` = value), `Authorization`/`x-api-key` headers with literal values, WordPress salt/`DB_PASSWORD` defines, and database connection strings.
+Secret scan run 2026-12-17 over the full staging tree before this snapshot push (previous scan 2026-12-16). Patterns covered: Stripe/Paystack live & test keys (`sk_live_`, `rk_live_`, `sk_test_`, `rk_test_`, `pk_live_`, `pk_test_`), Google API keys (`AIza…`) and OAuth client secrets (`GOCSPX-…`), Brevo keys (`xkeysib-…`), generic `sk-…` keys, GitHub tokens, AWS access keys, PEM private keys, credential assignments (`password`/`secret`/`api_key`/`token` = value), `Authorization`/`x-api-key` headers with literal values, WordPress salt/`DB_PASSWORD` defines, and database connection strings.
 
-**Result: no secret values found.** All credential handling in the code is runtime-only (WordPress options / variables); the security reports deliberately reference credentials by location, never by value. One credential-assignment pattern hit was reviewed and is a visibility comparison in LMS code, not a stored secret.
+**Result: no secret values found.** All credential handling in the code is runtime-only (WordPress options / variables); the security reports deliberately reference credentials by location, never by value. Two credential-assignment pattern hits were reviewed and are not stored secrets: a visibility comparison and a runtime-generated key prefix in LMS code.
 
 ## Redactions applied (defense in depth)
 
@@ -14,7 +14,7 @@ Credential *identifiers* (usernames that form half of a credential pair) were re
 | `docs/security-window2-2026-12-15.md` | Brevo SMTP login identifier | 1 |
 | `docs/security-window2-2026-12-15.md` | MySQL/FTP usernames | 18 |
 
-Neutral-wording scrubs were also applied to copied docs so the mirror carries no assistant branding (deployment-key and project-workspace wording, relative doc links).
+Neutral-wording scrubs were also applied to copied docs so the mirror carries no assistant branding (deployment-key, session and reply-monitoring wording, relative doc links).
 
 ## Reviewed, intentionally not redacted
 

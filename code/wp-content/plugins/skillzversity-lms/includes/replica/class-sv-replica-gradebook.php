@@ -332,7 +332,7 @@ class SV_Replica_Gradebook {
 	// ---------------------------------------------------------------------
 
 	public static function page_gradebook() {
-		if ( ! current_user_can( 'sv_view_reports' ) ) {
+		if ( ! current_user_can( 'sv_view_learning_reports' ) ) {
 			wp_die( esc_html__( 'Access denied.', 'skillzversity-lms' ) );
 		}
 		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'overview'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -611,7 +611,7 @@ class SV_Replica_Gradebook {
 	// ---------------------------------------------------------------------
 
 	public static function ajax_band_save() {
-		SV_Replica_Core::check_ajax( 'sv_view_reports' );
+		SV_Replica_Core::check_ajax( 'sv_view_learning_reports' );
 		$index = isset( $_POST['index'] ) && '' !== $_POST['index'] ? absint( wp_unslash( $_POST['index'] ) ) : -1; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$band  = array(
 			'grade' => isset( $_POST['grade'] ) ? sanitize_text_field( wp_unslash( $_POST['grade'] ) ) : '', // phpcs:ignore WordPress.Security.NonceVerification.Missing
@@ -636,7 +636,7 @@ class SV_Replica_Gradebook {
 	}
 
 	public static function ajax_band_delete() {
-		SV_Replica_Core::check_ajax( 'sv_view_reports' );
+		SV_Replica_Core::check_ajax( 'sv_view_learning_reports' );
 		$index = isset( $_POST['index'] ) ? absint( wp_unslash( $_POST['index'] ) ) : ( isset( $_POST['id'] ) ? absint( wp_unslash( $_POST['id'] ) ) : -1 ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$bands = self::bands();
 		if ( $index < 0 || ! isset( $bands[ $index ] ) ) {
@@ -654,7 +654,7 @@ class SV_Replica_Gradebook {
 	}
 
 	public static function ajax_band_import() {
-		SV_Replica_Core::check_ajax( 'sv_view_reports' );
+		SV_Replica_Core::check_ajax( 'sv_view_learning_reports' );
 		$result = self::save_bands( self::sample_bands() );
 		if ( is_wp_error( $result ) ) {
 			SV_Replica_Core::json_err( $result->get_error_message() );
@@ -663,7 +663,7 @@ class SV_Replica_Gradebook {
 	}
 
 	public static function handle_export() {
-		if ( ! current_user_can( 'sv_view_reports' ) ) {
+		if ( ! current_user_can( 'sv_view_learning_reports' ) ) {
 			wp_die( esc_html__( 'Access denied.', 'skillzversity-lms' ) );
 		}
 		check_admin_referer( 'svr_gradebook_export' );

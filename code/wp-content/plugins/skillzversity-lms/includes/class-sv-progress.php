@@ -74,6 +74,20 @@ class SV_Progress {
 		return (int) round( ( $done / $total ) * 100 );
 	}
 
+	/**
+	 * True only when every lesson and quiz in the course is complete.
+	 * Completion and certificates require this exact check, never a
+	 * rounded percentage.
+	 */
+	public static function is_fully_complete( $user_id, $course_id ) {
+		$total = SV_CPT::course_item_count( $course_id );
+		if ( $total === 0 ) {
+			return false;
+		}
+		$done = count( array_intersect( self::completed_item_ids( $user_id, $course_id ), SV_CPT::course_item_ids( $course_id ) ) );
+		return $done >= $total;
+	}
+
 	/** First incomplete item ID in curriculum order (0 when all complete). */
 	public static function first_incomplete_item( $user_id, $course_id ) {
 		$completed = self::completed_item_ids( $user_id, $course_id );
@@ -265,7 +279,7 @@ class SV_Progress {
 		$cert      = null;
 		$needs_manual = false;
 
-		if ( $percent >= 100 && $course_id ) {
+		if ( $course_id && self::is_fully_complete( $user_id, $course_id ) ) {
 			$enrollment = SV_Enrollment::get_enrollment( $user_id, $course_id );
 			if ( self::setting_bool( 'auto_complete', true ) ) {
 				if ( $enrollment && $enrollment->status !== 'completed' ) {
@@ -321,7 +335,7 @@ class SV_Progress {
 		if ( ! $enrollment && ! SV_CPT::is_course_instructor( $user_id, $course_id ) ) {
 			return new WP_Error( 'sv_not_enrolled', __( 'You must be enrolled to complete this course.', 'skillzversity-lms' ) );
 		}
-		if ( self::course_percent( $user_id, $course_id ) < 100 ) {
+		if ( ! self::is_fully_complete( $user_id, $course_id ) ) {
 			return new WP_Error( 'sv_course_incomplete', __( 'Finish every lesson and quiz first — then you can complete the course.', 'skillzversity-lms' ) );
 		}
 		if ( $enrollment && 'completed' !== $enrollment->status ) {

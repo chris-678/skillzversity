@@ -67,8 +67,8 @@ class SV_Admin {
 		add_submenu_page( 'skillzversity-lms', __( 'Quizzes', 'skillzversity-lms' ), __( 'Quizzes', 'skillzversity-lms' ), 'sv_manage_courses', 'edit.php?post_type=sv_quiz' );
 		add_submenu_page( 'skillzversity-lms', __( 'Categories', 'skillzversity-lms' ), __( 'Categories', 'skillzversity-lms' ), 'sv_manage_courses', 'edit-tags.php?taxonomy=sv_course_category&post_type=sv_course' );
 		add_submenu_page( 'skillzversity-lms', __( 'Enrollments', 'skillzversity-lms' ), __( 'Enrollments', 'skillzversity-lms' ), 'sv_manage_enrollments', 'sv-enrollments', array( __CLASS__, 'page_enrollments' ) );
-		add_submenu_page( 'skillzversity-lms', __( 'Quiz Attempts', 'skillzversity-lms' ), __( 'Quiz Attempts', 'skillzversity-lms' ), 'sv_view_reports', 'sv-attempts', array( __CLASS__, 'page_attempts' ) );
-		add_submenu_page( 'skillzversity-lms', __( 'Certificates', 'skillzversity-lms' ), __( 'Certificates', 'skillzversity-lms' ), 'sv_view_reports', 'sv-certificates', array( __CLASS__, 'page_certificates' ) );
+		add_submenu_page( 'skillzversity-lms', __( 'Quiz Attempts', 'skillzversity-lms' ), __( 'Quiz Attempts', 'skillzversity-lms' ), 'sv_view_learning_reports', 'sv-attempts', array( __CLASS__, 'page_attempts' ) );
+		add_submenu_page( 'skillzversity-lms', __( 'Certificates', 'skillzversity-lms' ), __( 'Certificates', 'skillzversity-lms' ), 'sv_view_learning_reports', 'sv-certificates', array( __CLASS__, 'page_certificates' ) );
 		add_submenu_page( 'skillzversity-lms', __( 'Migration', 'skillzversity-lms' ), __( 'Migration', 'skillzversity-lms' ), 'sv_run_migration', 'sv-migration', array( __CLASS__, 'page_migration' ) );
 		add_submenu_page( 'skillzversity-lms', __( 'AI Settings', 'skillzversity-lms' ), __( 'AI Settings', 'skillzversity-lms' ), 'sv_manage_ai', 'sv-ai-settings', array( __CLASS__, 'page_ai_settings' ) );
 		add_submenu_page( 'skillzversity-lms', __( 'Settings', 'skillzversity-lms' ), __( 'Settings', 'skillzversity-lms' ), 'manage_options', 'sv-settings', array( __CLASS__, 'page_settings' ) );
@@ -213,7 +213,7 @@ class SV_Admin {
 	}
 
 	public static function page_attempts() {
-		if ( ! current_user_can( 'sv_view_reports' ) ) {
+		if ( ! current_user_can( 'sv_view_learning_reports' ) ) {
 			wp_die( esc_html__( 'Access denied.', 'skillzversity-lms' ) );
 		}
 		global $wpdb;
@@ -257,7 +257,7 @@ class SV_Admin {
 	}
 
 	public static function review_attempt() {
-		if ( ! current_user_can( 'sv_view_reports' ) ) {
+		if ( ! current_user_can( 'sv_view_learning_reports' ) ) {
 			wp_die( esc_html__( 'Access denied.', 'skillzversity-lms' ) );
 		}
 		check_admin_referer( 'sv_review_attempt' );
@@ -283,7 +283,7 @@ class SV_Admin {
 	}
 
 	public static function page_certificates() {
-		if ( ! current_user_can( 'sv_view_reports' ) ) {
+		if ( ! current_user_can( 'sv_view_learning_reports' ) ) {
 			wp_die( esc_html__( 'Access denied.', 'skillzversity-lms' ) );
 		}
 		global $wpdb;

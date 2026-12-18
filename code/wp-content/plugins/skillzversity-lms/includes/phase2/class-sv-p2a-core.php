@@ -122,6 +122,12 @@ class SV_P2A_Core {
 			'show_admin_column' => true,
 			'show_in_menu'      => false,
 			'meta_box_cb'       => false, // Replaced by the combined P2 meta box.
+			'capabilities'      => array(
+				'manage_terms' => 'sv_manage_courses',
+				'edit_terms'   => 'sv_manage_courses',
+				'delete_terms' => 'sv_manage_courses',
+				'assign_terms' => 'sv_manage_courses',
+			),
 			'rewrite'           => array( 'slug' => 'course-tag', 'with_front' => false ),
 		) );
 	}

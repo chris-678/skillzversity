@@ -62,7 +62,7 @@ class SV_P2_Subscriptions {
 
 	public static function menu() {
 		add_submenu_page( 'skillzversity-lms', __( 'Subscription Plans', 'skillzversity-lms' ), __( 'Subscription Plans', 'skillzversity-lms' ), 'manage_options', 'sv-p2-plans', array( __CLASS__, 'page_plans' ) );
-		add_submenu_page( 'skillzversity-lms', __( 'Subscriptions', 'skillzversity-lms' ), __( 'Subscriptions', 'skillzversity-lms' ), 'sv_manage_enrollments', 'sv-p2-subscriptions', array( __CLASS__, 'page_subscriptions' ) );
+		add_submenu_page( 'skillzversity-lms', __( 'Subscriptions', 'skillzversity-lms' ), __( 'Subscriptions', 'skillzversity-lms' ), 'sv_view_financial_reports', 'sv-p2-subscriptions', array( __CLASS__, 'page_subscriptions' ) );
 	}
 
 	// =====================================================================
@@ -766,7 +766,7 @@ class SV_P2_Subscriptions {
 	// =====================================================================
 
 	public static function page_subscriptions() {
-		if ( ! current_user_can( 'sv_manage_enrollments' ) ) {
+		if ( ! current_user_can( 'sv_view_financial_reports' ) ) {
 			wp_die( esc_html__( 'Access denied.', 'skillzversity-lms' ) );
 		}
 		global $wpdb;
@@ -850,7 +850,7 @@ class SV_P2_Subscriptions {
 	}
 
 	public static function sub_action() {
-		if ( ! current_user_can( 'sv_manage_enrollments' ) ) {
+		if ( ! current_user_can( 'sv_view_financial_reports' ) ) {
 			wp_die( esc_html__( 'Access denied.', 'skillzversity-lms' ) );
 		}
 		check_admin_referer( 'sv_p2_sub_action' );

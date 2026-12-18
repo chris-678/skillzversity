@@ -29,8 +29,8 @@ class SV_Replica_Core {
 			'sv-quiz-attempts'    => array( __( 'Quiz Attempts', 'skillzversity-lms' ), 'sv_manage_courses', 'learning' ),
 			'sv-qa'               => array( __( 'Q&A', 'skillzversity-lms' ), 'sv_manage_courses', 'learning' ),
 			'sv-enrollment'       => array( __( 'Enrollment', 'skillzversity-lms' ), 'sv_manage_enrollments', 'learning' ),
-			'sv-reports'          => array( __( 'Reports', 'skillzversity-lms' ), 'sv_view_reports', 'reports' ),
-			'sv-gradebook'        => array( __( 'Gradebook', 'skillzversity-lms' ), 'sv_view_reports', 'reports' ),
+			'sv-reports'          => array( __( 'Reports', 'skillzversity-lms' ), 'sv_view_financial_reports', 'reports' ),
+			'sv-gradebook'        => array( __( 'Gradebook', 'skillzversity-lms' ), 'sv_view_learning_reports', 'reports' ),
 			'sv-instructors'      => array( __( 'Instructors', 'skillzversity-lms' ), 'manage_options', 'reports' ),
 			'sv-withdrawals'      => array( __( 'Withdraw Requests', 'skillzversity-lms' ), 'manage_options', 'reports' ),
 			'sv-google-classroom' => array( __( 'Google Classroom', 'skillzversity-lms' ), 'manage_options', 'platform' ),
@@ -645,7 +645,7 @@ class SV_Replica_Core {
 	/** Course IDs visible to user: null = all (admin), array for instructors. */
 	public static function visible_course_ids( $user_id = 0 ) {
 		$user_id = $user_id ? (int) $user_id : get_current_user_id();
-		if ( user_can( $user_id, 'manage_options' ) ) {
+		if ( user_can( $user_id, 'manage_options' ) || user_can( $user_id, 'sv_manage_all_courses' ) ) {
 			return null;
 		}
 		global $wpdb;
@@ -664,7 +664,7 @@ class SV_Replica_Core {
 
 	public static function can_manage_course( $course_id, $user_id = 0 ) {
 		$user_id = $user_id ? (int) $user_id : get_current_user_id();
-		if ( user_can( $user_id, 'manage_options' ) ) {
+		if ( user_can( $user_id, 'manage_options' ) || user_can( $user_id, 'sv_manage_all_courses' ) ) {
 			return true;
 		}
 		if ( ! user_can( $user_id, 'sv_manage_courses' ) ) {

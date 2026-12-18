@@ -36,6 +36,106 @@ class SV_LMS {
 		add_filter( 'the_content', array( __CLASS__, 'course_content_filter' ) );
 		add_action( 'template_redirect', array( __CLASS__, 'guard_item_access' ) );
 		add_action( 'admin_init', array( __CLASS__, 'maybe_upgrade' ) );
+		add_action( 'admin_init', array( __CLASS__, 'co_admin_payment_guard' ), 1 );
+		add_action( 'admin_menu', array( __CLASS__, 'co_admin_remove_payment_menus' ), 9999 );
+		add_filter( 'rest_pre_dispatch', array( __CLASS__, 'co_admin_rest_payment_guard' ), 10, 3 );
+		add_filter( 'map_meta_cap', array( __CLASS__, 'co_admin_protect_owner' ), 10, 4 );
+		foreach ( self::payment_option_names() as $sv_pay_opt ) {
+			add_filter( 'pre_update_option_' . $sv_pay_opt, array( __CLASS__, 'co_admin_block_payment_option_update' ), 10, 3 );
+		}
+	}
+
+	public static function is_co_admin( $user = null ) {
+		$user = $user ? $user : wp_get_current_user();
+		if ( ! $user || empty( $user->ID ) ) {
+			return false;
+		}
+		$roles = isset( $user->roles ) ? (array) $user->roles : array();
+		return in_array( 'sv_co_admin', $roles, true );
+	}
+
+	public static function can_view_financials( $user = null ) {
+		$user = $user ? $user : wp_get_current_user();
+		if ( ! $user || empty( $user->ID ) ) {
+			return false;
+		}
+		return user_can( $user, 'manage_options' ) || user_can( $user, 'sv_view_financial_reports' );
+	}
+
+	public static function co_admin_protect_owner( $caps, $cap, $user_id, $args ) {
+		if ( in_array( $cap, array( 'edit_user', 'remove_user', 'delete_user', 'promote_user' ), true ) && ! empty( $args[0] ) && 1 === (int) $args[0] && (int) $user_id !== 1 ) {
+			$actor = get_userdata( $user_id );
+			if ( $actor && self::is_co_admin( $actor ) ) {
+				return array( 'do_not_allow' );
+			}
+		}
+		return $caps;
+	}
+
+	/** WooCommerce options that hold payment-gateway API/bank details. */
+	public static function payment_option_names() {
+		return array(
+			'woocommerce_stripe_settings',
+			'woocommerce_paystack_settings',
+			'woocommerce_woocommerce_payments_settings',
+			'woocommerce_bacs_settings',
+			'woocommerce_cheque_settings',
+			'woocommerce_cod_settings',
+		);
+	}
+
+	/** Co-admins keep full admin access; only payment API details are owner-only. */
+	public static function co_admin_block_payment_option_update( $value, $old_value, $option ) {
+		if ( self::is_co_admin() ) {
+			return $old_value;
+		}
+		return $value;
+	}
+
+	public static function co_admin_rest_payment_guard( $result, $server, $request ) {
+		if ( ! self::is_co_admin() ) {
+			return $result;
+		}
+		$route = $request ? (string) $request->get_route() : '';
+		if ( false !== strpos( $route, '/payment_gateways' ) || false !== strpos( $route, '/settings/payments' ) || false !== strpos( $route, '/payments/settings' ) ) {
+			return new WP_Error( 'sv_payment_api_restricted', __( 'Payment gateway API details are owner-only.', 'skillzversity-lms' ), array( 'status' => 403 ) );
+		}
+		return $result;
+	}
+
+	public static function co_admin_remove_payment_menus() {
+		if ( ! self::is_co_admin() ) {
+			return;
+		}
+		// Remove only the Payments entry points; WooCommerce itself stays fully available.
+		remove_menu_page( 'admin.php?page=wc-settings&tab=checkout&from=PAYMENTS_MENU_ITEM' );
+		global $menu;
+		foreach ( (array) $menu as $item ) {
+			$slug = isset( $item[2] ) ? (string) $item[2] : '';
+			if ( false !== strpos( $slug, 'wc-settings' ) && false !== strpos( $slug, 'tab=checkout' ) ) {
+				remove_menu_page( $slug );
+			}
+		}
+	}
+
+	public static function co_admin_payment_guard() {
+		if ( ! self::is_co_admin() || wp_doing_ajax() ) {
+			return;
+		}
+		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$tab = isset( $_REQUEST['tab'] ) ? sanitize_key( wp_unslash( $_REQUEST['tab'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$path = isset( $_REQUEST['path'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['path'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$blocked = false;
+		if ( 'wc-settings' === $page && 'checkout' === $tab ) {
+			$blocked = true; // WooCommerce > Settings > Payments (gateway API keys live here).
+		}
+		if ( 'wc-admin' === $page && ( false !== strpos( $path, '/settings/payments' ) || false !== strpos( $path, '/payments' ) && false !== strpos( $path, 'settings' ) ) ) {
+			$blocked = true;
+		}
+		if ( $blocked ) {
+			wp_safe_redirect( add_query_arg( 'sv_notice', 'payment_api_restricted', admin_url( 'admin.php?page=wc-settings&tab=general' ) ) );
+			exit;
+		}
 	}
 
 	public static function maybe_upgrade() {

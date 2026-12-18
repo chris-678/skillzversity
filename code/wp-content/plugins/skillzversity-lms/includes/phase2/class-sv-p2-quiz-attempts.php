@@ -54,7 +54,7 @@ class SV_P2_Quiz_Attempts {
 		if ( ! $attempt ) {
 			return new WP_Error( 'sv_p2_not_found', __( 'Attempt not found.', 'skillzversity-lms' ), array( 'status' => 404 ) );
 		}
-		if ( ! SV_P2B_Core::can_manage_course( $grader_id, $attempt->course_id ) && ! user_can( $grader_id, 'sv_view_reports' ) ) {
+		if ( ! SV_P2B_Core::can_manage_course( $grader_id, $attempt->course_id ) && ! user_can( $grader_id, 'sv_view_learning_reports' ) ) {
 			return SV_P2B_Core::forbidden();
 		}
 		if ( ! user_can( $grader_id, 'manage_options' ) && ! SV_P2B_Core::can_manage_course( $grader_id, $attempt->course_id ) ) {
@@ -143,11 +143,11 @@ class SV_P2_Quiz_Attempts {
 	// ---------------------------------------------------------------------
 
 	public static function admin_menu() {
-		add_submenu_page( 'skillzversity-lms', __( 'Quiz Attempts (detailed)', 'skillzversity-lms' ), __( 'Quiz Attempts +', 'skillzversity-lms' ), 'sv_view_reports', 'sv-p2-attempts', array( __CLASS__, 'admin_page' ) );
+		add_submenu_page( 'skillzversity-lms', __( 'Quiz Attempts (detailed)', 'skillzversity-lms' ), __( 'Quiz Attempts +', 'skillzversity-lms' ), 'sv_view_learning_reports', 'sv-p2-attempts', array( __CLASS__, 'admin_page' ) );
 	}
 
 	public static function admin_page() {
-		if ( ! current_user_can( 'sv_view_reports' ) ) {
+		if ( ! current_user_can( 'sv_view_learning_reports' ) ) {
 			wp_die( esc_html__( 'Access denied.', 'skillzversity-lms' ) );
 		}
 		$attempt_id = isset( $_GET['attempt'] ) ? absint( $_GET['attempt'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -318,7 +318,7 @@ class SV_P2_Quiz_Attempts {
 	}
 
 	public static function handle_grade() {
-		if ( ! current_user_can( 'sv_view_reports' ) ) {
+		if ( ! current_user_can( 'sv_view_learning_reports' ) ) {
 			wp_die( esc_html__( 'Access denied.', 'skillzversity-lms' ) );
 		}
 		check_admin_referer( 'sv_p2_grade_attempt' );
@@ -343,7 +343,7 @@ class SV_P2_Quiz_Attempts {
 	}
 
 	public static function handle_reset() {
-		if ( ! current_user_can( 'sv_view_reports' ) ) {
+		if ( ! current_user_can( 'sv_view_learning_reports' ) ) {
 			wp_die( esc_html__( 'Access denied.', 'skillzversity-lms' ) );
 		}
 		check_admin_referer( 'sv_p2_reset_attempt' );

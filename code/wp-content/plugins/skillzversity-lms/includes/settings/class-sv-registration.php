@@ -424,6 +424,10 @@ class SV_Registration {
 		}
 		if ( ! is_email( $email ) ) {
 			$errors['email'] = __( 'Please enter a valid email address.', 'skillzversity-lms' );
+		} elseif ( self::is_disposable_email( $email ) ) {
+			$errors['email'] = __( 'Please use a permanent email address — temporary or disposable inboxes cannot receive your course access details.', 'skillzversity-lms' );
+		} elseif ( self::looks_like_bot_name( $first, $last ) ) {
+			$errors['first_name'] = __( 'Please enter your real name so your certificate is issued correctly.', 'skillzversity-lms' );
 		} elseif ( email_exists( $email ) ) {
 			$errors['email_taken'] = '1';
 		}
@@ -582,6 +586,55 @@ class SV_Registration {
 	// ---------------------------------------------------------------------
 	// Anti-abuse helpers
 	// ---------------------------------------------------------------------
+
+	/**
+	 * Disposable / fake email domains seen in bot sign-ups (incl. the
+	 * June 2026 u.com wave). Exact-domain match plus common temp-mail hosts.
+	 */
+	private static function is_disposable_email( $email ) {
+		$domain = strtolower( (string) substr( strrchr( (string) $email, '@' ), 1 ) );
+		if ( '' === $domain ) {
+			return false;
+		}
+		$blocked = array(
+			'u.com', 'vtext.com', 'mailinator.com', 'yopmail.com', 'guerrillamail.com',
+			'10minutemail.com', 'tempmail.com', 'temp-mail.org', 'throwawaymail.com',
+			'getnada.com', 'maildrop.cc', 'dispostable.com', 'trashmail.com',
+			'fakeinbox.com', 'sharklasers.com', 'mailnesia.com', 'mohmal.com',
+			'emailondeck.com', 'burnermail.io', 'inboxkitten.com', 'mytemp.email',
+			'gxmail.top', 'timlaris.online', 'warunkpedia.com', 'cti-coord.net',
+			's-rminform.com', 'wailo.cloudns.asia',
+		);
+		if ( in_array( $domain, $blocked, true ) ) {
+			return true;
+		}
+		foreach ( array( 'tempmail', 'guerrillamail', 'mailinator', 'throwaway', 'fakeinbox', 'dispostable' ) as $needle ) {
+			if ( false !== strpos( $domain, $needle ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Bot display names are long random mixed-case strings with almost no
+	 * vowels (e.g. "XfRYBINvdfdkNKYbw"). Real names never look like that.
+	 */
+	private static function looks_like_bot_name( $first, $last ) {
+		foreach ( array( (string) $first, (string) $last ) as $part ) {
+			$clean = preg_replace( '/[^A-Za-z]/', '', $part );
+			if ( strlen( $clean ) >= 9 ) {
+				$vowels = preg_match_all( '/[aeiouAEIOU]/', $clean );
+				if ( $vowels <= 2 && preg_match( '/[A-Z]/', $clean ) && preg_match( '/[a-z]/', $clean ) ) {
+					return true;
+				}
+			}
+			if ( preg_match( '/(https?:|www\.|\.com|bitcoin|crypto|casino)/i', $part ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
 
 	private static function rate_limit_ok() {
 		$ip  = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : 'unknown';
