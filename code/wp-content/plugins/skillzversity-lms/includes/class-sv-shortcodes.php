@@ -19,6 +19,45 @@ class SV_Shortcodes {
 		add_shortcode( 'sv_certificate', array( __CLASS__, 'certificate' ) );
 		add_shortcode( 'sv_instructors', array( __CLASS__, 'instructors' ) );
 		add_action( 'init', array( __CLASS__, 'handle_instructor_create' ) );
+		add_action( 'init', array( __CLASS__, 'register_fallback_shortcodes' ), 99 );
+	}
+
+	/**
+	 * Fallbacks for shortcodes owned by optional plugins (IU-10).
+	 * When sv-community-lite / sv-social-auth are inactive, pages
+	 * that embed their shortcodes (Settings, Members, Activity)
+	 * would otherwise print the literal "[sv_profile_edit]" text.
+	 * Registered late on init and only when the real shortcode is
+	 * absent, so the owning plugin always wins when active.
+	 */
+	public static function register_fallback_shortcodes() {
+		if ( ! shortcode_exists( 'sv_profile_edit' ) ) {
+			add_shortcode( 'sv_profile_edit', array( __CLASS__, 'fallback_profile_edit' ) );
+		}
+		if ( ! shortcode_exists( 'sv_social_accounts' ) ) {
+			add_shortcode( 'sv_social_accounts', array( __CLASS__, 'fallback_social_accounts' ) );
+		}
+		if ( ! shortcode_exists( 'sv_members' ) ) {
+			add_shortcode( 'sv_members', array( __CLASS__, 'fallback_community_unavailable' ) );
+		}
+		if ( ! shortcode_exists( 'sv_activity' ) ) {
+			add_shortcode( 'sv_activity', array( __CLASS__, 'fallback_community_unavailable' ) );
+		}
+	}
+
+	public static function fallback_profile_edit() {
+		if ( ! is_user_logged_in() ) {
+			return '<p>' . esc_html__( 'Log in to edit your profile.', 'skillzversity-lms' ) . ' <a href="' . esc_url( wp_login_url( get_permalink() ) ) . '">' . esc_html__( 'Log in', 'skillzversity-lms' ) . '</a></p>';
+		}
+		return '<p>' . esc_html__( 'Profile editing is temporarily unavailable here. You can update your details from your account profile.', 'skillzversity-lms' ) . ' <a href="' . esc_url( admin_url( 'profile.php' ) ) . '">' . esc_html__( 'Open my profile', 'skillzversity-lms' ) . '</a></p>';
+	}
+
+	public static function fallback_social_accounts() {
+		return '<p>' . esc_html__( 'Connected social accounts are temporarily unavailable.', 'skillzversity-lms' ) . '</p>';
+	}
+
+	public static function fallback_community_unavailable() {
+		return '<p>' . esc_html__( 'The community area is temporarily unavailable.', 'skillzversity-lms' ) . '</p>';
 	}
 
 	private static function enqueue() {
@@ -49,7 +88,7 @@ class SV_Shortcodes {
 		if ( ! $enrollment ) {
 			return '';
 		}
-		$finished = 'completed' === $enrollment->status || SV_Progress::course_percent( $user_id, $course_id ) >= 100;
+		$finished = 'completed' === $enrollment->status || SV_Progress::is_fully_complete( $user_id, $course_id );
 		if ( ! $finished ) {
 			return '';
 		}
@@ -65,7 +104,7 @@ class SV_Shortcodes {
 		if ( ! $enrollment || 'completed' === $enrollment->status ) {
 			return '';
 		}
-		if ( SV_Progress::course_percent( $user_id, $course_id ) < 100 ) {
+		if ( ! SV_Progress::is_fully_complete( $user_id, $course_id ) ) {
 			return '';
 		}
 		return '<button type="button" class="sv-btn sv-btn--primary" data-sv-complete-course="' . esc_attr( $course_id ) . '">' . esc_html__( 'Complete course', 'skillzversity-lms' ) . '</button><span class="sv-complete-course-msg" role="status" aria-live="polite"></span>';

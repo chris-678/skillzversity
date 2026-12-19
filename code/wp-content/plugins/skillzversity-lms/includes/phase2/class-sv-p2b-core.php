@@ -148,7 +148,7 @@ class SV_P2B_Core {
 		$course_id = SV_CPT::item_course_id( $item_id );
 		if ( $course_id ) {
 			$enrollment = SV_Enrollment::get_enrollment( $user_id, $course_id );
-			if ( $enrollment && $enrollment->status === 'completed' && SV_Progress::course_percent( $user_id, $course_id ) < 100 ) {
+			if ( $enrollment && $enrollment->status === 'completed' && ! SV_Progress::is_fully_complete( $user_id, $course_id ) ) {
 				$wpdb->update(
 					SV_DB::table( 'enrollments' ),
 					array( 'status' => 'active', 'completed_at' => null ),

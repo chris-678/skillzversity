@@ -40,10 +40,51 @@ final class Output {
 		return (string) settings( 'title_separator' );
 	}
 
+	/**
+	 * Title for LMS virtual routes (/learn/, /quiz/, /certificate/).
+	 * These match no queried post, so without this they fell through to
+	 * the blog-home title ("Articles & Career Guides") — QA-09/J2-8.
+	 * Returns '' when the current view is not an LMS virtual route.
+	 */
+	private static function lms_route_title(): string {
+		if ( get_query_var( 'sv_certificate_page' ) ) {
+			return __( 'Certificate Verification', 'sv-seo' );
+		}
+		if ( get_query_var( 'sv_quiz_page' ) ) {
+			$quiz = get_page_by_path( sanitize_title( (string) get_query_var( 'sv_quiz_slug' ) ), OBJECT, 'sv_quiz' );
+			return $quiz ? get_the_title( $quiz ) : __( 'Quiz', 'sv-seo' );
+		}
+		if ( get_query_var( 'sv_learn' ) ) {
+			$course = get_page_by_path( sanitize_title( (string) get_query_var( 'sv_course_slug' ) ), OBJECT, 'sv_course' );
+			if ( ! $course ) {
+				return __( 'Course Lessons', 'sv-seo' );
+			}
+			/* translators: %s: course title */
+			$title = sprintf( __( '%s — Lesson', 'sv-seo' ), get_the_title( $course ) );
+			$item_id = isset( $_GET['item'] ) ? absint( $_GET['item'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only navigation param.
+			if ( $item_id ) {
+				$item_title = get_the_title( $item_id );
+				if ( '' !== $item_title ) {
+					$title = get_the_title( $course ) . ' — ' . $item_title;
+				}
+			}
+			return $title;
+		}
+		return '';
+	}
+
+	private static function is_lms_route(): bool {
+		return (bool) ( get_query_var( 'sv_certificate_page' ) || get_query_var( 'sv_learn' ) || get_query_var( 'sv_quiz_page' ) );
+	}
+
 	/** Raw title for the current view (meta override wins on singular views). */
 	public static function raw_title(): string {
 		if ( is_404() ) {
 			return __( 'Page Not Found', 'sv-seo' );
+		}
+		$lms_title = self::lms_route_title();
+		if ( '' !== $lms_title ) {
+			return $lms_title;
 		}
 		if ( is_front_page() ) {
 			$home = trim( (string) settings( 'home_title' ) );
@@ -88,7 +129,11 @@ final class Output {
 	/** Meta description for the current view. Filter: sv_seo_description. */
 	public static function description(): string {
 		$desc = '';
-		if ( is_front_page() ) {
+		if ( get_query_var( 'sv_certificate_page' ) ) {
+			$desc = __( 'Verify a Skillzversity certificate of completion by its certificate code.', 'sv-seo' );
+		} elseif ( get_query_var( 'sv_learn' ) || get_query_var( 'sv_quiz_page' ) ) {
+			$desc = __( 'Your Skillzversity learning player: lessons, quizzes and progress for this course.', 'sv-seo' );
+		} elseif ( is_front_page() ) {
 			$desc = trim( (string) settings( 'home_description' ) ) ?: get_bloginfo( 'description' );
 		} elseif ( self::is_blog_home() ) {
 			$id   = self::posts_page_id();
@@ -126,7 +171,12 @@ final class Output {
 	/** Canonical URL for the current view. Filter: sv_seo_canonical. */
 	public static function canonical(): string {
 		$url = '';
-		if ( is_front_page() ) {
+		if ( get_query_var( 'sv_certificate_page' ) ) {
+			$code = sanitize_text_field( (string) get_query_var( 'sv_cert_code' ) );
+			$url = '' !== $code ? home_url( '/certificate/' . rawurlencode( $code ) . '/' ) : home_url( '/certificate/' );
+		} elseif ( get_query_var( 'sv_learn' ) ) {
+			$url = home_url( '/learn/' . sanitize_title( (string) get_query_var( 'sv_course_slug' ) ) . '/' );
+		} elseif ( is_front_page() ) {
 			$url = home_url( '/' );
 		} elseif ( self::is_blog_home() ) {
 			$url = get_pagenum_link( max( 1, (int) get_query_var( 'paged' ) ) );
@@ -158,7 +208,9 @@ final class Output {
 	/** @param array<string,bool|string> $robots @return array<string,bool|string> Filter: sv_seo_robots. */
 	public static function robots( array $robots ): array {
 		$noindex = false;
-		if ( is_search() || is_404() ) {
+		if ( get_query_var( 'sv_learn' ) || get_query_var( 'sv_quiz_page' ) ) {
+			$noindex = true; // Logged-in learning player, not a landing page.
+		} elseif ( is_search() || is_404() ) {
 			$noindex = true;
 		} elseif ( is_front_page() || self::is_blog_home() || is_post_type_archive( 'sv_course' ) ) {
 			$noindex = false;

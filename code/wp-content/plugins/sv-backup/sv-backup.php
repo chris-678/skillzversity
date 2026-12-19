@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SV Backup
  * Description: Manual and scheduled ZIP backups of database and wp-content, with restore points. Replaces UpdraftPlus/Duplicator routine use.
- * Version: 1.0.0
+ * Version: 1.0.1
  * Author: Skillzversity
  * Text Domain: sv-backup
  * Requires at least: 6.0
@@ -18,7 +18,8 @@
  *  - sv_backup_exclude_dirs (array)  Relative wp-content dirs to skip.
  *  - sv_backup_retention (int)       Backups to keep.
  *
- * WP-CLI: wp sv-backup run | wp sv-backup list
+ * WP-CLI: wp sv-backup run | list | restore <file> [--scope=db|files|both] [--yes]
+ * Recovery runbook: docs/RECOVERY.md
  *
  * @package Skillzversity\Backup
  */
@@ -30,7 +31,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 const OPTION  = 'sv_backup_settings';
 const CRON    = 'sv_backup_cron';
 
@@ -167,7 +168,10 @@ final class Plugin {
         }
         self::ensure_storage();
         $stamp = gmdate('Ymd-His');
-        $filename = 'sv-backup-' . $stamp . '.zip';
+        // Random suffix: backup names must not be guessable from the
+        // clock alone (the store is .htaccess-protected, but servers
+        // that ignore .htaccess should not expose a predictable URL).
+        $filename = 'sv-backup-' . $stamp . '-' . bin2hex(random_bytes(4)) . '.zip';
         $path = self::storage_dir() . $filename;
         $tmp_sql = self::storage_dir() . '.db-' . $stamp . '.sql';
 
@@ -339,9 +343,10 @@ final class Plugin {
         ], false);
     }
 
-    private static function safe_backup_path(string $name): ?string {
+    /** Resolve a backup file name inside the store, or null. Accepts current (random-suffix) and legacy names. */
+    public static function resolve_backup(string $name): ?string {
         $name = basename(sanitize_file_name($name));
-        if (!preg_match('/^sv-backup-[0-9]{8}-[0-9]{6}\.zip$/', $name)) {
+        if (!preg_match('/^sv-backup-[0-9]{8}-[0-9]{6}(-[a-f0-9]{8})?\.zip$/', $name)) {
             return null;
         }
         $path = self::storage_dir() . $name;
@@ -371,7 +376,7 @@ final class Plugin {
         }
         $name = isset($_GET['file']) ? sanitize_file_name(wp_unslash($_GET['file'])) : ''; // phpcs:ignore
         check_admin_referer('sv_backup_download_' . $name);
-        $path = self::safe_backup_path($name);
+        $path = self::resolve_backup($name);
         if (!$path) {
             wp_die(esc_html__('Backup not found.', 'sv-backup'));
         }
@@ -389,7 +394,7 @@ final class Plugin {
         }
         $name = isset($_POST['file']) ? sanitize_file_name(wp_unslash($_POST['file'])) : '';
         check_admin_referer('sv_backup_delete_' . $name);
-        $path = self::safe_backup_path($name);
+        $path = self::resolve_backup($name);
         if ($path) {
             @unlink($path); // phpcs:ignore
         }
@@ -412,7 +417,7 @@ final class Plugin {
         if (!in_array($scope, ['db', 'files', 'both'], true)) {
             $scope = 'db';
         }
-        $path = self::safe_backup_path($name);
+        $path = self::resolve_backup($name);
         if (!$path) {
             wp_die(esc_html__('Backup not found.', 'sv-backup'));
         }
@@ -624,7 +629,7 @@ final class Plugin {
     }
 }
 
-/** WP-CLI commands: wp sv-backup run | list */
+/** WP-CLI commands: wp sv-backup run | list | restore */
 final class CLI {
     /** Run a backup now. */
     public function run(): void {
@@ -639,6 +644,52 @@ final class CLI {
     public function list(): void {
         foreach (Plugin::list_backups() as $b) {
             \WP_CLI::line($b['name'] . '  ' . size_format($b['size']) . '  ' . wp_date('Y-m-d H:i:s', $b['mtime']));
+        }
+    }
+
+    /**
+     * Restore a backup (headless recovery path; see docs/RECOVERY.md).
+     *
+     * ## OPTIONS
+     *
+     * <file>
+     * : Backup file name as shown by `wp sv-backup list` (name only, not a path).
+     *
+     * [--scope=<scope>]
+     * : What to restore: db, files, or both.
+     * ---
+     * default: both
+     * options:
+     *   - db
+     *   - files
+     *   - both
+     * ---
+     *
+     * [--yes]
+     * : Skip the confirmation prompt.
+     *
+     * A pre-restore safety backup is always created first; the restore
+     * aborts if that safety backup fails.
+     *
+     * @param array<int,string> $args
+     * @param array<string,mixed> $assoc_args
+     */
+    public function restore(array $args, array $assoc_args): void {
+        $name = (string) ($args[0] ?? '');
+        $scope = isset($assoc_args['scope']) ? sanitize_key((string) $assoc_args['scope']) : 'both';
+        if (!in_array($scope, ['db', 'files', 'both'], true)) {
+            \WP_CLI::error("Invalid --scope '{$scope}' (use db, files, or both).");
+        }
+        $path = Plugin::resolve_backup($name);
+        if (!$path) {
+            \WP_CLI::error("Backup not found: {$name}. Run `wp sv-backup list` to see restore points.");
+        }
+        \WP_CLI::confirm("Restore {$name} (scope: {$scope})? The current database/files will be replaced (a safety backup is taken first).", $assoc_args);
+        $r = Plugin::restore($path, $scope);
+        if ($r['ok']) {
+            \WP_CLI::success($r['message']);
+        } else {
+            \WP_CLI::error($r['message']);
         }
     }
 }

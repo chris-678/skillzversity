@@ -596,7 +596,7 @@ class SV_Migration {
 		if ( ! self::$dry_run ) {
 			foreach ( $touched as $pair ) {
 				list( $user_id, $sv_course_id ) = $pair;
-				if ( SV_Progress::course_percent( $user_id, $sv_course_id ) >= 100 ) {
+				if ( SV_Progress::is_fully_complete( $user_id, $sv_course_id ) ) {
 					SV_Enrollment::mark_completed( $user_id, $sv_course_id );
 					SV_Certificates::issue( $user_id, $sv_course_id );
 				}

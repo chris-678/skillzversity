@@ -2,23 +2,18 @@
 
 The GitHub snapshot sync carries UTF-8 text files only (max 2,000 files / 16 MiB). The files below exist in the source locations but are deliberately **not** in this repo. They remain on the Skillzversity server / in the project workspace and are covered by server backups.
 
-## Server code exclusions (11 files, 721.5 KiB)
+## Server code exclusions (6 files, 624.9 KiB)
 
-Theme images (logos, favicon, OG image, screenshot) plus editor backup files and a PHP error log, under `wp-content/` on the live server:
+Theme images (logos, favicon, OG image, screenshot) under `wp-content/` on the live server:
 
 | Size | Path (relative to wp-content) |
 |---|---|
-| 0.3 KiB | `plugins/skillzversity-lms/error_log` |
-| 7.5 KiB | `plugins/skillzversity-lms/includes/class-sv-enrollment.php.bak-p2a` |
-| 25.1 KiB | `plugins/sv-mailer/sv-mailer.php.bak-2026-12-15-direct-primary` |
-| 6.6 KiB | `themes/skillzversity-theme/assets/css/login.css.bak-2026-12-15` |
 | 34.7 KiB | `themes/skillzversity-theme/assets/img/favicon-512.png` |
 | 156.8 KiB | `themes/skillzversity-theme/assets/img/logo-lockup-dark.png` |
 | 192.1 KiB | `themes/skillzversity-theme/assets/img/logo-lockup-light.png` |
 | 102.2 KiB | `themes/skillzversity-theme/assets/img/logo-mark.png` |
 | 65.6 KiB | `themes/skillzversity-theme/assets/img/og-default.jpg` |
 | 73.5 KiB | `themes/skillzversity-theme/screenshot.png` |
-| 57.1 KiB | `themes/skillzversity-theme/style.css.bak-2026-12-15-logo` |
 
 ## Project-docs exclusions (125 files, 221.73 MiB)
 

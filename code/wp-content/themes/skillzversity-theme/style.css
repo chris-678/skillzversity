@@ -4,8 +4,9 @@ Theme URI: https://skillzversity.com
 Author: Skillzversity
 Author URI: https://skillzversity.com
 Description: A timeless, high-performance theme for the Skillzversity learning marketplace — AI, Data Analytics and digital skills. Pairs with the Skillzversity LMS plugin. Light & dark mode, fluid typography, zero external requests, no jQuery.
-Version: 1.0.0
+Version: 1.0.1
 Requires at least: 6.0
+Requires Plugins: skillzversity-lms
 Tested up to: 6.8
 Requires PHP: 8.0
 License: GNU General Public License v2 or later

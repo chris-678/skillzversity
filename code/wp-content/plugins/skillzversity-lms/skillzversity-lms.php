@@ -3,7 +3,7 @@
  * Plugin Name: Skillzversity LMS
  * Plugin URI: https://skillzversity.com
  * Description: Custom learning management system for Skillzversity — courses, lessons, quizzes, WooCommerce enrollments, certificates and an AI tutor. Replaces Tutor LMS.
- * Version: 1.0.0
+ * Version: 1.0.2
  * Author: Skillzversity
  * Author URI: https://skillzversity.com
  * License: GPLv2 or later
@@ -18,13 +18,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'SV_LMS_VERSION', '1.0.0' );
+define( 'SV_LMS_VERSION', '1.0.2' );
 define( 'SV_LMS_FILE', __FILE__ );
 define( 'SV_LMS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SV_LMS_URL', plugin_dir_url( __FILE__ ) );
 define( 'SV_LMS_BASENAME', plugin_basename( __FILE__ ) );
 
 require_once SV_LMS_DIR . 'includes/class-sv-db.php';
+require_once SV_LMS_DIR . 'includes/class-sv-installer.php';
 require_once SV_LMS_DIR . 'includes/class-sv-cpt.php';
 require_once SV_LMS_DIR . 'includes/class-sv-certificates.php';
 require_once SV_LMS_DIR . 'includes/class-sv-enrollment.php';
@@ -80,10 +81,12 @@ foreach ( array( 'class-sv-settings-enforcement.php', 'class-sv-settings-commerc
  * Activation: tables, CPTs, roles, rewrites.
  */
 function sv_lms_activate() {
-	SV_DB::create_tables();
 	SV_CPT::register_post_types();
 	SV_CPT::register_taxonomies();
-	SV_DB::add_roles_and_caps();
+	// Schema (all modules), roles, required pages, front-page wiring
+	// and the fresh-install registration default. Idempotent: on a
+	// site that already has its pages/settings this is a no-op.
+	SV_Installer::run();
 	SV_LMS::add_rewrite_rules();
 	flush_rewrite_rules();
 	update_option( 'sv_lms_version', SV_LMS_VERSION );
@@ -94,6 +97,12 @@ register_activation_hook( __FILE__, 'sv_lms_activate' );
  * Deactivation: flush rewrites only (data is preserved).
  */
 function sv_lms_deactivate() {
+	// Unschedule LMS cron events so deactivation leaves nothing
+	// behind (data and roles are preserved). Single-event mail
+	// batches are cleared too; they re-arm on reactivation.
+	foreach ( array( 'sv_p2_live_reminders', 'sv_p2_subscription_daily', 'sv_purge_unverified_accounts', 'sv_p2_process_mail_queue', 'sv_p2_live_reminder_batch', 'sv_p2_announcement_email', 'svr_announcement_email' ) as $sv_hook ) {
+		wp_clear_scheduled_hook( $sv_hook );
+	}
 	flush_rewrite_rules();
 }
 register_deactivation_hook( __FILE__, 'sv_lms_deactivate' );
@@ -102,7 +111,11 @@ register_deactivation_hook( __FILE__, 'sv_lms_deactivate' );
  * Boot the plugin.
  */
 function sv_lms_boot() {
-	load_plugin_textdomain( 'skillzversity-lms', false, dirname( SV_LMS_BASENAME ) . '/languages' );
+	// Textdomain loads on init: loading on plugins_loaded triggers
+	// WP 6.7+ "_load_textdomain_just_in_time" notices (IU-11).
+	add_action( 'init', static function () {
+		load_plugin_textdomain( 'skillzversity-lms', false, dirname( SV_LMS_BASENAME ) . '/languages' );
+	} );
 		SV_LMS::instance();
 	SV_P2A_Core::register();
 	SV_P2_Commerce::register();
@@ -143,6 +156,12 @@ function sv_lms_boot() {
 	}
 }
 add_action( 'plugins_loaded', 'sv_lms_boot' );
+
+// Theme activated after the LMS: assign page templates to any
+// installer-created pages still using shortcode fallback content.
+add_action( 'after_switch_theme', static function () {
+	SV_Installer::run();
+} );
 
 /**
  * WP-CLI: wp sv migrate-tutor [--dry-run]

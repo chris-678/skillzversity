@@ -28,6 +28,15 @@ class SV_2FA {
 	const TRUST_TTL    = 43200; // 12 hours
 
 	public static function register() {
+		// Defer the settings read to init: SV_Settings::all() builds
+		// the translated field schema, and doing that on
+		// plugins_loaded triggers WP 6.7+ early-textdomain notices
+		// (IU-11). Authentication runs after init, so behaviour is
+		// unchanged.
+		add_action( 'init', array( __CLASS__, 'register_hooks' ) );
+	}
+
+	public static function register_hooks() {
 		if ( ! self::enabled() ) {
 			return;
 		}

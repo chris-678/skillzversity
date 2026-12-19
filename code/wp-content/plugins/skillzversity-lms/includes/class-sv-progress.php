@@ -431,7 +431,25 @@ class SV_Progress {
 		if ( ! $lesson || 'sv_lesson' !== $lesson->post_type ) {
 			wp_send_json_error( array( 'message' => __( 'Invalid lesson.', 'skillzversity-lms' ) ), 400 );
 		}
-		$stored = self::record_video_percent( get_current_user_id(), $lesson_id, $percent );
+		$user_id = get_current_user_id();
+		// D-3 (QA 2026-12-18): only users who may open this lesson may
+		// record watch progress (was: any logged-in user could pre-seed
+		// 100% for any lesson, then enrol and skip the video gate).
+		if ( ! SV_Enrollment::can_access_item( $user_id, $lesson_id ) ) {
+			wp_send_json_error( array( 'message' => __( 'Enroll to track progress for this lesson.', 'skillzversity-lms' ) ), 403 );
+		}
+		// Sanity: clamp to 0-100 (record_video_percent also stores the
+		// monotonic maximum, so progress can never move backwards).
+		$percent = max( 0, min( 100, $percent ) );
+		// Require trackable-video context: the player only reports for
+		// lessons rendered with a video source (meta-driven), so a
+		// report for a text lesson is not legitimate player traffic.
+		$video_url  = (string) get_post_meta( $lesson_id, '_sv_video_url', true );
+		$lesson_type = (string) get_post_meta( $lesson_id, '_sv_lesson_type', true );
+		if ( '' === $video_url && ! in_array( $lesson_type, array( 'embed', 'shortcode' ), true ) ) {
+			wp_send_json_error( array( 'message' => __( 'This lesson has no trackable video.', 'skillzversity-lms' ) ), 400 );
+		}
+		$stored = self::record_video_percent( $user_id, $lesson_id, $percent );
 		wp_send_json_success( array(
 			'percent'  => $stored,
 			'required' => self::video_required_percent(),

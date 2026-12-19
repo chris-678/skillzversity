@@ -14,6 +14,14 @@ class SV_AI {
 
 	const RATE_LIMIT_PER_HOUR = 20;
 
+	/**
+	 * Minimum stripped lesson-text length for AI features to answer from.
+	 * Below this, summarize/explain/tutor abstain honestly instead of
+	 * inventing content from the lesson title (QA AI-2/AI-3, 2026-12-18:
+	 * ~98% of lessons are video-only with near-zero written text).
+	 */
+	const MIN_CONTEXT_CHARS = 300;
+
 	public static function settings() {
 		// Unified settings (Advanced → AI Studio) are the source of truth;
 		// legacy sv_ai_* options remain the fallback.
@@ -231,12 +239,47 @@ class SV_AI {
 	// Features
 	// ---------------------------------------------------------------------
 
+	/** Stripped written text of a lesson (the only groundable material). */
+	private static function lesson_text( $lesson_id ) {
+		$lesson = get_post( $lesson_id );
+		if ( ! $lesson ) {
+			return '';
+		}
+		return trim( wp_strip_all_tags( (string) $lesson->post_content ) );
+	}
+
+	/** True when the lesson has enough written text to ground AI answers. */
+	private static function has_groundable_text( $lesson_id ) {
+		return mb_strlen( self::lesson_text( $lesson_id ) ) >= self::MIN_CONTEXT_CHARS;
+	}
+
+	/**
+	 * Honest abstention for video/thin lessons (AI-2/AI-3). Returned to
+	 * the student as-is; never cached, never sent to the model.
+	 */
+	private static function thin_lesson_message( $lesson_id, $kind ) {
+		$has_video = '' !== (string) get_post_meta( $lesson_id, '_sv_video_url', true );
+		if ( 'summary' === $kind ) {
+			return $has_video
+				? __( 'This is a video lesson without a written transcript yet, so an AI summary is not available for it. Watch the video segment — that is the source for this lesson.', 'skillzversity-lms' )
+				: __( 'This lesson does not have enough written material for an AI summary yet. Please work through the lesson content itself.', 'skillzversity-lms' );
+		}
+		if ( 'explain' === $kind ) {
+			return $has_video
+				? __( 'This is a video lesson without a written transcript yet, so a simplified AI explanation is not available for it. Watch the video segment — that is the source for this lesson.', 'skillzversity-lms' )
+				: __( 'This lesson does not have enough written material for a simplified AI explanation yet. Please work through the lesson content itself.', 'skillzversity-lms' );
+		}
+		return $has_video
+			? __( "I can't read this lesson's video content yet — it has no written transcript I can learn from, so I can't answer questions about it honestly. Try re-watching the segment you're stuck on and checking any written resources attached to the lesson. You can also ask in the community with the lesson name and what you tried.", 'skillzversity-lms' )
+			: __( "This lesson has very little written material, so I can't answer questions about it honestly yet. Please work through the lesson content itself, and ask in the community with the lesson name if you're stuck.", 'skillzversity-lms' );
+	}
+
 	private static function lesson_context( $lesson_id, $max_chars = 6000 ) {
 		$lesson = get_post( $lesson_id );
 		if ( ! $lesson ) {
 			return '';
 		}
-		$text = wp_strip_all_tags( $lesson->post_content );
+		$text = self::lesson_text( $lesson_id );
 		if ( mb_strlen( $text ) > $max_chars ) {
 			$text = mb_substr( $text, 0, $max_chars );
 		}
@@ -249,6 +292,13 @@ class SV_AI {
 		if ( ! $s['enable_tutor'] ) {
 			return new WP_Error( 'sv_ai_disabled', __( 'AI is unavailable right now.', 'skillzversity-lms' ) );
 		}
+		// AI-3 interim honesty: with no groundable text the tutor can only
+		// refuse generically or invent. Say plainly that video lessons
+		// can't be read yet (no model call, no rate-limit burn) until a
+		// transcript pipeline exists.
+		if ( ! self::has_groundable_text( $lesson_id ) ) {
+			return self::thin_lesson_message( $lesson_id, 'tutor' );
+		}
 		if ( $user_id ) {
 			$limit = self::check_rate_limit( $user_id );
 			if ( is_wp_error( $limit ) ) {
@@ -260,14 +310,23 @@ class SV_AI {
 		return self::complete( $prompt, $system );
 	}
 
-	/** @return string|WP_Error cached in postmeta */
+	/** @return string|WP_Error cached in postmeta, versioned by lesson post_modified */
 	public static function summarize( $lesson_id, $user_id = 0 ) {
 		$s = self::settings();
 		if ( ! $s['enable_summary'] ) {
 			return new WP_Error( 'sv_ai_disabled', __( 'AI is unavailable right now.', 'skillzversity-lms' ) );
 		}
-		$cached = get_post_meta( $lesson_id, '_sv_ai_summary', true );
-		if ( is_string( $cached ) && $cached !== '' ) {
+		// AI-2: never summarize from a title alone. Thin/video lessons get
+		// an honest abstention, and any stale cached fabrication is dropped.
+		if ( ! self::has_groundable_text( $lesson_id ) ) {
+			delete_post_meta( $lesson_id, '_sv_ai_summary' );
+			delete_post_meta( $lesson_id, '_sv_ai_summary_version' );
+			return self::thin_lesson_message( $lesson_id, 'summary' );
+		}
+		$lesson  = get_post( $lesson_id );
+		$version = $lesson ? (string) $lesson->post_modified : '';
+		$cached  = get_post_meta( $lesson_id, '_sv_ai_summary', true );
+		if ( is_string( $cached ) && $cached !== '' && (string) get_post_meta( $lesson_id, '_sv_ai_summary_version', true ) === $version ) {
 			return $cached;
 		}
 		if ( $user_id ) {
@@ -278,22 +337,31 @@ class SV_AI {
 		}
 		$result = self::complete(
 			self::lesson_context( $lesson_id ) . "\n\nSummarize this lesson in 5-8 short bullet points a student can revise from. Start with one sentence on what the lesson teaches.",
-			'You summarize lessons accurately and concisely for students.'
+			'You summarize lessons accurately and concisely for students. Use ONLY the lesson content provided; if the content does not actually cover a topic, leave it out instead of inventing material.'
 		);
 		if ( ! is_wp_error( $result ) ) {
 			update_post_meta( $lesson_id, '_sv_ai_summary', $result );
+			update_post_meta( $lesson_id, '_sv_ai_summary_version', $version );
 		}
 		return $result;
 	}
 
-	/** @return string|WP_Error cached in postmeta */
+	/** @return string|WP_Error cached in postmeta, versioned by lesson post_modified */
 	public static function explain_simpler( $lesson_id, $user_id = 0 ) {
 		$s = self::settings();
 		if ( ! $s['enable_summary'] ) {
 			return new WP_Error( 'sv_ai_disabled', __( 'AI is unavailable right now.', 'skillzversity-lms' ) );
 		}
-		$cached = get_post_meta( $lesson_id, '_sv_ai_explain', true );
-		if ( is_string( $cached ) && $cached !== '' ) {
+		// AI-2: same abstention + cache-versioning rule as summarize().
+		if ( ! self::has_groundable_text( $lesson_id ) ) {
+			delete_post_meta( $lesson_id, '_sv_ai_explain' );
+			delete_post_meta( $lesson_id, '_sv_ai_explain_version' );
+			return self::thin_lesson_message( $lesson_id, 'explain' );
+		}
+		$lesson  = get_post( $lesson_id );
+		$version = $lesson ? (string) $lesson->post_modified : '';
+		$cached  = get_post_meta( $lesson_id, '_sv_ai_explain', true );
+		if ( is_string( $cached ) && $cached !== '' && (string) get_post_meta( $lesson_id, '_sv_ai_explain_version', true ) === $version ) {
 			return $cached;
 		}
 		if ( $user_id ) {
@@ -304,10 +372,11 @@ class SV_AI {
 		}
 		$result = self::complete(
 			self::lesson_context( $lesson_id ) . "\n\nExplain this lesson in very simple language, as if teaching a complete beginner. Use one everyday analogy. Keep it under 250 words.",
-			'You explain complex topics simply and warmly.'
+			'You explain complex topics simply and warmly. Use ONLY the lesson content provided; if the content does not actually cover a topic, leave it out instead of inventing material.'
 		);
 		if ( ! is_wp_error( $result ) ) {
 			update_post_meta( $lesson_id, '_sv_ai_explain', $result );
+			update_post_meta( $lesson_id, '_sv_ai_explain_version', $version );
 		}
 		return $result;
 	}

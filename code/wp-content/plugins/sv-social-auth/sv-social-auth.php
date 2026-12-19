@@ -3,7 +3,7 @@
  * Plugin Name:       Skillzversity Social Login
  * Plugin URI:        https://skillzversity.com
  * Description:       "Continue with Google / Facebook" sign-in and sign-up for Skillzversity. OAuth 2.0 authorization-code flow with PKCE, verified provider identities, account linking, connected-accounts management. Built from scratch; no third-party code or paid services.
- * Version:           1.0.0
+ * Version:           1.0.1
  * Author:            Skillzversity
  * Author URI:        https://skillzversity.com
  * Text Domain:       sv-social-auth
@@ -43,7 +43,7 @@ require_once __DIR__ . '/includes/class-facebook-provider.php';
 final class Plugin
 {
     public const OPTION = 'sv_social_settings';
-    public const VERSION = '1.0.0';
+    public const VERSION = '1.0.1';
 
     private const STATE_PREFIX = 'sv_social_state_';
     private const PENDING_PREFIX = 'sv_social_pending_';
@@ -210,7 +210,10 @@ final class Plugin
 
     public static function init(): void
     {
-        load_plugin_textdomain('sv-social-auth', false, dirname(plugin_basename(__FILE__)) . '/languages');
+        // Textdomain on init (loading earlier triggers WP 6.7+ just-in-time notices).
+        add_action('init', static function (): void {
+            load_plugin_textdomain('sv-social-auth', false, dirname(plugin_basename(__FILE__)) . '/languages');
+        });
 
         add_action('init', [self::class, 'handleRequest'], 5);
         add_action('template_redirect', [self::class, 'maybeRenderCompletion'], 5);

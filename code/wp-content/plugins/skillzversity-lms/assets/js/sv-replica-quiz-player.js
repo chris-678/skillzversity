@@ -273,7 +273,9 @@
       if (submitBtn) submitBtn.disabled = true;
       if (resultEl) resultEl.textContent = i18n.loading || 'Loading…';
 
-      rest('quiz/submit', { quiz_id: quizId, answers: answers }).then(function (data) {
+      rest('quiz/submit', { quiz_id: quizId, answers: answers, submission_token: wrap.getAttribute('data-sv-quiz-token') || '' }).then(function (data) {
+        // Fresh token for the next attempt; retries of THIS submit keep the old one.
+        wrap.setAttribute('data-sv-quiz-token', 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12));
         (data.results || []).forEach(function (row) {
           var fs = qs('[data-question-id="' + row.id + '"]', form);
           if (!fs) return;

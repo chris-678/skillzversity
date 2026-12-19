@@ -3,7 +3,7 @@
  * Plugin Name:       Skillzversity Guard
  * Plugin URI:        https://skillzversity.com
  * Description:       Lightweight login protection: hidden login slug, attempt limiting, and hardening. Replaces WPS Hide Login and Loginizer. Wordfence remains the deep security layer.
- * Version:           1.0.0
+ * Version:           1.0.1
  * Author:            Skillzversity
  * Author URI:        https://skillzversity.com
  * Text Domain:       sv-guard
@@ -21,7 +21,8 @@ defined('ABSPATH') || exit;
 
 /**
  * Filters:
- *  - sv_guard_login_slug (string) Default from settings ("izuchrisa").
+ *  - sv_guard_login_slug (string) Default from settings ("sv-login" on fresh installs;
+ *    existing sites keep the slug stored in sv_guard_settings).
  *  - sv_guard_max_attempts (int) Default 5.
  *  - sv_guard_lockout_minutes (int) Default 15.
  *  - sv_guard_settings (array) Final settings.
@@ -32,7 +33,7 @@ defined('ABSPATH') || exit;
 final class Plugin
 {
     public const OPTION = 'sv_guard_settings';
-    public const VERSION = '1.0.0';
+    public const VERSION = '1.0.1';
     private const QUERY_VAR = 'sv_guard_login';
 
     /** @var array<string,mixed>|null */
@@ -42,7 +43,7 @@ final class Plugin
     public static function defaults(): array
     {
         return [
-            'login_slug' => 'izuchrisa',
+            'login_slug' => 'sv-login',
             'hide_login' => 1,
             'max_attempts' => 5,
             'lockout_minutes' => 15,
@@ -72,9 +73,9 @@ final class Plugin
     public static function slug(): string
     {
         $s = self::settings();
-        $slug = sanitize_title((string) ($s['login_slug'] ?? 'izuchrisa'));
+        $slug = sanitize_title((string) ($s['login_slug'] ?? 'sv-login'));
         if ($slug === '' || in_array($slug, ['wp-login', 'wp-admin', 'wp-content', 'wp-includes'], true)) {
-            $slug = 'izuchrisa';
+            $slug = 'sv-login';
         }
         return (string) apply_filters('sv_guard_login_slug', $slug);
     }
@@ -177,10 +178,10 @@ final class Plugin
     {
         $in = is_array($input) ? $input : [];
         $out = self::defaults();
-        $slug = sanitize_title((string) ($in['login_slug'] ?? 'izuchrisa'));
+        $slug = sanitize_title((string) ($in['login_slug'] ?? 'sv-login'));
         if ($slug === '' || in_array($slug, ['wp-login', 'wp-admin', 'wp-content', 'wp-includes', 'admin', 'login'], true)) {
-            $slug = 'izuchrisa';
-            add_settings_error(self::OPTION, 'slug', __('Invalid login slug; reset to izuchrisa.', 'sv-guard'));
+            $slug = 'sv-login';
+            add_settings_error(self::OPTION, 'slug', __('Invalid login slug; reset to sv-login.', 'sv-guard'));
         }
         $out['login_slug'] = $slug;
         $out['max_attempts'] = max(1, min(50, (int) ($in['max_attempts'] ?? 5)));
@@ -729,7 +730,7 @@ final class Plugin
                         <code><?php echo esc_html(home_url('/')); ?></code>
                         <input type="text" id="svg-slug" name="<?php echo esc_attr(self::OPTION . '[login_slug]'); ?>" value="<?php echo esc_attr((string) $s['login_slug']); ?>" class="regular-text">
                         <code>/</code>
-                        <p class="description"><?php esc_html_e('Default izuchrisa matches the current WPS Hide Login URL, so switching plugins does not change the address.', 'sv-guard'); ?></p>
+                        <p class="description"><?php esc_html_e('Fresh installs default to sv-login. Change it to something only you know; existing sites keep their saved slug.', 'sv-guard'); ?></p>
                     </td></tr>
                 </table>
                 <h2><?php esc_html_e('Login attempt limiting', 'sv-guard'); ?></h2>

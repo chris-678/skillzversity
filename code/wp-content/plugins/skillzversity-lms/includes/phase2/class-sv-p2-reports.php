@@ -196,40 +196,141 @@ class SV_P2_Reports {
 		} );
 	}
 
-	public static function data_revenue_by_course( $range ) {
-		return self::cached( 'revenue', $range, static function ( $range ) {
+	/**
+	 * Revenue scan (A-6/A-7): live gateway revenue net of refunds,
+	 * with migrated Tutor records totalled separately (not cash).
+	 * Gross uses WooCommerce order totals on paid orders
+	 * (completed/processing/refunded) so the headline reconciles
+	 * to WooCommerce; per-course figures are line-item totals net
+	 * of each course's refund share (allocated by item totals).
+	 */
+	private static function revenue_scan( $range ) {
+		return self::cached( 'revenue_scan', $range, static function ( $range ) {
 			$by_course = array();
-			if ( function_exists( 'wc_get_orders' ) ) {
-				$orders = wc_get_orders( array(
-					'status'       => array( 'completed', 'processing' ),
-					'date_created' => $range['from'] . '...' . $range['to'],
-					'limit'        => -1,
-					'return'       => 'objects',
-				) );
-				foreach ( (array) $orders as $order ) {
-					foreach ( $order->get_items() as $item ) {
-						$course_id = SV_Enrollment::course_for_product( $item->get_product_id() );
-						if ( ! $course_id && $item->get_variation_id() ) {
-							$course_id = SV_Enrollment::course_for_product( $item->get_variation_id() );
-						}
-						if ( ! $course_id ) {
-							continue;
-						}
-						if ( ! isset( $by_course[ $course_id ] ) ) {
-							$by_course[ $course_id ] = array( 'course_id' => $course_id, 'revenue' => 0.0, 'orders' => 0, 'units' => 0 );
-						}
-						$by_course[ $course_id ]['revenue'] += (float) $item->get_total();
-						$by_course[ $course_id ]['orders']++;
-						$by_course[ $course_id ]['units'] += max( 1, (int) $item->get_quantity() );
+			$summary   = array(
+				'live_gross'       => 0.0,
+				'refunds'          => 0.0,
+				'live_net'         => 0.0,
+				'legacy_gross'     => 0.0,
+				'legacy_refunds'   => 0.0,
+				'legacy_net'       => 0.0,
+				'legacy_count'     => 0,
+				'unmapped_gross'   => 0.0,
+				'unmapped_refunds' => 0.0,
+				'other_charges'    => 0.0,
+				'mapped_gross'     => 0.0,
+			);
+			if ( ! function_exists( 'wc_get_orders' ) ) {
+				return array( 'by_course' => array(), 'summary' => $summary );
+			}
+			$is_legacy = static function ( $order ) {
+				return 'sv-tutor-import' === $order->get_created_via() || 'tutor-legacy' === $order->get_payment_method();
+			};
+			$course_of = static function ( $item ) {
+				$cid = SV_Enrollment::course_for_product( $item->get_product_id() );
+				if ( ! $cid && $item->get_variation_id() ) {
+					$cid = SV_Enrollment::course_for_product( $item->get_variation_id() );
+				}
+				return (int) $cid;
+			};
+			$date_arg = $range['from'] . '...' . $range['to'];
+			$orders   = wc_get_orders( array(
+				'type'         => 'shop_order',
+				'status'       => array( 'completed', 'processing', 'refunded' ),
+				'date_created' => $date_arg,
+				'limit'        => -1,
+				'return'       => 'objects',
+			) );
+			foreach ( (array) $orders as $order ) {
+				if ( $order instanceof WC_Order_Refund ) {
+					continue;
+				}
+				if ( $is_legacy( $order ) ) {
+					$summary['legacy_gross'] += (float) $order->get_total();
+					if ( 'refunded' !== $order->get_status() ) {
+						$summary['legacy_count']++;
+					}
+					continue;
+				}
+				$summary['live_gross'] += (float) $order->get_total();
+				$item_sum = 0.0;
+				foreach ( $order->get_items() as $item ) {
+					$total     = (float) $item->get_total();
+					$item_sum += $total;
+					$course_id = $course_of( $item );
+					if ( ! $course_id ) {
+						$summary['unmapped_gross'] += $total;
+						continue;
+					}
+					$summary['mapped_gross'] += $total;
+					if ( ! isset( $by_course[ $course_id ] ) ) {
+						$by_course[ $course_id ] = array( 'course_id' => $course_id, 'revenue' => 0.0, 'gross' => 0.0, 'refunds' => 0.0, 'orders' => 0, 'units' => 0 );
+					}
+					$by_course[ $course_id ]['gross']   += $total;
+					$by_course[ $course_id ]['revenue'] += $total;
+					$by_course[ $course_id ]['orders']++;
+					$by_course[ $course_id ]['units'] += max( 1, (int) $item->get_quantity() );
+				}
+				$summary['other_charges'] += (float) $order->get_total() - $item_sum;
+			}
+			$refunds = wc_get_orders( array(
+				'type'         => 'shop_order_refund',
+				'date_created' => $date_arg,
+				'limit'        => -1,
+				'return'       => 'objects',
+			) );
+			foreach ( (array) $refunds as $refund ) {
+				$parent = wc_get_order( (int) $refund->get_parent_id() );
+				if ( ! $parent ) {
+					continue;
+				}
+				$amount = abs( (float) $refund->get_total() );
+				if ( $is_legacy( $parent ) ) {
+					$summary['legacy_refunds'] += $amount;
+					continue;
+				}
+				$summary['refunds'] += $amount;
+				$item_sum      = 0.0;
+				$course_totals = array();
+				$unmapped_sum  = 0.0;
+				foreach ( $parent->get_items() as $item ) {
+					$total     = (float) $item->get_total();
+					$item_sum += $total;
+					$cid       = $course_of( $item );
+					if ( $cid ) {
+						$course_totals[ $cid ] = ( $course_totals[ $cid ] ?? 0 ) + $total;
+					} else {
+						$unmapped_sum += $total;
 					}
 				}
+				foreach ( $course_totals as $cid => $total ) {
+					$share = $item_sum > 0 ? $amount * ( $total / $item_sum ) : $amount / max( 1, count( $course_totals ) );
+					if ( ! isset( $by_course[ $cid ] ) ) {
+						$by_course[ $cid ] = array( 'course_id' => $cid, 'revenue' => 0.0, 'gross' => 0.0, 'refunds' => 0.0, 'orders' => 0, 'units' => 0 );
+					}
+					$by_course[ $cid ]['refunds'] += $share;
+					$by_course[ $cid ]['revenue'] -= $share;
+				}
+				$summary['unmapped_refunds'] += $item_sum > 0 ? $amount * ( $unmapped_sum / $item_sum ) : ( $course_totals ? 0.0 : $amount );
 			}
+			$summary['live_net']   = $summary['live_gross'] - $summary['refunds'];
+			$summary['legacy_net'] = $summary['legacy_gross'] - $summary['legacy_refunds'];
 			$rows = array_values( $by_course );
 			usort( $rows, static function ( $a, $b ) {
 				return $b['revenue'] <=> $a['revenue'];
 			} );
-			return $rows;
+			return array( 'by_course' => $rows, 'summary' => $summary );
 		} );
+	}
+
+	public static function data_revenue_by_course( $range ) {
+		$scan = self::revenue_scan( $range );
+		return $scan['by_course'];
+	}
+
+	public static function data_revenue_summary( $range ) {
+		$scan = self::revenue_scan( $range );
+		return $scan['summary'];
 	}
 
 	public static function data_completion_rates( $range ) {
@@ -399,6 +500,7 @@ class SV_P2_Reports {
 		foreach ( $revenue as $row ) {
 			$total_rev += (float) $row['revenue'];
 		}
+		$rev_summary = self::data_revenue_summary( $range );
 		$money = static function ( $amount ) {
 			return class_exists( 'SV_P2_Tools' ) ? SV_P2_Tools::format_money( $amount ) : number_format_i18n( (float) $amount, 2 );
 		};
@@ -430,7 +532,7 @@ class SV_P2_Reports {
 				<div class="sv-p2-card"><b><?php echo esc_html( number_format_i18n( $kpis['enrolled'] ) ); ?></b><span><?php esc_html_e( 'Enrollments in range', 'skillzversity-lms' ); ?></span></div>
 				<div class="sv-p2-card"><b><?php echo esc_html( number_format_i18n( $kpis['students'] ) ); ?></b><span><?php esc_html_e( 'Students enrolled', 'skillzversity-lms' ); ?></span></div>
 				<div class="sv-p2-card"><b><?php echo esc_html( number_format_i18n( $kpis['completed'] ) ); ?></b><span><?php esc_html_e( 'Completions in range', 'skillzversity-lms' ); ?></span></div>
-				<div class="sv-p2-card"><b><?php echo esc_html( $money( $total_rev ) ); ?></b><span><?php esc_html_e( 'Course revenue in range', 'skillzversity-lms' ); ?></span></div>
+				<div class="sv-p2-card"><b><?php echo esc_html( $money( $rev_summary['live_net'] ) ); ?></b><span><?php esc_html_e( 'Live revenue in range (net of refunds)', 'skillzversity-lms' ); ?></span></div>
 				<div class="sv-p2-card"><b><?php echo esc_html( number_format_i18n( $active['d7'] ) ); ?></b><span><?php esc_html_e( 'Active students (7 days)', 'skillzversity-lms' ); ?></span></div>
 				<div class="sv-p2-card"><b><?php echo esc_html( number_format_i18n( $active['d30'] ) ); ?></b><span><?php esc_html_e( 'Active students (30 days)', 'skillzversity-lms' ); ?></span></div>
 			</div>
@@ -439,15 +541,24 @@ class SV_P2_Reports {
 			<?php echo self::svg_series_chart( $series ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG built with escaped values. ?>
 
 			<h2><?php esc_html_e( 'Revenue by course', 'skillzversity-lms' ); ?> <a class="button button-small" href="<?php echo esc_url( self::export_url( 'revenue', $range ) ); ?>"><?php esc_html_e( 'CSV', 'skillzversity-lms' ); ?></a></h2>
+			<p class="description"><?php echo esc_html( sprintf(
+				/* translators: 1: gross live revenue, 2: refunds, 3: net live revenue, 4: migrated records amount, 5: migrated order count */
+				__( 'Live revenue: %1$s gross − %2$s refunds = %3$s net. Migrated Tutor records (not cash): %4$s across %5$s orders, excluded from revenue. Course figures below are net of each course refund share.', 'skillzversity-lms' ),
+				$money( $rev_summary['live_gross'] ),
+				$money( $rev_summary['refunds'] ),
+				$money( $rev_summary['live_net'] ),
+				$money( $rev_summary['legacy_net'] ),
+				number_format_i18n( $rev_summary['legacy_count'] )
+			) ); ?></p>
 			<?php if ( empty( $revenue ) ) : ?>
 				<p><?php esc_html_e( 'No paid course orders in this range.', 'skillzversity-lms' ); ?></p>
 			<?php else : ?>
 				<?php echo self::svg_hbar_chart( array_slice( $revenue, 0, 10 ), 'revenue', static function ( $row ) use ( $money ) { return $money( $row['revenue'] ); } ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 				<table class="widefat striped" style="max-width:820px;margin-top:10px">
-					<thead><tr><th><?php esc_html_e( 'Course', 'skillzversity-lms' ); ?></th><th><?php esc_html_e( 'Revenue', 'skillzversity-lms' ); ?></th><th><?php esc_html_e( 'Orders', 'skillzversity-lms' ); ?></th><th><?php esc_html_e( 'Units', 'skillzversity-lms' ); ?></th></tr></thead>
+					<thead><tr><th><?php esc_html_e( 'Course', 'skillzversity-lms' ); ?></th><th><?php esc_html_e( 'Revenue (net)', 'skillzversity-lms' ); ?></th><th><?php esc_html_e( 'Gross', 'skillzversity-lms' ); ?></th><th><?php esc_html_e( 'Refunds', 'skillzversity-lms' ); ?></th><th><?php esc_html_e( 'Orders', 'skillzversity-lms' ); ?></th><th><?php esc_html_e( 'Units', 'skillzversity-lms' ); ?></th></tr></thead>
 					<tbody>
 					<?php foreach ( $revenue as $row ) : ?>
-						<tr><td><?php echo esc_html( get_the_title( $row['course_id'] ) ); ?></td><td><?php echo esc_html( $money( $row['revenue'] ) ); ?></td><td><?php echo esc_html( $row['orders'] ); ?></td><td><?php echo esc_html( $row['units'] ); ?></td></tr>
+						<tr><td><?php echo esc_html( get_the_title( $row['course_id'] ) ); ?></td><td><?php echo esc_html( $money( $row['revenue'] ) ); ?></td><td><?php echo esc_html( $money( $row['gross'] ?? $row['revenue'] ) ); ?></td><td><?php echo esc_html( $money( $row['refunds'] ?? 0 ) ); ?></td><td><?php echo esc_html( $row['orders'] ); ?></td><td><?php echo esc_html( $row['units'] ); ?></td></tr>
 					<?php endforeach; ?>
 					</tbody>
 				</table>
@@ -492,9 +603,9 @@ class SV_P2_Reports {
 				}
 				break;
 			case 'revenue':
-				fputcsv( $stream, array( 'course_id', 'course', 'revenue', 'orders', 'units' ) );
+				fputcsv( $stream, array( 'course_id', 'course', 'revenue_net', 'gross', 'refunds', 'orders', 'units' ) );
 				foreach ( self::data_revenue_by_course( $range ) as $row ) {
-					fputcsv( $stream, array( $row['course_id'], html_entity_decode( get_the_title( $row['course_id'] ), ENT_QUOTES, 'UTF-8' ), number_format( (float) $row['revenue'], 2, '.', '' ), $row['orders'], $row['units'] ) );
+					fputcsv( $stream, array( $row['course_id'], html_entity_decode( get_the_title( $row['course_id'] ), ENT_QUOTES, 'UTF-8' ), number_format( (float) $row['revenue'], 2, '.', '' ), number_format( (float) ( $row['gross'] ?? $row['revenue'] ), 2, '.', '' ), number_format( (float) ( $row['refunds'] ?? 0 ), 2, '.', '' ), $row['orders'], $row['units'] ) );
 				}
 				break;
 			case 'completion':

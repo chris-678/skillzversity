@@ -45,27 +45,78 @@ class SV_Certificates {
 	public static function generate_code() {
 		global $wpdb;
 		$table = SV_DB::table( 'certificates' );
+		// 12-character codes (A-10): the old 6-character space was
+		// enumerable. Existing shorter codes keep verifying —
+		// lookup is an exact match and is unchanged.
 		for ( $i = 0; $i < 20; $i++ ) {
-			$code = 'SV-' . strtoupper( wp_generate_password( 6, false, false ) );
+			$code = 'SV-' . strtoupper( wp_generate_password( 12, false, false ) );
 			$exists = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$table} WHERE cert_code = %s", $code ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			if ( ! $exists ) {
 				return $code;
 			}
 		}
-		return 'SV-' . strtoupper( substr( md5( uniqid( '', true ) ), 0, 8 ) );
+		return 'SV-' . strtoupper( substr( hash( 'sha256', uniqid( '', true ) . wp_generate_password( 16, true, true ) ), 0, 16 ) );
+	}
+
+	// -----------------------------------------------------------------
+	// Public-endpoint rate limiting (A-10)
+	// -----------------------------------------------------------------
+
+	/** Failed code lookups allowed per IP per hour before throttling. */
+	const CERT_FAIL_LIMIT = 30;
+
+	/** Client IP for rate limiting (Cloudflare-aware, no XFF trust). */
+	public static function cert_client_ip() {
+		if ( ! empty( $_SERVER['HTTP_CF_CONNECTING_IP'] ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			return sanitize_text_field( wp_unslash( $_SERVER['HTTP_CF_CONNECTING_IP'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		}
+		return isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : 'unknown'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+	}
+
+	/** True when this IP has exhausted its failed-lookup allowance. */
+	public static function cert_rate_limited() {
+		$count = (int) get_transient( 'sv_cert_fail_' . md5( self::cert_client_ip() ) );
+		return $count >= self::CERT_FAIL_LIMIT;
+	}
+
+	/** Record one failed code lookup for this IP (1-hour window). */
+	public static function cert_record_failure() {
+		$key   = 'sv_cert_fail_' . md5( self::cert_client_ip() );
+		$count = (int) get_transient( $key );
+		set_transient( $key, $count + 1, HOUR_IN_SECONDS );
 	}
 
 	/**
 	 * Issue a certificate (idempotent per user+course).
+	 *
+	 * Defense in depth: issuance requires exact completion (every item
+	 * complete, or a completed enrollment from a verified completion
+	 * path) — a rounded 100% never mints a certificate. An explicit
+	 * admin override exists for manual issuance (manage_options only,
+	 * logged); no current caller uses it.
+	 *
+	 * @param bool $admin_override Issue despite incomplete progress (admins only).
 	 * @return array{code:string,issued_at:string}|WP_Error
 	 */
-	public static function issue( $user_id, $course_id ) {
+	public static function issue( $user_id, $course_id, $admin_override = false ) {
 		global $wpdb;
 		$table = SV_DB::table( 'certificates' );
 
 		$existing = self::get_for_user_course( $user_id, $course_id );
 		if ( $existing ) {
 			return array( 'code' => $existing->cert_code, 'issued_at' => $existing->issued_at );
+		}
+
+		$fully = class_exists( 'SV_Progress' ) && SV_Progress::is_fully_complete( $user_id, $course_id );
+		if ( ! $fully && class_exists( 'SV_Enrollment' ) ) {
+			$enrollment = SV_Enrollment::get_enrollment( $user_id, $course_id );
+			$fully = $enrollment && 'completed' === (string) $enrollment->status;
+		}
+		if ( ! $fully ) {
+			if ( ! $admin_override || ! current_user_can( 'manage_options' ) ) {
+				return new WP_Error( 'sv_cert_not_complete', __( 'Complete every lesson and quiz first — then your certificate can be issued.', 'skillzversity-lms' ) );
+			}
+			error_log( sprintf( 'SV_Certificates: admin override issue for user %d course %d by user %d', (int) $user_id, (int) $course_id, get_current_user_id() ) ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
 		}
 
 		if ( ! self::is_enabled() ) {

@@ -87,7 +87,27 @@ add_action( 'template_redirect', function () {
 
 	// --- Top-level Tutor lesson/quiz URLs: /(lessons|quizzes)/<slug>/[/feed] ---
 	if ( preg_match( '#^(lessons|quizzes)/([^/]+)(?:/feed(?:/(?:feed|rdf|rss|rss2|atom))?)?/?$#', $path, $m ) ) {
-		$target = $resolve_item( $m[1], sanitize_title( $m[2] ) ) ?: home_url( '/courses/' );
+		$target = $resolve_item( $m[1], sanitize_title( $m[2] ) );
+		if ( ! $target && 'lessons' === $m[1] ) {
+			// CR-6 (QA 2026-12-18): 27 orphan Excel lessons (Tutor IDs
+			// 8096-8124, never migrated) have no SV item mapping; send
+			// their top-level URLs to the Excel course, not the index.
+			$orphan_excel = array(
+				'1-1-introduction-to-ms-excel', '1-2-freeze-pane', '1-3-find-replace-duplicate',
+				'1-4-formatting-1', '1-5-formatting-2', '1-6-border', '1-7-conditional-formatting',
+				'2-8-formulas-and-functions-1', '2-9-formulas-and-functions-2', '2-10-formulas-and-functions-3',
+				'2-11-formulas-and-functions-4', '2-12-date-functions', '2-13-data-validation-drop-down',
+				'2-14-protecting-sheet', '2-15-consolidation', '2-16-charts', '3-17-sorting',
+				'3-18-basic-filters', '3-19-advance-filters', '3-20-logical-functions', '3-21-hlook-up',
+				'3-22-vlook-up', '3-23-database', '3-24-data-cleaning', '3-25-pivot-tables',
+				'3-26-power-query-1', '3-27-power-query-2',
+			);
+			if ( in_array( sanitize_title( $m[2] ), $orphan_excel, true ) ) {
+				$excel = get_page_by_path( 'data-analysis-with-microsoft-excel', OBJECT, 'sv_course' );
+				$target = ( $excel && 'publish' === $excel->post_status ) ? get_permalink( $excel ) : home_url( '/courses/' );
+			}
+		}
+		$target = $target ?: home_url( '/courses/' );
 		wp_safe_redirect( $target, 301 );
 		exit;
 	}

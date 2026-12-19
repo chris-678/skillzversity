@@ -11,14 +11,28 @@ Custom WordPress LMS (v1.0.0) replacing Tutor LMS. Courses, lessons, quizzes, Wo
 ## Install
 
 1. Upload the `skillzversity-lms` folder to `wp-content/plugins/` (or zip it and upload via Plugins → Add New).
-2. Activate **Skillzversity LMS**. Activation creates the `sv_*` tables, post types, and the `sv_instructor` role.
-3. Visit **Settings → Permalinks** and click Save once so `/learn/…` and `/certificate/…` resolve.
+2. Activate **Skillzversity LMS**. Activation completes the install by itself:
+   - all `sv_*` tables/columns (every module, including replica tables) and the `sv_instructor` / `sv_co_admin` roles;
+   - the required pages, matched by slug and created only when missing: **Home** (`home`), **Login** (`login`), **Create Account** (`register`), **Dashboard** (`dashboard`, the student "My learning" landing), **Settings** (`settings`), **Teach on Skillzversity** (`teach`), **Learn** (`learn`) — with the Skillzversity theme templates when that theme is active, shortcode content otherwise. The course catalogue needs no page: the `sv_course` archive serves `/courses/`;
+   - the front page (Home) and posts page (Articles) **only when they are not already set**;
+   - student registration **open** on a fresh install (see "Registration default" below);
+   - rewrite rules flushed.
+   Re-activating or updating on a site that already has its pages/settings is a no-op: existing pages are never edited or duplicated, and set options are never overwritten.
+3. **Apache + WP-CLI installs:** activation writes rewrite rules to the database but cannot write `.htaccess` from the CLI. If pretty URLs 404, visit **Settings → Permalinks** and Save once (an admin notice flags this). Installs activated in wp-admin do not need this step.
 4. Go to **Skillzversity LMS → AI Settings**, choose **Google Gemini**, paste your free AI Studio key. (Skip this and the LMS still works; AI panels show "AI is unavailable right now.")
-5. Create pages and add shortcodes:
-   - Courses page: `[sv_courses]`
-   - Student dashboard: `[sv_dashboard]`
-   - Instructor dashboard: `[sv_instructor]`
-   - Certificate verification: `[sv_certificate]`
+5. Paid courses only: install WooCommerce + a gateway (Stripe/Paystack) and connect your accounts. Free courses work without WooCommerce.
+
+### Registration default
+
+A fresh install opens student registration (`users_can_register=1`) exactly once, recorded in the `sv_lms_registration_default_applied` option. Saving LMS settings also records the decision. If an admin later closes registration (Settings → Authentication, or WordPress → Settings → General), updates and re-activations never reopen it. Sites whose LMS settings already existed before this behaviour shipped keep whatever registration state they had.
+
+### Activation order & dependencies
+
+No custom plugin hard-depends on another: every integration (WooCommerce commerce, GA4 enrollment events, community profiles, social login) is guarded and simply stays inert when its partner is inactive, so any activation order works. Recommended order for a full stack: WooCommerce (+ gateways) → sv-mailer → sv-guard → Skillzversity LMS → sv-newsletter / sv-seo / sv-analytics / sv-essentials / sv-social-auth / sv-backup / sv-community-lite / sv-feedback → Skillzversity theme. The theme declares `Requires Plugins: skillzversity-lms` (WordPress 6.5+ header) because its page templates render LMS shortcodes; it still degrades gracefully without the LMS. WooCommerce is **not** declared as a hard LMS dependency because the free-course LMS is fully functional without it.
+
+### Clean-install defaults
+
+Fresh installs carry no production values: GA4 tracking is off until you enter your own Measurement ID (sv-analytics), the hidden login slug defaults to `sv-login` (sv-guard — change it in Settings), and the mail envelope Sender derives as `bounces@mail.{your-domain}` from the From address (sv-mailer — override with the Bounce email setting). Existing sites keep their saved values.
 
 ## Migrating from Tutor LMS
 

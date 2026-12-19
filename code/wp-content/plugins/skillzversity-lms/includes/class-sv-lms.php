@@ -34,9 +34,13 @@ class SV_LMS {
 		add_action( 'template_redirect', array( __CLASS__, 'virtual_pages' ) );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'register_assets' ) );
 		add_filter( 'the_content', array( __CLASS__, 'course_content_filter' ) );
-		add_action( 'template_redirect', array( __CLASS__, 'guard_item_access' ) );
+		add_action( 'template_redirect', array( __CLASS__, 'guard_item_access' ), 1 ); // J1-9: before redirect_canonical, which 301s non-public lesson URLs home.
+		add_action( 'init', array( __CLASS__, 'maybe_upgrade' ), 5 );
 		add_action( 'admin_init', array( __CLASS__, 'maybe_upgrade' ) );
+		add_action( 'admin_notices', array( 'SV_Installer', 'maybe_htaccess_notice' ) );
 		add_action( 'admin_init', array( __CLASS__, 'co_admin_payment_guard' ), 1 );
+		add_action( 'admin_init', array( __CLASS__, 'co_admin_owner_edit_guard' ), 1 );
+		add_filter( 'pre_update_option', array( __CLASS__, 'co_admin_block_money_option' ), 10, 3 );
 		add_action( 'admin_menu', array( __CLASS__, 'co_admin_remove_payment_menus' ), 9999 );
 		add_filter( 'rest_pre_dispatch', array( __CLASS__, 'co_admin_rest_payment_guard' ), 10, 3 );
 		add_filter( 'map_meta_cap', array( __CLASS__, 'co_admin_protect_owner' ), 10, 4 );
@@ -72,7 +76,7 @@ class SV_LMS {
 		return $caps;
 	}
 
-	/** WooCommerce options that hold payment-gateway API/bank details. */
+	/** Options that hold payment-gateway API/bank or money configuration. */
 	public static function payment_option_names() {
 		return array(
 			'woocommerce_stripe_settings',
@@ -81,7 +85,54 @@ class SV_LMS {
 			'woocommerce_bacs_settings',
 			'woocommerce_cheque_settings',
 			'woocommerce_cod_settings',
+			// Store currency + multicurrency (exchange rates move
+			// every price; QA-01 interim hardening).
+			'woocommerce_currency',
+			'divisero_settings',
+			'divisero_currencies',
+			'divisero_rates',
+			'divisero_rates_schedule',
+			'divisero_cache_applied',
+			// WooPayments / Stripe Connect account state.
+			'wcpay_account_data',
+			'_wcpay_onboarding_stripe_connected',
 		);
+	}
+
+	/**
+	 * Generic money-option guard: co-admin writes to any Divisero
+	 * option (present or future), the store currency, or a listed
+	 * payment option revert silently. System/cron writes (no
+	 * logged-in co-admin) are unaffected, so scheduled rate
+	 * updates keep working.
+	 */
+	public static function co_admin_block_money_option( $value, $option, $old_value ) {
+		if ( ! self::is_co_admin() ) {
+			return $value;
+		}
+		if ( 0 === strpos( (string) $option, 'divisero_' ) || in_array( $option, self::payment_option_names(), true ) ) {
+			return $old_value;
+		}
+		return $value;
+	}
+
+	/**
+	 * Clean denial for co-admin attempts to edit the owner account
+	 * (user 1): a 403 page instead of the previous HTTP 500 (A-16).
+	 * The capability layer (co_admin_protect_owner) still applies.
+	 */
+	public static function co_admin_owner_edit_guard() {
+		if ( ! self::is_co_admin() || 1 === get_current_user_id() ) {
+			return;
+		}
+		global $pagenow;
+		if ( 'user-edit.php' !== $pagenow ) {
+			return;
+		}
+		$target = isset( $_REQUEST['user_id'] ) ? absint( wp_unslash( $_REQUEST['user_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( 1 === $target ) {
+			wp_die( esc_html__( 'The owner account can only be edited by the owner.', 'skillzversity-lms' ), esc_html__( 'Not allowed', 'skillzversity-lms' ), array( 'response' => 403 ) );
+		}
 	}
 
 	/** Co-admins keep full admin access; only payment API details are owner-only. */
@@ -97,7 +148,21 @@ class SV_LMS {
 			return $result;
 		}
 		$route = $request ? (string) $request->get_route() : '';
-		if ( false !== strpos( $route, '/payment_gateways' ) || false !== strpos( $route, '/settings/payments' ) || false !== strpos( $route, '/payments/settings' ) ) {
+		$blocked = false !== strpos( $route, '/payment_gateways' )
+			|| false !== strpos( $route, '/settings/payments' )
+			|| false !== strpos( $route, '/payments/settings' )
+			|| false !== strpos( $route, '/payments/connect' )
+			|| false !== strpos( $route, '/payments/onboarding' )
+			|| false !== strpos( $route, '/divisero/' )
+			|| 0 === strpos( $route, '/divisero' )
+			|| false !== strpos( $route, 'wcpay' )
+			|| false !== strpos( $route, '/stripe/' )
+			|| false !== strpos( $route, 'woocommerce_currency' );
+		if ( ! $blocked && false !== strpos( $route, '/settings/general' ) && $request && 'GET' !== $request->get_method() ) {
+			$params = $request->get_params();
+			$blocked = is_array( $params ) && isset( $params['woocommerce_currency'] );
+		}
+		if ( $blocked ) {
 			return new WP_Error( 'sv_payment_api_restricted', __( 'Payment gateway API details are owner-only.', 'skillzversity-lms' ), array( 'status' => 403 ) );
 		}
 		return $result;
@@ -114,6 +179,18 @@ class SV_LMS {
 			$slug = isset( $item[2] ) ? (string) $item[2] : '';
 			if ( false !== strpos( $slug, 'wc-settings' ) && false !== strpos( $slug, 'tab=checkout' ) ) {
 				remove_menu_page( $slug );
+			}
+			if ( 0 === strpos( $slug, 'divisero' ) ) {
+				remove_menu_page( $slug );
+			}
+		}
+		global $submenu;
+		foreach ( (array) $submenu as $parent => $items ) {
+			foreach ( (array) $items as $item ) {
+				$slug = isset( $item[2] ) ? (string) $item[2] : '';
+				if ( 0 === strpos( $slug, 'divisero' ) ) {
+					remove_submenu_page( $parent, $slug );
+				}
 			}
 		}
 	}
@@ -132,6 +209,12 @@ class SV_LMS {
 		if ( 'wc-admin' === $page && ( false !== strpos( $path, '/settings/payments' ) || false !== strpos( $path, '/payments' ) && false !== strpos( $path, 'settings' ) ) ) {
 			$blocked = true;
 		}
+		if ( 0 === strpos( $page, 'divisero' ) ) {
+			$blocked = true; // Multicurrency rates/currencies are money configuration.
+		}
+		if ( 'wc-admin' === $page && ( false !== strpos( $path, '/payments/connect' ) || false !== strpos( $path, '/payments/onboarding' ) || false !== strpos( $path, 'stripe' ) && ( false !== strpos( $path, 'connect' ) || false !== strpos( $path, 'onboarding' ) || false !== strpos( $path, 'settings' ) ) ) ) {
+			$blocked = true; // WooPayments / Stripe Connect setup is owner-only.
+		}
 		if ( $blocked ) {
 			wp_safe_redirect( add_query_arg( 'sv_notice', 'payment_api_restricted', admin_url( 'admin.php?page=wc-settings&tab=general' ) ) );
 			exit;
@@ -140,8 +223,12 @@ class SV_LMS {
 
 	public static function maybe_upgrade() {
 		if ( get_option( 'sv_lms_version' ) !== SV_LMS_VERSION ) {
-			SV_DB::create_tables();
-			SV_DB::add_roles_and_caps();
+			// Versioned upgrade: full schema (incl. replica tables),
+			// roles, and idempotent page/front-page completion.
+			// Runs on init so frontend-only sites upgrade too;
+			// admin_init stays as a safety net. On a complete site
+			// (production) every step is a no-op.
+			SV_Installer::run();
 			update_option( 'sv_lms_version', SV_LMS_VERSION );
 		}
 	}
@@ -189,6 +276,7 @@ class SV_LMS {
 		}
 		add_rewrite_rule( '^' . self::quiz_base() . '/([^/]+)/?$', 'index.php?sv_quiz_page=1&sv_quiz_slug=$matches[1]', 'top' );
 		add_rewrite_rule( '^certificate/([^/]+)/?$', 'index.php?sv_certificate_page=1&sv_cert_code=$matches[1]', 'top' );
+		add_rewrite_rule( '^certificate/?$', 'index.php?sv_certificate_page=1', 'top' );
 	}
 
 	public static function query_vars( $vars ) {
@@ -291,9 +379,23 @@ class SV_LMS {
 			exit;
 		}
 		if ( get_query_var( 'sv_certificate_page' ) ) {
+			if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+				define( 'DONOTCACHEPAGE', true ); // Rate-limited + noindex: never page-cached (A-10).
+			}
+			header( 'X-Robots-Tag: noindex, nofollow' );
+			$cert_code = sanitize_text_field( get_query_var( 'sv_cert_code' ) );
+			if ( '' !== $cert_code ) {
+				if ( SV_Certificates::cert_rate_limited() ) {
+					status_header( 429 );
+					wp_die( esc_html__( 'Too many certificate attempts. Please try again later.', 'skillzversity-lms' ), '', array( 'response' => 429 ) );
+				}
+				if ( ! SV_Certificates::get_by_code( $cert_code ) ) {
+					SV_Certificates::cert_record_failure();
+				}
+			}
 			$wp_query->is_404 = false;
 			status_header( 200 );
-			$GLOBALS['sv_cert_code'] = sanitize_text_field( get_query_var( 'sv_cert_code' ) );
+			$GLOBALS['sv_cert_code'] = $cert_code;
 			include SV_LMS_DIR . 'templates/certificate.php';
 			exit;
 		}
@@ -329,6 +431,59 @@ class SV_LMS {
 	 * Lesson content is only ever rendered inside the enrolled learning player.
 	 */
 	public static function guard_item_access() {
+		// J1-9 (QA 2026-12-18): lesson CPTs are non-public, so a shared
+		// /sv_lesson/<slug>/ link never reaches is_singular() and used
+		// to dump every visitor on the homepage. Resolve the slug
+		// ourselves and send the visitor to the course player (which
+		// paywalls and prompts login correctly), or 404 cleanly.
+		if ( ! is_admin() ) {
+			$path = isset( $_SERVER['REQUEST_URI'] ) ? (string) parse_url( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ), PHP_URL_PATH ) : '';
+			if ( preg_match( '#/(?:sv_lesson|sv_quiz)/([^/]+)/?$#', $path, $m ) ) {
+				$type = false !== strpos( $path, '/sv_quiz/' ) ? 'sv_quiz' : 'sv_lesson';
+				$item = get_page_by_path( sanitize_title( $m[1] ), OBJECT, $type );
+				if ( $item ) {
+					$course_id = SV_CPT::item_course_id( $item->ID );
+					if ( $course_id ) {
+						wp_safe_redirect( add_query_arg( 'item', $item->ID, self::learn_url( $course_id ) ), 302 );
+						exit;
+					}
+				}
+				global $wp_query;
+				$wp_query->set_404();
+				status_header( 404 );
+				nocache_headers();
+				$template = get_404_template();
+				if ( $template ) {
+					include $template;
+				}
+				exit;
+			}
+			// Plain-permalink form (?sv_lesson=<slug>): the CPT has no
+			// registered query var, so read the request directly.
+			$q_lesson = isset( $_GET['sv_lesson'] ) ? sanitize_title( wp_unslash( $_GET['sv_lesson'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing.
+			$q_quiz   = isset( $_GET['sv_quiz'] ) ? sanitize_title( wp_unslash( $_GET['sv_quiz'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$q_item   = $q_lesson ? $q_lesson : $q_quiz;
+			if ( $q_item ) {
+				$type = $q_quiz ? 'sv_quiz' : 'sv_lesson';
+				$item = get_page_by_path( sanitize_title( (string) $q_item ), OBJECT, $type );
+				if ( $item ) {
+					$course_id = SV_CPT::item_course_id( $item->ID );
+					if ( $course_id ) {
+						wp_safe_redirect( add_query_arg( 'item', $item->ID, self::learn_url( $course_id ) ), 302 );
+						exit;
+					}
+				}
+				global $wp_query;
+				$wp_query->set_404();
+				status_header( 404 );
+				nocache_headers();
+				$template = get_404_template();
+				if ( $template ) {
+					include $template;
+				}
+				exit;
+			}
+		}
 		if ( is_singular( array( 'sv_lesson', 'sv_quiz' ) ) ) {
 			$item_id = get_the_ID();
 			if ( ! SV_Enrollment::can_access_item( get_current_user_id(), $item_id ) ) {

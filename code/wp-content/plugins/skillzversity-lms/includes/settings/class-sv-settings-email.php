@@ -171,7 +171,10 @@ class SV_Settings_Email {
 		}
 
 		$body   = wpautop( $message );
-		$queued = SV_P2_Notifications::queue_bulk( $recipients, $subject, $subject, $body, '', '', '' );
+		// Bulk mail to students is marketing and honours the
+		// unsubscribe opt-out (A-4); direct, instructor and admin
+		// mail is operational and is not blocked by it.
+		$queued = SV_P2_Notifications::queue_bulk( $recipients, $subject, $subject, $body, '', '', '', 'students' === $audience );
 
 		if ( $immediate ) {
 			$notice = sprintf(

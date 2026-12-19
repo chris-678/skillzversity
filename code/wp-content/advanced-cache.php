@@ -16,7 +16,7 @@ function sv_pagecache_eligible() {
 	if ( defined( 'DOING_CRON' ) || defined( 'DOING_AJAX' ) || defined( 'REST_REQUEST' ) || defined( 'WP_CLI' ) ) { return false; }
 	$uri = $_SERVER['REQUEST_URI'] ?? '/';
 	$path = parse_url( $uri, PHP_URL_PATH ) ?: '/';
-	$excluded_prefixes = array( '/wp-admin', '/wp-login.php', '/wp-json', '/login', '/register', '/dashboard', '/settings', '/learn', '/cart', '/checkout', '/my-account', '/izuchrisa', '/teach', '/instructors/apply' );
+	$excluded_prefixes = array( '/wp-admin', '/wp-login.php', '/wp-json', '/login', '/register', '/dashboard', '/settings', '/learn', '/cart', '/checkout', '/my-account', '/izuchrisa', '/teach', '/instructors/apply', '/certificate' ); // /certificate: rate-limited + noindex (A-10), never page-cached.
 	foreach ( $excluded_prefixes as $p ) { if ( 0 === strpos( $path, $p ) ) { return false; } }
 	// Query args: allow only tracking params (stripped from cache key).
 	$q = array();
@@ -63,6 +63,10 @@ if ( sv_pagecache_eligible() ) {
 	// Capture this render for next time.
 	ob_start( function ( $html ) use ( $sv_dir, $sv_file ) {
 		if ( defined( 'DONOTCACHEPAGE' ) && DONOTCACHEPAGE ) { return $html; }
+		// CR-5 (QA 2026-12-18): never cache non-200 responses. A cached
+		// 404 body was served with an implicit 200 (soft-404).
+		$sv_code = http_response_code();
+		if ( $sv_code && 200 !== (int) $sv_code ) { return $html; }
 		if ( strlen( $html ) < 500 || false === strpos( $html, '</html>' ) ) { return $html; }
 		if ( ! is_dir( $sv_dir ) ) { @mkdir( $sv_dir, 0755, true ); }
 		$tmp = $sv_file . '.' . getmypid() . '.tmp';

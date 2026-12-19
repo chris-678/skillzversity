@@ -365,10 +365,11 @@ class SV_Email_Verification {
 
 	/** Check-inbox URL carrying a one-purpose transient token. */
 	public static function check_inbox_url( $user_id ) {
-		$token = wp_generate_password( 16, false );
+		$token = strtolower( wp_generate_password( 16, false ) );
 		set_transient( 'sv_verify_check_' . $token, (int) $user_id, self::expiry_hours() * HOUR_IN_SECONDS );
+		$user = get_user_by( 'id', (int) $user_id );
 		return add_query_arg(
-			array( 'sv_verify' => 'check', 'sv_vt' => $token ),
+			array( 'sv_verify' => 'check', 'sv_vt' => $token, 'email' => $user ? $user->user_email : '' ),
 			SV_Registration::page_url()
 		);
 	}
@@ -451,7 +452,7 @@ class SV_Email_Verification {
 		$email = isset( $_POST['email'] ) ? sanitize_email( wp_unslash( $_POST['email'] ) ) : '';
 		$back  = add_query_arg( array( 'sv_verify' => 'resend', 'email' => $email ), $reg );
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified above.
-		$check_token = isset( $_POST['sv_vt'] ) ? sanitize_key( wp_unslash( $_POST['sv_vt'] ) ) : '';
+		$check_token = isset( $_POST['sv_vt'] ) ? preg_replace( '/[^A-Za-z0-9]/', '', sanitize_text_field( wp_unslash( $_POST['sv_vt'] ) ) ) : '';
 		if ( $check_token ) {
 			$back = add_query_arg( array( 'sv_verify' => 'check', 'sv_vt' => $check_token ), $reg );
 		}
@@ -605,7 +606,7 @@ class SV_Email_Verification {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$email = isset( $_GET['email'] ) ? sanitize_email( wp_unslash( $_GET['email'] ) ) : '';
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$check_token = isset( $_GET['sv_vt'] ) ? sanitize_key( wp_unslash( $_GET['sv_vt'] ) ) : '';
+		$check_token = isset( $_GET['sv_vt'] ) ? preg_replace( '/[^A-Za-z0-9]/', '', sanitize_text_field( wp_unslash( $_GET['sv_vt'] ) ) ) : '';
 
 		$notice_html = '';
 		if ( 'sent' === $notice ) {
@@ -646,11 +647,15 @@ class SV_Email_Verification {
 			<h1><?php esc_html_e( 'Check your inbox', 'skillzversity-lms' ); ?></h1>
 			<p class="auth-sub">
 				<?php
-				printf(
-					/* translators: %s: email address */
-					esc_html__( 'We sent a verification link to %s. Click it to activate your account.', 'skillzversity-lms' ),
-					'<strong>' . esc_html( $shown_email ) . '</strong>'
-				);
+				if ( '' !== $shown_email ) {
+					printf(
+						/* translators: %s: email address */
+						esc_html__( 'We sent a verification link to %s. Click it to activate your account.', 'skillzversity-lms' ),
+						'<strong>' . esc_html( $shown_email ) . '</strong>'
+					);
+				} else {
+					esc_html_e( 'We sent a verification link to your email address. Click it to activate your account.', 'skillzversity-lms' );
+				}
 				?>
 			</p>
 			<?php echo $notice_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built with esc_html above. ?>

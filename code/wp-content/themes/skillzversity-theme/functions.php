@@ -730,6 +730,15 @@ add_filter( 'excerpt_length', 'svtheme_excerpt_length' );
    Keeps the sv-guard hidden login slug and native flows intact.
    ============================================================ */
 
+/** The theme's templates render LMS shortcodes; say so when the LMS is off. */
+function svtheme_lms_dependency_notice() {
+	if ( class_exists( 'SV_LMS' ) || ! current_user_can( 'activate_plugins' ) ) {
+		return;
+	}
+	echo '<div class="notice notice-warning"><p>' . esc_html__( 'The Skillzversity theme pairs with the Skillzversity LMS plugin (dashboard, registration and learning-player templates render its shortcodes). Activate Skillzversity LMS for the full learning experience.', 'skillzversity-theme' ) . '</p></div>';
+}
+add_action( 'admin_notices', 'svtheme_lms_dependency_notice' );
+
 /** Enqueue the branded login stylesheet. */
 function svtheme_login_assets() {
 	$uri = get_template_directory_uri();
@@ -742,13 +751,13 @@ add_action( 'login_enqueue_scripts', 'svtheme_login_assets' );
 add_filter( 'login_headerurl', static function () {
 	return home_url( '/' );
 } );
-add_filter( 'login_headertitle', static function () {
+add_filter( 'login_headertext', static function () {
 	return get_bloginfo( 'name' );
 } );
 
 /** Brand panel rendered before the form (split layout). */
 function svtheme_login_brand_panel() {
-	$courses  = (int) wp_count_posts( 'sv_course' )->publish;
+	$courses  = post_type_exists( 'sv_course' ) ? (int) ( wp_count_posts( 'sv_course' )->publish ?? 0 ) : 0;
 	$learners = (int) count_users()['total_users'];
 	?>
 	<aside class="sv-login-brand" aria-label="<?php esc_attr_e( 'About Skillzversity', 'skillzversity-theme' ); ?>">

@@ -56,7 +56,10 @@ class SV_CPT {
 			),
 			'public'        => false,
 			'show_ui'       => true,
-			'show_in_rest'  => true,
+			// D-1 (QA 2026-12-18): lessons/quizzes are paid content. Core
+			// REST (wp/v2) would serve post_content to anonymous callers,
+			// bypassing enrollment. The sv-lms/v1 routes are the API.
+			'show_in_rest'  => false,
 			'show_in_menu'  => false,
 			'supports'      => array( 'title', 'editor', 'author', 'thumbnail' ),
 			'capability_type' => 'post',
@@ -73,7 +76,10 @@ class SV_CPT {
 			),
 			'public'        => false,
 			'show_ui'       => true,
-			'show_in_rest'  => true,
+			// D-1 (QA 2026-12-18): lessons/quizzes are paid content. Core
+			// REST (wp/v2) would serve post_content to anonymous callers,
+			// bypassing enrollment. The sv-lms/v1 routes are the API.
+			'show_in_rest'  => false,
 			'show_in_menu'  => false,
 			'supports'      => array( 'title', 'editor', 'author' ),
 			'capability_type' => 'post',

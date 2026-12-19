@@ -43,13 +43,20 @@ class SV_P2_PDF {
 			return;
 		}
 		$code = sanitize_text_field( wp_unslash( $_GET['sv_cert_pdf'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		header( 'X-Robots-Tag: noindex, nofollow' );
+		if ( SV_Certificates::cert_rate_limited() ) {
+			status_header( 429 );
+			wp_die( esc_html__( 'Too many certificate attempts. Please try again later.', 'skillzversity-lms' ), '', array( 'response' => 429 ) );
+		}
 		$cert = SV_Certificates::get_by_code( $code );
 		if ( ! $cert ) {
+			SV_Certificates::cert_record_failure();
 			status_header( 404 );
 			wp_die( esc_html__( 'Certificate not found.', 'skillzversity-lms' ), '', array( 'response' => 404 ) );
 		}
 		$pdf = self::generate( $cert );
 		nocache_headers();
+		header( 'X-Robots-Tag: noindex, nofollow' );
 		header( 'Content-Type: application/pdf' );
 		header( 'Content-Disposition: attachment; filename="skillzversity-certificate-' . sanitize_file_name( $cert->cert_code ) . '.pdf"' );
 		header( 'Content-Length: ' . strlen( $pdf ) );

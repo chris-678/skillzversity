@@ -82,9 +82,15 @@ class SV_Enrollment {
 			if ( ! $expired && $status === 'pending' && $want === 'pending' ) {
 				return true;
 			}
-			// Expired enrolment: reactivate with a fresh window.
+			// Expired/paused enrolment: reactivate with a fresh window.
+			// A completer reactivates as completed — reactivation must
+			// never un-complete an enrollment or wipe completed_at.
 			global $wpdb;
-			$update = array( 'status' => in_array( $want, array( 'active', 'pending' ), true ) ? $want : 'active', 'enrolled_at' => current_time( 'mysql' ), 'completed_at' => null );
+			$was_completed = 'completed' === $status
+				|| ( ! empty( $existing->completed_at ) && class_exists( 'SV_Progress' ) && SV_Progress::is_fully_complete( $user_id, $course_id ) );
+			$update = $was_completed
+				? array( 'status' => 'completed', 'enrolled_at' => current_time( 'mysql' ), 'completed_at' => ! empty( $existing->completed_at ) ? $existing->completed_at : current_time( 'mysql' ) )
+				: array( 'status' => in_array( $want, array( 'active', 'pending' ), true ) ? $want : 'active', 'enrolled_at' => current_time( 'mysql' ), 'completed_at' => null );
 			$formats_u = array( '%s', '%s', '%s' );
 			if ( self::has_column( 'expires_at' ) ) {
 				$update['expires_at'] = self::expiry_for_source( $source );
@@ -197,7 +203,12 @@ class SV_Enrollment {
 		}
 		global $wpdb;
 		$update = array( 'status' => $status );
-		if ( $status === 'active' && (string) $row->status === 'cancelled' ) {
+		if ( $status === 'active' && ! empty( $row->completed_at ) && class_exists( 'SV_Progress' ) && SV_Progress::is_fully_complete( $user_id, $course_id ) ) {
+			// Reactivating a completer restores the completed state;
+			// completed_at is preserved (never un-complete on reactivate).
+			$status = 'completed';
+			$update['status'] = 'completed';
+		} elseif ( $status === 'active' && (string) $row->status === 'cancelled' ) {
 			$update['enrolled_at'] = current_time( 'mysql' );
 			$update['completed_at'] = null;
 		}

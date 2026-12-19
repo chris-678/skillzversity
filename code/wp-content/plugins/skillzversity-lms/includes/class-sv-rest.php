@@ -56,6 +56,7 @@ class SV_REST {
 			'args'                => array(
 				'quiz_id' => array( 'required' => true, 'sanitize_callback' => 'absint' ),
 				'answers' => array( 'type' => 'object' ),
+				'submission_token' => array( 'type' => 'string', 'sanitize_callback' => 'sanitize_text_field' ),
 			),
 		) );
 
@@ -251,7 +252,7 @@ class SV_REST {
 				$clean[ sanitize_key( $qid ) ] = $sanitize( $value );
 			}
 		}
-		$result = SV_Quiz::submit( get_current_user_id(), (int) $request['quiz_id'], $clean );
+		$result = SV_Quiz::submit( get_current_user_id(), (int) $request['quiz_id'], $clean, (string) ( $request['submission_token'] ?? '' ) );
 		if ( is_wp_error( $result ) ) {
 			$result->add_data( array( 'status' => 403 ) );
 			return $result;
@@ -308,9 +309,26 @@ class SV_REST {
 
 	public static function ai_quiz_generate( $request ) {
 		$text = (string) ( $request['lesson_text'] ?? '' );
-		if ( $text === '' && ! empty( $request['lesson_id'] ) ) {
+		if ( ! empty( $request['lesson_id'] ) ) {
+			// D-6 (QA 2026-12-18): an instructor may only generate from
+			// their own lessons. The route cap (sv_manage_courses) is
+			// global, so check course ownership before reading content.
 			$lesson = get_post( (int) $request['lesson_id'] );
-			if ( $lesson ) {
+			if ( ! $lesson || 'sv_lesson' !== $lesson->post_type ) {
+				return new WP_Error( 'sv_lesson_not_found', __( 'Lesson not found.', 'skillzversity-lms' ), array( 'status' => 404 ) );
+			}
+			$course_id = SV_CPT::item_course_id( $lesson->ID );
+			if ( $course_id ) {
+				$can = class_exists( 'SV_Replica_Core' )
+					? SV_Replica_Core::can_manage_course( $course_id, get_current_user_id() )
+					: SV_P2B_Core::can_manage_course( get_current_user_id(), $course_id );
+			} else {
+				$can = (int) $lesson->post_author === get_current_user_id() || current_user_can( 'manage_options' );
+			}
+			if ( ! $can ) {
+				return new WP_Error( 'sv_not_your_lesson', __( 'You can only generate quizzes from your own lessons.', 'skillzversity-lms' ), array( 'status' => 403 ) );
+			}
+			if ( $text === '' ) {
 				$text = $lesson->post_title . "\n" . wp_strip_all_tags( $lesson->post_content );
 			}
 		}

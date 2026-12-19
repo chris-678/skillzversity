@@ -288,16 +288,16 @@ final class EmailDesign
         $details_html = $details !== '' ? '<div style="margin:22px 0 4px;">' . $details . '</div>' : '';
 
         return '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">'
-            . '<html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>' . esc_html($heading) . '</title></head>'
+            . '<html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>' . esc_html($heading) . '</title><style>@media only screen and (max-width:640px){.sv-body{padding:18px 14px 6px !important;}.sv-head,.sv-foot{padding:16px 14px !important;}}</style></head>'
             . '<body style="margin:0;padding:0;background:' . self::BG . ';">'
             . ($preheader !== '' ? '<div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;">' . esc_html($preheader) . '</div>' : '')
-            . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:' . self::BG . ';"><tr><td align="center" style="padding:28px 12px 36px;">'
-            . '<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#ffffff;border:1px solid ' . self::BORDER . ';border-radius:12px;overflow:hidden;">'
+            . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:' . self::BG . ';"><tr><td align="center" style="padding:0;">'
+            . '<table role="presentation" width="680" cellpadding="0" cellspacing="0" class="sv-card" style="width:100%;max-width:680px;background:#ffffff;overflow:hidden;">'
             // Header
-            . '<tr><td style="background:' . self::NAVY . ';padding:24px 32px;">' . $logo_html . '</td></tr>'
+            . '<tr><td class="sv-head" style="background:' . self::NAVY . ';padding:20px 24px;">' . $logo_html . '</td></tr>'
             . '<tr><td style="height:3px;line-height:3px;font-size:3px;background:' . self::ORANGE . ';">&nbsp;</td></tr>'
             // Body
-            . '<tr><td style="padding:30px 32px 8px;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;color:' . self::TEXT . ';">'
+            . '<tr><td class="sv-body" style="padding:24px 24px 8px;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;color:' . self::TEXT . ';">'
             . '<h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;font-weight:700;color:' . self::NAVY . ';">' . esc_html($heading) . '</h1>'
             . '<div style="font-size:15px;line-height:1.65;">' . $body . '</div>'
             . $details_html
@@ -306,7 +306,7 @@ final class EmailDesign
             . '<p style="margin:18px 0 26px;font-size:15px;line-height:1.65;">Warm regards,<br><strong>' . esc_html($signoff) . '</strong></p>'
             . '</td></tr>'
             // Footer
-            . '<tr><td style="background:' . self::NAVY . ';padding:24px 32px;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;">'
+            . '<tr><td class="sv-foot" style="background:' . self::NAVY . ';padding:20px 24px;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;">'
             . self::footer_html($why, (string) ($args['recipient'] ?? ''))
             . '</td></tr>'
             . '</table></td></tr></table></body></html>';
@@ -390,21 +390,9 @@ final class EmailDesign
      * (detected via the hosted icon path) is wrapped in the design shell,
      * or has the footer injected when it is a full HTML document.
      */
-    public static function ensure_signature($atts)
+    /** First recipient address from wp_mail atts (lowercased, '' when none). */
+    private static function recipient_from_atts(array $atts): string
     {
-        if (!is_array($atts) || empty($atts['message'])) {
-            return $atts;
-        }
-        $message = (string) $atts['message'];
-        if (strpos($message, 'uploads/email-icons') !== false) {
-            return $atts; // already carries the signature card
-        }
-        $subject = (string) ($atts['subject'] ?? 'Skillzversity');
-        $heading = trim(preg_replace('/^\[[^\]]+\]\s*/', '', $subject));
-        if ($heading === '') {
-            $heading = 'Skillzversity';
-        }
-        $why = 'You are receiving this email from Skillzversity.';
         $to_raw = $atts['to'] ?? '';
         $recipient = '';
         if (is_array($to_raw)) {
@@ -415,10 +403,59 @@ final class EmailDesign
         if (preg_match('/<([^>]+)>/', $recipient, $m)) {
             $recipient = $m[1];
         }
-        $recipient = strtolower(trim($recipient));
+        return strtolower(trim($recipient));
+    }
+
+    public static function ensure_signature($atts)
+    {
+        if (!is_array($atts) || empty($atts['message'])) {
+            return $atts;
+        }
+        $message = (string) $atts['message'];
+        if (strpos($message, 'uploads/email-icons') !== false) {
+            // Already carries the signature card. Still guarantee the
+            // List-Unsubscribe headers and a signed footer link (A-3):
+            // branded templates built without a recipient would
+            // otherwise ship a tokenless unsubscribe link and no
+            // one-click headers.
+            $recipient = self::recipient_from_atts($atts);
+            if ($recipient !== '' && is_email($recipient)) {
+                $bare = home_url('/unsubscribe/');
+                $atts['message'] = str_replace(
+                    'href="' . $bare . '"',
+                    'href="' . esc_url(self::unsubscribe_url($recipient)) . '"',
+                    $message
+                );
+                $headers = $atts['headers'] ?? [];
+                if (is_string($headers)) {
+                    $headers = array_filter(array_map('trim', explode("\n", $headers)));
+                }
+                $headers = array_values((array) $headers);
+                $has_unsub = false;
+                foreach ($headers as $h) {
+                    if (stripos((string) $h, 'List-Unsubscribe:') === 0) {
+                        $has_unsub = true;
+                        break;
+                    }
+                }
+                if (!$has_unsub) {
+                    $headers[] = 'List-Unsubscribe: <' . self::unsubscribe_url($recipient) . '>, <mailto:' . self::SUPPORT_EMAIL . '?subject=Unsubscribe>';
+                    $headers[] = 'List-Unsubscribe-Post: List-Unsubscribe=One-Click';
+                    $atts['headers'] = $headers;
+                }
+            }
+            return $atts;
+        }
+        $subject = (string) ($atts['subject'] ?? 'Skillzversity');
+        $heading = trim(preg_replace('/^\[[^\]]+\]\s*/', '', $subject));
+        if ($heading === '') {
+            $heading = 'Skillzversity';
+        }
+        $why = 'You are receiving this email from Skillzversity.';
+        $recipient = self::recipient_from_atts($atts);
         $is_full_doc = stripos($message, '<html') !== false || stripos($message, '<!DOCTYPE') !== false;
         if ($is_full_doc) {
-            $footer = '<div style="background:' . self::NAVY . ';padding:24px 32px;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;">' . self::footer_html($why, $recipient) . '</div>';
+            $footer = '<div class="sv-foot" style="background:' . self::NAVY . ';padding:20px 24px;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;">' . self::footer_html($why, $recipient) . '</div>';
             $pos = stripos($message, '</body>');
             $atts['message'] = $pos === false ? $message . $footer : substr($message, 0, $pos) . $footer . substr($message, $pos);
             return $atts;

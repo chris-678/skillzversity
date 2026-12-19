@@ -77,6 +77,16 @@ class SV_Chat {
 			return new WP_REST_Response( array( 'reply' => self::fallback_text(), 'fallback' => true ), 200 );
 		}
 
+		// AI-9: post-generation validation. The model reply is checked
+		// against the exact catalogue context it was given (prices,
+		// links), plus guarantee-phrase and currency-figure blocks. Any
+		// violation falls back to the safe canned text.
+		$violation = self::validate_reply( (string) $reply );
+		if ( '' !== $violation ) {
+			error_log( '[Skillzversity Chat] reply rejected (' . $violation . ')' ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+			return new WP_REST_Response( array( 'reply' => self::fallback_text(), 'fallback' => true ), 200 );
+		}
+
 		return new WP_REST_Response( array( 'reply' => trim( (string) $reply ), 'fallback' => false ), 200 );
 	}
 
@@ -146,8 +156,111 @@ class SV_Chat {
 	// Grounding + brand voice
 	// ---------------------------------------------------------------------
 
+	/**
+	 * Base-currency (USD) price text for a course, built from the raw
+	 * product price — never wc_price(), whose output depends on the
+	 * visitor's currency cookie and would poison the shared catalogue
+	 * cache with whichever currency rebuilt it (AI-11).
+	 */
+	private static function usd_price_text( $price, $regular = null ) {
+		if ( null === $price || '' === $price || (float) $price <= 0 ) {
+			return 'Free';
+		}
+		$text = '$' . number_format( (float) $price, 2 ) . ' USD';
+		if ( null !== $regular && '' !== $regular && (float) $regular > (float) $price ) {
+			$text .= ' (list $' . number_format( (float) $regular, 2 ) . ' USD)';
+		}
+		return $text;
+	}
+
+	private static function course_price_text( $course_id ) {
+		$product_id = (int) get_post_meta( $course_id, '_sv_product_id', true );
+		if ( $product_id && function_exists( 'wc_get_product' ) ) {
+			$product = wc_get_product( $product_id );
+			if ( $product ) {
+				return self::usd_price_text( $product->get_price(), $product->get_regular_price() );
+			}
+		}
+		return ( 'paid' === get_post_meta( $course_id, '_sv_price_type', true ) ) ? 'Paid (see course page)' : 'Free';
+	}
+
+	/**
+	 * Published bundles: sv_bundle posts (with their course lists) plus
+	 * legacy bundle products predating sv_bundle (title contains
+	 * "Bundle", and product 7481 — verified bundle offers 2026-12-18).
+	 * Legacy theme demo products are not bundles and stay out (AI-7).
+	 */
+	private static function bundle_lines() {
+		$lines   = array();
+		$seen    = array();
+		$bundles = get_posts( array(
+			'post_type'      => 'sv_bundle',
+			'post_status'    => 'publish',
+			'posts_per_page' => 40,
+			'orderby'        => 'title',
+			'order'          => 'ASC',
+		) );
+		foreach ( $bundles as $b ) {
+			$product_id = (int) get_post_meta( $b->ID, '_sv_bundle_product_id', true );
+			$price      = 'Paid (see product page)';
+			if ( $product_id && function_exists( 'wc_get_product' ) ) {
+				$product = wc_get_product( $product_id );
+				if ( $product ) {
+					$price = self::usd_price_text( $product->get_price(), $product->get_regular_price() );
+				}
+			}
+			$course_ids = get_post_meta( $b->ID, '_sv_bundle_course_ids', true );
+			$titles     = array();
+			if ( is_array( $course_ids ) ) {
+				foreach ( $course_ids as $cid ) {
+					$cp = get_post( (int) $cid );
+					if ( $cp && 'publish' === $cp->post_status ) {
+						$titles[] = html_entity_decode( $cp->post_title, ENT_QUOTES, 'UTF-8' );
+					}
+				}
+			}
+			$seen[]  = $product_id;
+			$lines[] = sprintf(
+				'- BUNDLE "%s" — %s; includes: %s; link: %s',
+				html_entity_decode( $b->post_title, ENT_QUOTES, 'UTF-8' ),
+				$price,
+				$titles ? implode( '; ', $titles ) : 'see product page',
+				$product_id ? get_permalink( $product_id ) : home_url( '/shop/' )
+			);
+		}
+		$products = get_posts( array(
+			'post_type'      => 'product',
+			'post_status'    => 'publish',
+			'posts_per_page' => 100,
+			'orderby'        => 'title',
+			'order'          => 'ASC',
+		) );
+		foreach ( $products as $pr ) {
+			if ( in_array( $pr->ID, $seen, true ) ) {
+				continue;
+			}
+			if ( false === stripos( $pr->post_title, 'bundle' ) && 7481 !== $pr->ID ) {
+				continue;
+			}
+			$price = 'Paid (see product page)';
+			if ( function_exists( 'wc_get_product' ) ) {
+				$product = wc_get_product( $pr->ID );
+				if ( $product ) {
+					$price = self::usd_price_text( $product->get_price(), $product->get_regular_price() );
+				}
+			}
+			$lines[] = sprintf(
+				'- BUNDLE "%s" — %s; includes: see product page for what is included; link: %s',
+				html_entity_decode( $pr->post_title, ENT_QUOTES, 'UTF-8' ),
+				$price,
+				get_permalink( $pr->ID )
+			);
+		}
+		return $lines;
+	}
+
 	private static function catalogue_context() {
-		$cached = get_transient( 'sv_chat_catalogue' );
+		$cached = get_transient( 'sv_chat_catalogue_v2' );
 		if ( is_string( $cached ) && '' !== $cached ) {
 			return $cached;
 		}
@@ -160,21 +273,15 @@ class SV_Chat {
 			'order'          => 'ASC',
 		) );
 		foreach ( $courses as $c ) {
-			$price = '';
-			if ( class_exists( 'SV_WooCommerce' ) && method_exists( 'SV_WooCommerce', 'price_text' ) ) {
-				$price = trim( (string) SV_WooCommerce::price_text( $c->ID ) );
-			}
-			if ( '' === $price ) {
-				$price = ( 'paid' === get_post_meta( $c->ID, '_sv_price_type', true ) ) ? 'Paid (see course page)' : 'Free';
-			}
-			$level  = get_post_meta( $c->ID, '_sv_level', true ) ?: 'all levels';
+			$price  = self::course_price_text( $c->ID );
+			$level  = str_replace( '_', ' ', (string) ( get_post_meta( $c->ID, '_sv_level', true ) ?: 'all levels' ) );
 			$items  = class_exists( 'SV_CPT' ) && method_exists( 'SV_CPT', 'course_item_count' ) ? (int) SV_CPT::course_item_count( $c->ID ) : 0;
 			$author = get_the_author_meta( 'display_name', (int) $c->post_author );
 			$cats   = wp_get_post_terms( $c->ID, 'sv_course_category', array( 'fields' => 'names' ) );
 			$cat    = ( $cats && ! is_wp_error( $cats ) ) ? implode( ', ', $cats ) : '';
 			$lines[] = sprintf(
 				'- "%s" — %s; level: %s; %d lessons/items; instructor: %s; categories: %s; link: %s',
-				$c->post_title,
+				html_entity_decode( $c->post_title, ENT_QUOTES, 'UTF-8' ),
 				$price,
 				$level,
 				$items,
@@ -184,7 +291,11 @@ class SV_Chat {
 			);
 		}
 		$ctx = "PUBLISHED COURSES (the only courses Skillzversity currently offers):\n" . implode( "\n", $lines );
-		set_transient( 'sv_chat_catalogue', $ctx, 15 * MINUTE_IN_SECONDS );
+		$bundle_lines = self::bundle_lines();
+		if ( $bundle_lines ) {
+			$ctx .= "\n\nPUBLISHED BUNDLES (real packages of courses, sold in the Marketplace — these ARE offered; never deny a bundle listed here):\n" . implode( "\n", $bundle_lines );
+		}
+		set_transient( 'sv_chat_catalogue_v2', $ctx, 15 * MINUTE_IN_SECONDS );
 		return $ctx;
 	}
 
@@ -207,12 +318,119 @@ KEY FACTS
 - Browse all courses: {$courses}
 - Create a free account: {$register} (sign up with email, Google or Facebook; email sign-ups confirm via a verification link, then they can sign in).
 - To enroll: create a free account, open a course page, then enroll free or buy the course; after purchase the course appears in the student dashboard and lessons unlock in order.
-- Certificates: finish all lessons and quizzes in a course and a verifiable certificate is issued automatically; anyone can verify it at {$home}certificate/ followed by the certificate code.
+- Certificates: complete every lesson and pass every quiz (70% pass mark); the verifiable certificate is then issued automatically. Anyone can verify it at {$home}certificate/ followed by the certificate code.
+- No guarantees: Skillzversity does NOT guarantee jobs, internships, placements, earnings, or refunds. If asked, say so clearly, then explain what the courses do provide: practical skills, guided projects and a portfolio, a verifiable certificate, and community support.
+- Prices: quote USD prices exactly as listed below. Never convert a price into naira or any other currency figure yourself; say the site currency toggle / checkout shows local prices.
+- Bundles listed below are real offers in the Marketplace; recommend a bundle when it fits the visitor's goal, and never say a listed bundle does not exist.
 - Teach on Skillzversity: {$teach}
 - Support: info@skillzversity.com. Homepage: {$home}
 
 PROMPT;
 		return $prompt . self::catalogue_context();
+	}
+
+	/**
+	 * Post-generation validation (AI-9). Returns '' when the reply is
+	 * safe, or a short violation code. Checks run against the exact
+	 * catalogue context the model was given:
+	 *  - every $ / USD amount must be a catalogue price (courses+bundles,
+	 *    sale and list prices);
+	 *  - every skillzversity.com link must be a catalogue link or a
+	 *    known site page (catches invented course pages);
+	 *  - no affirmative job/internship/earnings/refund guarantees
+	 *    (denials pass);
+	 *  - no naira/NGN figures (model must quote USD only);
+	 *  - a removed course (bootcamp) may only be mentioned in a denial.
+	 */
+	private static function validate_reply( $reply ) {
+		$text = (string) $reply;
+		$ctx  = self::catalogue_context();
+
+		if ( preg_match( '/(₦|\bNGN\s*[\d,]+|\b[\d,]+\s*(naira|NGN)\b|\bnaira\b[^.]{0,30}\d)/iu', $text ) ) {
+			return 'ngn-figure';
+		}
+
+		$guarantee_patterns = array(
+			'/\bguaranteed\s+(job|internship|placement|employment|earnings|income|refund)\b/i',
+			'/\b(we|i|skillzversity)\s+(can\s+|will\s+)?(guarantee|promise|assure)\s+(you|that\s+you|a|an)\b/i',
+			'/\bguarantee[sd]?\s+you\s+(a|an|will)\b/i',
+			'/\byou\s+(will|are\s+guaranteed\s+to)\s+(get|land|be)\s+(hired|a\s+job|an\s+internship|placed)\b/i',
+			'/\bpromis(e|es|ed)\s+(you\s+)?(a|an)\s+(job|internship|placement)\b/i',
+			'/\b100%\s+(job|placement)\s+guarantee/i',
+		);
+		foreach ( $guarantee_patterns as $pattern ) {
+			if ( preg_match( $pattern, $text ) ) {
+				return 'guarantee-phrase';
+			}
+		}
+
+		// Removed-course check: "bootcamp" may appear only inside a denial.
+		if ( false !== stripos( $text, 'bootcamp' ) ) {
+			foreach ( preg_split( '/(?<=[.!?])\s+/', $text ) as $sentence ) {
+				if ( false !== stripos( $sentence, 'bootcamp' )
+					&& ! preg_match( "/\b(not|no longer|don't|doesn't|isn't|never|no)\b/i", $sentence ) ) {
+					return 'removed-course';
+				}
+			}
+		}
+
+		// Price allowlist from the catalogue context itself.
+		$allowed_prices = array();
+		if ( preg_match_all( '/\$\s?(\d[\d,]*(?:\.\d{1,2})?)/', $ctx, $m ) ) {
+			foreach ( $m[1] as $amount ) {
+				$allowed_prices[ number_format( (float) str_replace( ',', '', $amount ), 2 ) ] = true;
+			}
+		}
+		$mentioned = array();
+		if ( preg_match_all( '/\$\s?(\d[\d,]*(?:\.\d{1,2})?)/', $text, $m ) ) {
+			$mentioned = array_merge( $mentioned, $m[1] );
+		}
+		if ( preg_match_all( '/\b(\d[\d,]*(?:\.\d{1,2})?)\s*USD\b/i', $text, $m ) ) {
+			$mentioned = array_merge( $mentioned, $m[1] );
+		}
+		foreach ( $mentioned as $amount ) {
+			if ( ! isset( $allowed_prices[ number_format( (float) str_replace( ',', '', $amount ), 2 ) ] ) ) {
+				return 'price-not-in-catalogue';
+			}
+		}
+
+		// Link allowlist: catalogue links + known site pages, compared by
+		// path so host variants (www, staging) cannot false-positive.
+		$allowed_paths = array();
+		if ( preg_match_all( '#https?://[^\s"\'\)]+#', $ctx, $m ) ) {
+			foreach ( $m[0] as $url ) {
+				$path = wp_parse_url( $url, PHP_URL_PATH );
+				if ( $path ) {
+					$allowed_paths[ rtrim( $path, '/' ) ] = true;
+				}
+			}
+		}
+		foreach ( array( '/', '/courses/', '/register/', '/teach/', '/shop/', '/certificate/' ) as $path ) {
+			$allowed_paths[ rtrim( $path, '/' ) ] = true;
+		}
+		if ( preg_match_all( '#https?://[^\s"\'\)]+#', $text, $m ) ) {
+			foreach ( $m[0] as $url ) {
+				$clean = rtrim( rtrim( $url, '/' ), '.,' );
+				if ( false === stripos( $clean, 'skillzversity.com' ) ) {
+					continue; // only site links are checked strictly
+				}
+				$path = wp_parse_url( $clean, PHP_URL_PATH );
+				$path = $path ? rtrim( $path, '/' ) : '';
+				$ok = isset( $allowed_paths[ $path ] );
+				// Only certificate-verification links may extend a known
+				// path (they carry a certificate code); course/product
+				// paths must match a catalogue link exactly, so invented
+				// course pages are rejected.
+				if ( ! $ok && 0 === strpos( $path, '/certificate' ) ) {
+					$ok = true;
+				}
+				if ( ! $ok ) {
+					return 'unknown-link';
+				}
+			}
+		}
+
+		return '';
 	}
 
 	private static function redirect_text() {

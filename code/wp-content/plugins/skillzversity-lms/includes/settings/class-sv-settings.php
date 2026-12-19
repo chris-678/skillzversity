@@ -365,23 +365,39 @@ class SV_Settings {
 		$s['coupon_enable']       = 'yes' === get_option( 'woocommerce_enable_coupons', 'yes' ) ? 1 : 0;
 		$s['checkout_page']       = (int) get_option( 'woocommerce_checkout_page_id', 0 );
 
-		// Registration current state.
-		$s['student_registration'] = (int) get_option( 'users_can_register', 0 );
+		// Registration state. On a fresh install (the LMS has not
+		// applied its default yet) student registration defaults ON
+		// — the schema default — instead of inheriting WordPress's
+		// closed-by-default users_can_register=0 (IU-4). Once the
+		// default has been applied (or settings saved), the live
+		// users_can_register value is the admin's decision and wins.
+		if ( get_option( 'sv_lms_registration_default_applied' ) ) {
+			$s['student_registration'] = (int) get_option( 'users_can_register', 0 );
+		} else {
+			$s['student_registration'] = 1;
+			update_option( 'users_can_register', 1 );
+			update_option( 'sv_lms_registration_default_applied', 1, false );
+		}
 
-		// Page defaults by slug when present.
+		// Page defaults by slug when present. Registration prefers
+		// the current 'register' slug, falling back to the legacy
+		// Tutor-era 'student-registration' slug (IU-3).
 		$slug_defaults = array(
-			'dashboard_page'        => 'dashboard',
-			'terms_page'            => 'terms-and-conditions',
-			'privacy_page'          => 'privacy-policy-2',
-			'login_page'            => 'login',
-			'registration_page'     => 'student-registration',
-			'pricing_page'          => 'membership-pricing',
-			'cert_verification_page'=> 'tutor-certificate',
+			'dashboard_page'        => array( 'dashboard' ),
+			'terms_page'            => array( 'terms-and-conditions' ),
+			'privacy_page'          => array( 'privacy-policy-2', 'privacy-policy' ),
+			'login_page'            => array( 'login' ),
+			'registration_page'     => array( 'register', 'student-registration' ),
+			'pricing_page'          => array( 'membership-pricing' ),
+			'cert_verification_page'=> array( 'tutor-certificate' ),
 		);
-		foreach ( $slug_defaults as $key => $slug ) {
-			$page = get_page_by_path( $slug );
-			if ( $page ) {
-				$s[ $key ] = (int) $page->ID;
+		foreach ( $slug_defaults as $key => $slugs ) {
+			foreach ( $slugs as $slug ) {
+				$page = get_page_by_path( $slug );
+				if ( $page ) {
+					$s[ $key ] = (int) $page->ID;
+					break;
+				}
 			}
 		}
 
@@ -460,8 +476,11 @@ class SV_Settings {
 			}
 			update_option( 'sv_mailer_settings', $mailer );
 		}
-		// Registration.
+		// Registration. Saving settings is an explicit admin
+		// decision: record it so install/upgrade defaults never
+		// override a deliberately closed (or opened) registration.
 		update_option( 'users_can_register', ! empty( $s['student_registration'] ) ? 1 : 0 );
+		update_option( 'sv_lms_registration_default_applied', 1, false );
 	}
 
 	// ---------------------------------------------------------------------

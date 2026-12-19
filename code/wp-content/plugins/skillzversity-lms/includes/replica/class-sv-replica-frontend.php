@@ -104,7 +104,7 @@ class SV_Replica_Frontend {
 				$enrollment = SV_Enrollment::get_enrollment( $user_id, $course_id );
 				if ( $enrollment && 'completed' === (string) $enrollment->status ) {
 					$done = true;
-				} elseif ( class_exists( 'SV_Progress' ) && SV_Progress::course_percent( $user_id, $course_id ) >= 100 ) {
+				} elseif ( class_exists( 'SV_Progress' ) && SV_Progress::is_fully_complete( $user_id, $course_id ) ) {
 					$done = true;
 				}
 			}

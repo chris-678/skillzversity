@@ -575,7 +575,16 @@ class SV_Replica_Commerce {
 			'exclude'     => array( (int) $exclude_order_id ),
 			'limit'       => -1,
 		) );
-		foreach ( (array) $orders as $other ) {
+		// Gift orders enrol the recipient, not the buyer (D-2): also
+		// count paid orders that gifted this course to the user.
+		$gift_orders = wc_get_orders( array(
+			'status'     => array( 'processing', 'completed' ),
+			'exclude'    => array( (int) $exclude_order_id ),
+			'limit'      => -1,
+			'meta_key'   => '_sv_gift_enrolled', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+			'meta_value' => (int) $user_id, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+		) );
+		foreach ( array_merge( (array) $orders, (array) $gift_orders ) as $other ) {
 			if ( in_array( (int) $course_id, self::order_course_ids( $other ), true ) ) {
 				return true;
 			}
@@ -583,13 +592,37 @@ class SV_Replica_Commerce {
 		return false;
 	}
 
+	/** The user an order's grants enrol: gift recipient for gift orders, else the buyer. */
+	private static function order_enrollee_id( $order ) {
+		$gift_enrolled = (int) $order->get_meta( '_sv_gift_enrolled' );
+		if ( $gift_enrolled ) {
+			return $gift_enrolled;
+		}
+		$gift_email = (string) $order->get_meta( '_sv_gift_recipient' );
+		if ( '' !== $gift_email && is_email( $gift_email ) ) {
+			$recipient = get_user_by( 'email', $gift_email );
+			if ( $recipient ) {
+				return (int) $recipient->ID;
+			}
+		}
+		return (int) $order->get_user_id();
+	}
+
 	/**
 	 * Revoke access granted by an order (cancel / full refund): cancel its
-	 * subscription passes and unenroll courses no other paid order covers.
-	 * @return int[] unenrolled course IDs
+	 * subscription passes and cancel enrollments no other paid order
+	 * covers. D-2 (QA 2026-12-18): also called from WooCommerce status
+	 * hooks (SV_WooCommerce::on_order_revoked) so gateway-initiated
+	 * refunds revoke access too. Enrollments are set to 'cancelled'
+	 * (not deleted) so the row and all progress survive; re-purchase
+	 * reactivates them. Only enrollments this order could have granted
+	 * (source woocommerce/gift/bundle/subscription) are revoked —
+	 * manual, free and Tutor-migration grants predate the order and
+	 * are not its to revoke.
+	 * @return int[] revoked course IDs
 	 */
-	private static function revoke_order_access( $order ) {
-		$user_id = (int) $order->get_user_id();
+	public static function revoke_order_access( $order ) {
+		$user_id = self::order_enrollee_id( $order );
 		if ( ! $user_id ) {
 			return array();
 		}
@@ -609,9 +642,36 @@ class SV_Replica_Commerce {
 				continue;
 			}
 			$enrollment = SV_Enrollment::get_enrollment( $user_id, $course_id );
-			if ( $enrollment && SV_Enrollment::unenroll( $user_id, $course_id ) ) {
+			if ( ! $enrollment || 'cancelled' === (string) ( $enrollment->status ?? '' ) ) {
+				continue;
+			}
+			if ( ! in_array( (string) ( $enrollment->source ?? '' ), array( 'woocommerce', 'gift', 'bundle', 'subscription' ), true ) ) {
+				continue;
+			}
+			$result = SV_Enrollment::set_status( $user_id, $course_id, 'cancelled' );
+			if ( true === $result ) {
 				$unenrolled[] = $course_id;
 			}
+		}
+		// Clear one-time grant flags so a later re-payment of this
+		// order re-grants bundle/subscription access.
+		foreach ( $order->get_items() as $item ) {
+			$bundle_id = (int) get_post_meta( $item->get_product_id(), '_sv_bundle_id', true );
+			if ( $bundle_id ) {
+				$order->delete_meta_data( '_sv_p2_bundle_done_' . $bundle_id );
+			}
+			$plan_id = (int) get_post_meta( $item->get_product_id(), '_sv_plan_id', true );
+			if ( $plan_id ) {
+				$order->delete_meta_data( '_sv_p2_sub_done_' . $plan_id );
+			}
+		}
+		$order->save();
+		if ( $unenrolled ) {
+			$order->add_order_note( sprintf(
+				/* translators: %s: comma-separated course IDs */
+				__( 'Skillzversity: access revoked for course(s) %s (refund/cancel). Progress preserved; re-purchase reactivates.', 'skillzversity-lms' ),
+				implode( ', ', $unenrolled )
+			) );
 		}
 		return $unenrolled;
 	}

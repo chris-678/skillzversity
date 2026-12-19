@@ -12,9 +12,16 @@
  *    hidden. Tutor's Published maps to `approved`, Unpublished to
  *    `pending`. Course rating aggregates live in post meta _sv_rating /
  *    _sv_rating_count, refreshed from SV_P2_Reviews::aggregate().
- *  - Admin "Total Earning" = LMS line-item totals on paid Woo orders
- *    (completed/processing) in range. Refunds come from Woo refund
- *    objects; discounts from order discount totals.
+ *  - Admin revenue = live gateway revenue: order totals on paid
+ *    Woo orders (completed/processing/refunded) in range, net of
+ *    Woo refund objects (partial refunds netted). Migrated Tutor
+ *    records (created_via sv-tutor-import / tutor-legacy) are NOT
+ *    cash revenue: they are totalled separately as "Migrated
+ *    records (not cash)" and excluded from every revenue figure.
+ *    Per-course revenue is net of the refund share allocated by
+ *    line-item totals; unmapped live products and order-level
+ *    charges (tax/shipping/fees) are tracked so the headline
+ *    reconciles to WooCommerce order totals minus refunds.
  *  - Instructor scope: stats/charts/tables cover only their courses.
  *    Their earning series is their commission ledger (sv_earnings,
  *    available+pending); refunds are reversed ledger rows; discounts
@@ -375,6 +382,7 @@ class SV_Replica_Reports {
 			'discount' => __( 'Total Discount', 'skillzversity-lms' ),
 		), 'earning' );
 		SV_Replica_Core::card_close();
+		echo '<p class="description">' . esc_html__( 'Earning is live gateway revenue net of refunds. Migrated Tutor records (not cash) are excluded — see the Sales tab for the split.', 'skillzversity-lms' ) . '</p>';
 
 		echo '<div class="sv-rp__grid sv-rp__grid--even">';
 		// Most popular courses.
@@ -537,6 +545,26 @@ class SV_Replica_Reports {
 		return $wpdb->prepare( "{$column} >= %s AND {$column} < %s", $range['from'] . ' 00:00:00', gmdate( 'Y-m-d', strtotime( $range['to'] . ' +1 day' ) ) . ' 00:00:00' ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}
 
+	/**
+	 * UTC bounds for a site-local date range. Columns stored in UTC
+	 * (users.user_registered) must be compared against these, not
+	 * the local dates: comparing UTC values to local boundaries
+	 * hid evening registrations (A-8). Returns [from, to) strings.
+	 */
+	private static function utc_bounds( $range ) {
+		$tz   = wp_timezone();
+		$utc  = new DateTimeZone( 'UTC' );
+		$from = ( new DateTimeImmutable( $range['from'] . ' 00:00:00', $tz ) )->setTimezone( $utc )->format( 'Y-m-d H:i:s' );
+		$to   = ( new DateTimeImmutable( $range['to'] . ' 00:00:00', $tz ) )->modify( '+1 day' )->setTimezone( $utc )->format( 'Y-m-d H:i:s' );
+		return array( $from, $to );
+	}
+
+	private static function range_where_utc( $column, $range ) {
+		global $wpdb;
+		list( $from, $to ) = self::utc_bounds( $range );
+		return $wpdb->prepare( "{$column} >= %s AND {$column} < %s", $from, $to ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	}
+
 	private static function popular_courses( $range, $limit ) {
 		return self::cached( 'popular|' . $range['from'] . '|' . $range['to'] . '|' . self::scope_key() . '|' . $limit, static function () use ( $range, $limit ) {
 			global $wpdb;
@@ -591,7 +619,7 @@ class SV_Replica_Reports {
 	private static function new_students( $range, $limit ) {
 		global $wpdb;
 		$table = SV_DB::table( 'enrollments' );
-		$where = self::range_where( 'u.user_registered', $range ) . self::scope_sql( 'e.course_id' );
+		$where = self::range_where_utc( 'u.user_registered', $range ) . self::scope_sql( 'e.course_id' );
 		$ids   = $wpdb->get_col( "SELECT DISTINCT u.ID FROM {$wpdb->users} u JOIN {$table} e ON e.user_id = u.ID WHERE {$where} ORDER BY u.user_registered DESC LIMIT " . (int) $limit ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$users = self::users_map( $ids );
 		$out   = array();
@@ -608,14 +636,17 @@ class SV_Replica_Reports {
 		if ( ! $ids ) {
 			return array();
 		}
-		$users = get_users( array(
-			'include'       => $ids,
-			'orderby'       => 'registered',
-			'order'         => 'DESC',
-			'number'        => $limit,
-			'date_query'    => array( array( 'after' => $range['from'] . ' 00:00:00', 'before' => $range['to'] . ' 23:59:59', 'inclusive' => true ) ),
-		) );
-		return $users;
+		global $wpdb;
+		$where = self::range_where_utc( 'user_registered', $range );
+		$found = $wpdb->get_col( "SELECT ID FROM {$wpdb->users} WHERE ID IN (" . implode( ',', array_map( 'intval', $ids ) ) . ") AND {$where} ORDER BY user_registered DESC LIMIT " . (int) $limit ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$users = self::users_map( $found );
+		$out   = array();
+		foreach ( (array) $found as $id ) {
+			if ( isset( $users[ (int) $id ] ) ) {
+				$out[] = $users[ (int) $id ];
+			}
+		}
+		return $out;
 	}
 
 	// ---------------------------------------------------------------------
@@ -697,12 +728,12 @@ class SV_Replica_Reports {
 				$weeks[ $monday ] = ( $weeks[ $monday ] ?? 0 ) + $value;
 			}
 			foreach ( $weeks as $monday => $value ) {
-				$series[] = array( wp_date( 'M j', strtotime( $monday ) ), round( $value, 2 ) );
+				$series[] = array( wp_date( 'M j', ( new DateTimeImmutable( $monday . ' 12:00:00', wp_timezone() ) )->getTimestamp() ), round( $value, 2 ) );
 			}
 			return $series;
 		}
 		foreach ( $days as $day => $value ) {
-			$series[] = array( wp_date( 'M j', strtotime( $day ) ), round( $value, 2 ) );
+			$series[] = array( wp_date( 'M j', ( new DateTimeImmutable( $day . ' 12:00:00', wp_timezone() ) )->getTimestamp() ), round( $value, 2 ) );
 		}
 		return $series;
 	}
@@ -725,13 +756,18 @@ class SV_Replica_Reports {
 				'plan_revenue'          => array(),
 				'plan_order_amounts'    => array(),
 				'orders'                => array(),
-				'totals'                => array( 'sales' => 0, 'revenue' => 0.0, 'refunds' => 0.0, 'refund_count' => 0, 'discounts' => 0.0 ),
+				'totals'                => array( 'sales' => 0, 'revenue' => 0.0, 'revenue_gross' => 0.0, 'refunds' => 0.0, 'refund_count' => 0, 'discounts' => 0.0, 'legacy_sales' => 0, 'legacy_revenue' => 0.0, 'legacy_refunds' => 0.0, 'legacy_net' => 0.0, 'unmapped_revenue' => 0.0, 'unmapped_refunds' => 0.0, 'other_charges' => 0.0 ),
 			);
 			if ( ! function_exists( 'wc_get_orders' ) ) {
 				return $out;
 			}
 			$scope = self::scope_ids();
 			$date_arg = $range['from'] . '...' . $range['to'];
+
+			// Migrated Tutor records are not cash revenue (A-6).
+			$is_legacy = static function ( $order ) {
+				return 'sv-tutor-import' === $order->get_created_via() || 'tutor-legacy' === $order->get_payment_method();
+			};
 
 			$bundle_courses = static function ( $bundle_id ) {
 				return class_exists( 'SV_P2_Commerce' ) ? SV_P2_Commerce::bundle_courses( $bundle_id ) : array_map( 'absint', (array) get_post_meta( $bundle_id, '_sv_bundle_course_ids', true ) );
@@ -768,7 +804,8 @@ class SV_Replica_Reports {
 			};
 
 			$orders = wc_get_orders( array(
-				'status'       => array( 'completed', 'processing' ),
+				'type'         => 'shop_order',
+				'status'       => array( 'completed', 'processing', 'refunded' ),
 				'date_created' => $date_arg,
 				'limit'        => -1,
 				'orderby'      => 'date',
@@ -776,16 +813,58 @@ class SV_Replica_Reports {
 				'return'       => 'objects',
 			) );
 			foreach ( (array) $orders as $order ) {
-				$day        = $order->get_date_created() ? $order->get_date_created()->date( 'Y-m-d' ) : $range['from'];
-				$scoped_sum = 0.0;
-				$titles     = array();
+				// J1-8 (QA 2026-12-18): HPOS returns OrderRefund objects
+				// that lack order methods (get_customer_id fatals). Only
+				// real shop orders enter the revenue scan.
+				if ( ! $order instanceof WC_Order || 'shop_order' !== $order->get_type() || ! method_exists( $order, 'get_customer_id' ) ) {
+					continue;
+				}
+				$day          = $order->get_date_created() ? $order->get_date_created()->date( 'Y-m-d' ) : $range['from'];
+				$order_total  = (float) $order->get_total();
+				$customer_id  = (int) $order->get_customer_id();
+				$customer     = trim( $order->get_billing_first_name() . ' ' . $order->get_billing_last_name() ) ?: $order->get_billing_email();
+				$order_date   = $order->get_date_created() ? $order->get_date_created()->date( 'Y-m-d H:i:s' ) : '';
+
+				if ( $is_legacy( $order ) ) {
+					if ( null !== $scope ) {
+						continue; // Migrated records never enter instructor scope.
+					}
+					$titles = array();
+					foreach ( $order->get_items() as $item ) {
+						$titles[] = $item->get_name();
+					}
+					$out['totals']['legacy_revenue'] += $order_total;
+					if ( 'refunded' !== $order->get_status() ) {
+						$out['totals']['legacy_sales']++;
+					}
+					$out['orders'][] = array(
+						'id'            => (int) $order->get_id(),
+						'date'          => $order_date,
+						'customer_id'   => $customer_id,
+						'customer_name' => $customer,
+						'courses'       => array_values( array_unique( array_filter( $titles ) ) ),
+						'amount'        => round( $order_total, 2 ),
+						'discount'      => (float) $order->get_discount_total(),
+						'status'        => $order->get_status(),
+						'legacy'        => true,
+					);
+					continue;
+				}
+
+				$scoped_sum    = 0.0;
+				$item_sum      = 0.0;
+				$unmapped_sum  = 0.0;
+				$titles        = array();
 				$course_totals = array();
 				foreach ( $order->get_items() as $item ) {
-					$lms = $item_lms( $item );
+					$lms   = $item_lms( $item );
+					$total = (float) $item->get_total();
+					$item_sum += $total;
 					if ( ! $lms['course_id'] && ! $lms['bundle_id'] && ! $lms['plan_id'] ) {
+						$unmapped_sum += $total;
+						$titles[] = $item->get_name();
 						continue;
 					}
-					$total = (float) $item->get_total();
 					if ( $lms['plan_id'] ) {
 						$out['plan_revenue'][ $lms['plan_id'] ] = ( $out['plan_revenue'][ $lms['plan_id'] ] ?? 0 ) + $total;
 						$out['plan_order_amounts'][ $order->get_id() ] = ( $out['plan_order_amounts'][ $order->get_id() ] ?? 0 ) + $total;
@@ -802,45 +881,53 @@ class SV_Replica_Reports {
 						$scoped_sum += $total;
 					}
 				}
-				if ( $scoped_sum <= 0 && ! $titles ) {
+				// Admin headline uses the WooCommerce order total so it
+				// reconciles exactly; instructor scope keeps their items.
+				$gross = null === $scope ? $order_total : $scoped_sum;
+				if ( $gross <= 0 && null !== $scope ) {
 					continue;
 				}
-				if ( $scoped_sum <= 0 ) {
-					// LMS order outside this instructor's scope.
+				if ( null === $scope && $item_sum <= 0 && $order_total <= 0 ) {
 					continue;
 				}
 				$discount = (float) $order->get_discount_total();
-				$out['daily_earning'][ $day ]  = ( $out['daily_earning'][ $day ] ?? 0 ) + $scoped_sum;
+				$out['daily_earning'][ $day ]  = ( $out['daily_earning'][ $day ] ?? 0 ) + $gross;
 				$out['daily_discount'][ $day ] = ( $out['daily_discount'][ $day ] ?? 0 ) + $discount;
-				$out['totals']['sales']++;
-				$out['totals']['revenue']   += $scoped_sum;
-				$out['totals']['discounts'] += $discount;
+				if ( 'refunded' !== $order->get_status() ) {
+					$out['totals']['sales']++;
+				}
+				$out['totals']['revenue_gross'] += $gross;
+				$out['totals']['discounts']     += $discount;
+				if ( null === $scope ) {
+					$out['totals']['unmapped_revenue'] += $unmapped_sum;
+					$out['totals']['other_charges']    += $order_total - $item_sum;
+				}
 				foreach ( $course_totals as $cid => $total ) {
 					if ( null !== $scope && ! in_array( (int) $cid, $scope, true ) ) {
 						continue;
 					}
 					$out['course_revenue'][ $cid ] = ( $out['course_revenue'][ $cid ] ?? 0 ) + $total;
 					$out['course_daily_earning'][ $cid ][ $day ] = ( $out['course_daily_earning'][ $cid ][ $day ] ?? 0 ) + $total;
-					// Allocate the order discount across its courses by share.
 					if ( $discount > 0 && $scoped_sum > 0 ) {
 						$share = round( $discount * ( $total / $scoped_sum ), 2 );
 						$out['course_daily_discount'][ $cid ][ $day ] = ( $out['course_daily_discount'][ $cid ][ $day ] ?? 0 ) + $share;
 					}
 				}
-				$customer_id = (int) $order->get_customer_id();
 				$out['orders'][] = array(
 					'id'            => (int) $order->get_id(),
-					'date'          => $order->get_date_created() ? $order->get_date_created()->date( 'Y-m-d H:i:s' ) : '',
+					'date'          => $order_date,
 					'customer_id'   => $customer_id,
-					'customer_name' => trim( $order->get_billing_first_name() . ' ' . $order->get_billing_last_name() ) ?: $order->get_billing_email(),
+					'customer_name' => $customer,
 					'courses'       => array_values( array_unique( array_filter( $titles ) ) ),
-					'amount'        => round( $scoped_sum, 2 ),
+					'amount'        => round( $gross, 2 ),
 					'discount'      => $discount,
 					'status'        => $order->get_status(),
+					'legacy'        => false,
 				);
 			}
 
-			// Refunds (full + partial) from Woo refund objects.
+			// Refunds (full + partial) from Woo refund objects, netted
+			// against revenue (A-7). Shares follow parent line-item totals.
 			$refunds = wc_get_orders( array(
 				'type'         => 'shop_order_refund',
 				'date_created' => $date_arg,
@@ -853,33 +940,75 @@ class SV_Replica_Reports {
 				if ( ! $parent ) {
 					continue;
 				}
-				$scoped = false;
-				$refund_courses = array();
-				foreach ( $parent->get_items() as $item ) {
-					$lms = $item_lms( $item );
-					if ( $in_scope( $lms ) ) {
-						$scoped = true;
-					}
-					if ( $lms['course_id'] && ( null === $scope || in_array( (int) $lms['course_id'], $scope, true ) ) ) {
-						$refund_courses[] = (int) $lms['course_id'];
-					}
-				}
-				if ( ! $scoped ) {
-					continue;
-				}
 				$amount = abs( (float) $refund->get_total() );
 				$day    = $refund->get_date_created() ? $refund->get_date_created()->date( 'Y-m-d' ) : $range['from'];
-				$out['daily_refund'][ $day ] = ( $out['daily_refund'][ $day ] ?? 0 ) + $amount;
-				$out['totals']['refunds'] += $amount;
-				$out['totals']['refund_count']++;
-				$refund_courses = array_values( array_unique( $refund_courses ) );
-				if ( $refund_courses ) {
-					$share = round( $amount / count( $refund_courses ), 2 );
-					foreach ( $refund_courses as $cid ) {
-						$out['course_daily_refund'][ $cid ][ $day ] = ( $out['course_daily_refund'][ $cid ][ $day ] ?? 0 ) + $share;
+				if ( $is_legacy( $parent ) ) {
+					if ( null === $scope ) {
+						$out['totals']['legacy_refunds'] += $amount;
+					}
+					continue;
+				}
+				$item_sum      = 0.0;
+				$course_totals = array();
+				$plan_totals   = array();
+				$unmapped_sum  = 0.0;
+				foreach ( $parent->get_items() as $item ) {
+					$lms   = $item_lms( $item );
+					$total = (float) $item->get_total();
+					$item_sum += $total;
+					if ( $lms['course_id'] ) {
+						$course_totals[ $lms['course_id'] ] = ( $course_totals[ $lms['course_id'] ] ?? 0 ) + $total;
+					} elseif ( $lms['plan_id'] ) {
+						$plan_totals[ $lms['plan_id'] ] = ( $plan_totals[ $lms['plan_id'] ] ?? 0 ) + $total;
+					} elseif ( ! $lms['bundle_id'] ) {
+						$unmapped_sum += $total;
 					}
 				}
+				$scoped_refund = 0.0;
+				foreach ( $course_totals as $cid => $total ) {
+					if ( null !== $scope && ! in_array( (int) $cid, $scope, true ) ) {
+						continue;
+					}
+					$share = $item_sum > 0 ? $amount * ( $total / $item_sum ) : $amount / max( 1, count( $course_totals ) );
+					$scoped_refund += $share;
+					$out['course_revenue'][ $cid ] = ( $out['course_revenue'][ $cid ] ?? 0 ) - $share;
+					$out['course_daily_refund'][ $cid ][ $day ] = ( $out['course_daily_refund'][ $cid ][ $day ] ?? 0 ) + $share;
+				}
+				foreach ( $plan_totals as $pid => $total ) {
+					if ( null !== $scope ) {
+						continue;
+					}
+					$share = $item_sum > 0 ? $amount * ( $total / $item_sum ) : 0.0;
+					$scoped_refund += $share;
+					$out['plan_revenue'][ $pid ] = ( $out['plan_revenue'][ $pid ] ?? 0 ) - $share;
+				}
+				if ( null === $scope ) {
+					$unmapped_share = $item_sum > 0 ? $amount * ( $unmapped_sum / $item_sum ) : ( $course_totals || $plan_totals ? 0.0 : $amount );
+					$out['totals']['unmapped_refunds'] += $unmapped_share;
+					$scoped_refund += $unmapped_share;
+					// Any remainder (tax/shipping/fees refunded) still nets.
+					$scoped_refund = $amount;
+				}
+				if ( $scoped_refund <= 0 ) {
+					continue;
+				}
+				$out['daily_refund'][ $day ] = ( $out['daily_refund'][ $day ] ?? 0 ) + $scoped_refund;
+				$out['totals']['refunds'] += $scoped_refund;
+				$out['totals']['refund_count']++;
 			}
+
+			// Net the daily series: earning on a day is gross minus
+			// refunds issued that day, matching the headline.
+			foreach ( $out['daily_refund'] as $day => $amount ) {
+				$out['daily_earning'][ $day ] = ( $out['daily_earning'][ $day ] ?? 0 ) - $amount;
+			}
+			foreach ( $out['course_daily_refund'] as $cid => $days ) {
+				foreach ( $days as $day => $amount ) {
+					$out['course_daily_earning'][ $cid ][ $day ] = ( $out['course_daily_earning'][ $cid ][ $day ] ?? 0 ) - $amount;
+				}
+			}
+			$out['totals']['revenue']    = $out['totals']['revenue_gross'] - $out['totals']['refunds'];
+			$out['totals']['legacy_net'] = $out['totals']['legacy_revenue'] - $out['totals']['legacy_refunds'];
 			return $out;
 		} );
 	}
@@ -1308,15 +1437,27 @@ class SV_Replica_Reports {
 
 		echo '<div class="sv-rp__stats">';
 		$cards = array(
-			__( 'Total Sales', 'skillzversity-lms' )   => number_format_i18n( $totals['sales'] ),
-			__( 'Total Revenue', 'skillzversity-lms' ) => SV_Replica_Core::money( $totals['revenue'] ),
-			__( 'Refunds', 'skillzversity-lms' )       => SV_Replica_Core::money( $totals['refunds'] ) . ' (' . number_format_i18n( $totals['refund_count'] ) . ')',
-			__( 'Discounts', 'skillzversity-lms' )     => SV_Replica_Core::money( $totals['discounts'] ),
+			__( 'Total Sales', 'skillzversity-lms' )                  => number_format_i18n( $totals['sales'] ),
+			__( 'Live revenue (net of refunds)', 'skillzversity-lms' ) => SV_Replica_Core::money( $totals['revenue'] ),
+			__( 'Gross live revenue', 'skillzversity-lms' )            => SV_Replica_Core::money( $totals['revenue_gross'] ?? $totals['revenue'] ),
+			__( 'Refunds', 'skillzversity-lms' )                       => SV_Replica_Core::money( $totals['refunds'] ) . ' (' . number_format_i18n( $totals['refund_count'] ) . ')',
+			__( 'Discounts', 'skillzversity-lms' )                     => SV_Replica_Core::money( $totals['discounts'] ),
+			__( 'Migrated records (not cash)', 'skillzversity-lms' )   => SV_Replica_Core::money( $totals['legacy_net'] ?? 0 ) . ' (' . number_format_i18n( $totals['legacy_sales'] ?? 0 ) . ')',
 		);
 		foreach ( $cards as $label => $value ) {
 			echo '<div class="sv-rp__stat"><div class="sv-rp__stat-label">' . esc_html( $label ) . '</div><div class="sv-rp__stat-value">' . esc_html( $value ) . '</div></div>';
 		}
 		echo '</div>';
+
+		echo '<p class="description">' . esc_html__( 'Live revenue counts WooCommerce order totals on paid orders, net of refunds. Migrated Tutor records are historical imports, not cash received, and are excluded from revenue. Per-course revenue is net of each course refund share.', 'skillzversity-lms' ) . '</p>';
+		if ( ! empty( $totals['unmapped_revenue'] ) || ! empty( $totals['other_charges'] ) ) {
+			echo '<p class="description">' . esc_html( sprintf(
+				/* translators: 1: unmapped product amount, 2: tax/shipping/fees amount */
+				__( 'Included in live revenue: %1$s from products without a course mapping and %2$s of order-level tax/shipping/fees.', 'skillzversity-lms' ),
+				SV_Replica_Core::money( $totals['unmapped_revenue'] ?? 0 ),
+				SV_Replica_Core::money( $totals['other_charges'] ?? 0 )
+			) ) . '</p>';
+		}
 
 		SV_Replica_Core::card_open( __( 'Sales graph', 'skillzversity-lms' ) );
 		self::chart_card( $range, array(
@@ -1360,6 +1501,9 @@ class SV_Replica_Reports {
 		foreach ( $orders as $o ) {
 			$order_url = add_query_arg( array( 'page' => 'sv-orders', 'order_id' => $o['id'] ), admin_url( 'admin.php' ) );
 			$course_label = $o['courses'] ? $o['courses'][0] . ( count( $o['courses'] ) > 1 ? ' +' . ( count( $o['courses'] ) - 1 ) : '' ) : '—';
+			if ( ! empty( $o['legacy'] ) ) {
+				$course_label .= ' (' . __( 'migrated record', 'skillzversity-lms' ) . ')';
+			}
 			echo '<tr>';
 			echo '<td><a href="' . esc_url( $order_url ) . '">#' . (int) $o['id'] . '</a></td>';
 			echo '<td>' . esc_html( $o['customer_name'] ) . '</td>';
@@ -1394,10 +1538,12 @@ class SV_Replica_Reports {
 			$where .= $wpdb->prepare( ' AND (u.display_name LIKE %s OR u.user_email LIKE %s OR u.user_login LIKE %s)', '%' . $wpdb->esc_like( $search ) . '%', '%' . $wpdb->esc_like( $search ) . '%', '%' . $wpdb->esc_like( $search ) . '%' ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		}
 		if ( $reg_from ) {
-			$where .= $wpdb->prepare( ' AND u.user_registered >= %s', $reg_from . ' 00:00:00' ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$reg_from_utc = self::utc_bounds( array( 'from' => $reg_from, 'to' => $reg_from ) );
+			$where .= $wpdb->prepare( ' AND u.user_registered >= %s', $reg_from_utc[0] ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		}
 		if ( $reg_to ) {
-			$where .= $wpdb->prepare( ' AND u.user_registered < %s', gmdate( 'Y-m-d', strtotime( $reg_to . ' +1 day' ) ) . ' 00:00:00' ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$reg_to_utc = self::utc_bounds( array( 'from' => $reg_to, 'to' => $reg_to ) );
+			$where .= $wpdb->prepare( ' AND u.user_registered < %s', $reg_to_utc[1] ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		}
 		$total = (int) $wpdb->get_var( "SELECT COUNT(DISTINCT e.user_id) FROM {$table} e JOIN {$wpdb->users} u ON u.ID = e.user_id WHERE {$where}" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$rows  = $wpdb->get_results( "SELECT u.ID, u.display_name, u.user_email, u.user_registered, COUNT(DISTINCT e.course_id) AS courses_taken FROM {$table} e JOIN {$wpdb->users} u ON u.ID = e.user_id WHERE {$where} GROUP BY u.ID ORDER BY u.display_name ASC LIMIT " . self::PER_PAGE . ' OFFSET ' . ( ( $paged - 1 ) * self::PER_PAGE ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
@@ -1670,7 +1816,7 @@ class SV_Replica_Reports {
 	}
 
 	public static function ajax_review_status() {
-		SV_Replica_Core::check_ajax( 'sv_view_financial_reports' );
+		SV_Replica_Core::check_ajax( 'sv_view_learning_reports' );
 		$id     = isset( $_POST['id'] ) ? absint( wp_unslash( $_POST['id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$status = isset( $_POST['status'] ) ? sanitize_key( wp_unslash( $_POST['status'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		global $wpdb;
@@ -1697,7 +1843,7 @@ class SV_Replica_Reports {
 	}
 
 	public static function ajax_review_delete() {
-		SV_Replica_Core::check_ajax( 'sv_view_financial_reports' );
+		SV_Replica_Core::check_ajax( 'sv_view_learning_reports' );
 		$id = isset( $_POST['id'] ) ? absint( wp_unslash( $_POST['id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		global $wpdb;
 		$table  = SV_DB::table( 'reviews' );
@@ -1721,10 +1867,11 @@ class SV_Replica_Reports {
 	private static function recompute_completion( $student_id, $course_id ) {
 		global $wpdb;
 		$percent    = SV_Progress::course_percent( $student_id, $course_id );
+		$fully      = SV_Progress::is_fully_complete( $student_id, $course_id );
 		$enrollment = SV_Enrollment::get_enrollment( $student_id, $course_id );
 		$note       = '';
 		$completed  = $enrollment && 'completed' === $enrollment->status;
-		if ( $percent >= 100 && $enrollment && ! $completed ) {
+		if ( $fully && $enrollment && ! $completed ) {
 			SV_Enrollment::mark_completed( $student_id, $course_id );
 			$completed = true;
 			$note      = __( 'Course completed.', 'skillzversity-lms' );
@@ -1736,7 +1883,7 @@ class SV_Replica_Reports {
 			} else {
 				$note .= ' ' . __( 'The student is eligible for a certificate.', 'skillzversity-lms' );
 			}
-		} elseif ( $percent < 100 && $completed ) {
+		} elseif ( ! $fully && $completed ) {
 			$wpdb->update( SV_DB::table( 'enrollments' ), array( 'status' => 'active', 'completed_at' => null ), array( 'user_id' => (int) $student_id, 'course_id' => (int) $course_id ), array( '%s', '%s' ), array( '%d', '%d' ) );
 			$completed = false;
 			$note      = __( 'Course reopened. Any certificate already issued remains on record.', 'skillzversity-lms' );
@@ -1759,7 +1906,7 @@ class SV_Replica_Reports {
 	}
 
 	public static function ajax_toggle_item() {
-		SV_Replica_Core::check_ajax( 'sv_view_financial_reports' );
+		SV_Replica_Core::check_ajax( 'sv_view_learning_reports' );
 		$student_id = isset( $_POST['student_id'] ) ? absint( wp_unslash( $_POST['student_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$course_id  = isset( $_POST['course_id'] ) ? absint( wp_unslash( $_POST['course_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$item_id    = isset( $_POST['item_id'] ) ? absint( wp_unslash( $_POST['item_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
@@ -1812,7 +1959,7 @@ class SV_Replica_Reports {
 	}
 
 	public static function ajax_reset_progress() {
-		SV_Replica_Core::check_ajax( 'sv_view_financial_reports' );
+		SV_Replica_Core::check_ajax( 'sv_view_learning_reports' );
 		$student_id = isset( $_POST['student_id'] ) ? absint( wp_unslash( $_POST['student_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		if ( ! $student_id && isset( $_POST['id'] ) ) {
 			$student_id = absint( wp_unslash( $_POST['id'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing

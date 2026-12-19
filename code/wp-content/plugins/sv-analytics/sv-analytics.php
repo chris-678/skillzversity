@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Skillzversity Analytics
  * Description:       Lean GA4 for Skillzversity: gtag.js loader, outbound/download events, WooCommerce purchase and LMS enrollment events. Replaces MonsterInsights + Site Kit analytics.
- * Version:           1.0.0
+ * Version:           1.0.1
  * Author:            Skillzversity
  * Text Domain:       sv-analytics
  * Domain Path:       /languages
@@ -24,7 +24,7 @@ namespace Skillzversity\Analytics;
 
 defined( 'ABSPATH' ) || exit;
 
-const VERSION    = '1.0.0';
+const VERSION    = '1.0.1';
 const OPTION_KEY = 'sv_analytics_settings';
 
 /** @return array<string,mixed> */
@@ -32,7 +32,7 @@ function defaults(): array {
 	return (array) apply_filters(
 		'sv_analytics_settings_defaults',
 		array(
-			'measurement_id'      => 'G-TJZCJG3GDP',
+			'measurement_id'      => '', // No baked-in property: set your own GA4 ID in Settings (empty = tracking off).
 			'track_admins'        => 0,
 			'outbound_tracking'   => 1,
 			'download_tracking'   => 1,

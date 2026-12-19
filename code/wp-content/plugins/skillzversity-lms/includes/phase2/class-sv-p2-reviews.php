@@ -3,7 +3,7 @@
  * Phase 2B — Course reviews.
  *
  * Eligibility: the student has COMPLETED the course (enrollment status
- * 'completed' or 100% progress). One review per student per course,
+ * 'completed' or every item complete — exact check, never a rounded %). One review per student per course,
  * editable; new/edited reviews go to 'pending' for moderation
  * (filter sv_p2_reviews_auto_approve to auto-approve).
  * Aggregate (average + count of approved reviews) is cached in a
@@ -39,7 +39,7 @@ class SV_P2_Reviews {
 		if ( ! $enrollment ) {
 			return false;
 		}
-		return $enrollment->status === 'completed' || SV_Progress::course_percent( $user_id, $course_id ) >= 100;
+		return $enrollment->status === 'completed' || SV_Progress::is_fully_complete( $user_id, $course_id );
 	}
 
 	public static function get_review( $user_id, $course_id ) {

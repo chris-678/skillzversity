@@ -218,7 +218,9 @@ class SV_Registration {
 		$errors = array();
 		$old    = array( 'first_name' => '', 'last_name' => '', 'email' => '', 'intent' => 'learn' );
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- opaque token lookup only.
-		$token = isset( $_GET['sv_reg'] ) ? sanitize_key( wp_unslash( $_GET['sv_reg'] ) ) : '';
+		// J1-6 (QA 2026-12-18): sanitize_key() lowercases, which broke
+		// mixed-case tokens and silently dropped the stored errors.
+		$token = isset( $_GET['sv_reg'] ) ? preg_replace( '/[^A-Za-z0-9]/', '', sanitize_text_field( wp_unslash( $_GET['sv_reg'] ) ) ) : '';
 		if ( $token ) {
 			$saved = get_transient( 'sv_reg_err_' . $token );
 			if ( is_array( $saved ) ) {
@@ -551,7 +553,7 @@ class SV_Registration {
 
 	/** Redirect back to the form with one-shot inline errors. */
 	private static function fail( $back, $errors, $old ) {
-		$token = wp_generate_password( 12, false );
+		$token = strtolower( wp_generate_password( 12, false ) );
 		set_transient( 'sv_reg_err_' . $token, array( 'errors' => $errors, 'old' => $old ), self::ERROR_TTL );
 		wp_safe_redirect( add_query_arg( 'sv_reg', $token, $back ) );
 		exit;

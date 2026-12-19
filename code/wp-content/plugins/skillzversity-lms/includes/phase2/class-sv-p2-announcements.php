@@ -124,6 +124,11 @@ class SV_P2_Announcements {
 			SV_LMS::learn_url( $row->course_id )
 		);
 		foreach ( (array) $user_ids as $user_id ) {
+			// Announcements are marketing: honour the unsubscribe
+			// opt-out (A-4) on this fallback path too.
+			if ( class_exists( 'SV_P2_Notifications' ) && SV_P2_Notifications::is_marketing_opted_out( (int) $user_id ) ) {
+				continue;
+			}
 			$user = get_userdata( $user_id );
 			if ( $user && is_email( $user->user_email ) ) {
 				wp_mail( $user->user_email, $subject, $body );

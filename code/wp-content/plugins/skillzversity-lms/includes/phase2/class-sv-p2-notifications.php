@@ -199,7 +199,7 @@ class SV_P2_Notifications {
 	}
 
 	/** Branded HTML wrapper. $body_html is trusted internal markup. */
-	public static function template( $heading, $body_html, $cta_url = '', $cta_label = '' ) {
+	public static function template( $heading, $body_html, $cta_url = '', $cta_label = '', $recipient = '' ) {
 		if ( class_exists( 'Skillzversity\\Mailer\\EmailDesign' ) ) {
 			return \Skillzversity\Mailer\EmailDesign::shell( array(
 				'preheader' => $heading,
@@ -207,6 +207,7 @@ class SV_P2_Notifications {
 				'body'      => $body_html,
 				'cta_url'   => $cta_url,
 				'cta_label' => $cta_label,
+				'recipient' => strtolower( trim( (string) $recipient ) ),
 			) );
 		}
 		// Fallback (sv-mailer inactive): minimal wrapper.
@@ -225,7 +226,7 @@ class SV_P2_Notifications {
 	}
 
 	/** Plain-text counterpart for a notification body. */
-	public static function plain_text( $heading, $body_html, $cta_url = '', $cta_label = '' ) {
+	public static function plain_text( $heading, $body_html, $cta_url = '', $cta_label = '', $recipient = '' ) {
 		$text = preg_replace( '#</p>\s*<p[^>]*>#i', "\n\n", (string) $body_html );
 		$text = preg_replace( '#<br\s*/?>#i', "\n", $text );
 		$text = trim( html_entity_decode( wp_strip_all_tags( $text ), ENT_QUOTES, 'UTF-8' ) );
@@ -235,6 +236,7 @@ class SV_P2_Notifications {
 				'body_text' => $text,
 				'cta_url'   => $cta_url,
 				'cta_label' => $cta_label,
+				'recipient' => strtolower( trim( (string) $recipient ) ),
 			) );
 		}
 		return $heading . "\n\n" . $text . ( $cta_url ? "\n\n" . $cta_label . ': ' . $cta_url : '' ) . "\n";
@@ -244,7 +246,7 @@ class SV_P2_Notifications {
 	 * Send one notification. $toggle is an event key (see toggle_map())
 	 * or '' for always-send operational mail.
 	 */
-	public static function send( $to, $subject, $heading, $body_html, $cta_url = '', $cta_label = '', $toggle = '' ) {
+	public static function send( $to, $subject, $heading, $body_html, $cta_url = '', $cta_label = '', $toggle = '', $marketing = false ) {
 		if ( '' !== $toggle && ! self::enabled( $toggle ) ) {
 			return false;
 		}
@@ -258,11 +260,57 @@ class SV_P2_Notifications {
 		if ( ! is_email( $to ) ) {
 			return false;
 		}
+		// Marketing mail honours the unsubscribe opt-out (A-4);
+		// transactional mail (enrolment, completion, certificate,
+		// order, quiz, verification) is never blocked by it.
+		if ( ( $marketing || 'announcement' === $toggle ) && self::is_marketing_opted_out( $to ) ) {
+			return false;
+		}
 		$headers = array( 'Content-Type: text/html; charset=UTF-8' );
 		if ( class_exists( 'Skillzversity\\Mailer\\EmailDesign' ) ) {
-			\Skillzversity\Mailer\EmailDesign::queue_alt( self::plain_text( $heading, $body_html, $cta_url, $cta_label ) );
+			$headers[] = 'List-Unsubscribe: <' . \Skillzversity\Mailer\EmailDesign::unsubscribe_url( $to ) . '>, <mailto:' . \Skillzversity\Mailer\EmailDesign::SUPPORT_EMAIL . '?subject=Unsubscribe>';
+			$headers[] = 'List-Unsubscribe-Post: List-Unsubscribe=One-Click';
+			\Skillzversity\Mailer\EmailDesign::queue_alt( self::plain_text( $heading, $body_html, $cta_url, $cta_label, $to ) );
 		}
-		return wp_mail( $to, $subject, self::template( $heading, $body_html, $cta_url, $cta_label ), $headers );
+		return wp_mail( $to, $subject, self::template( $heading, $body_html, $cta_url, $cta_label, $to ), $headers );
+	}
+
+	/**
+	 * Whether a recipient has opted out of marketing email: the
+	 * sv_marketing_optout user flag written by the unsubscribe
+	 * endpoint, or an unsubscribed newsletter subscriber row.
+	 * Accepts a user ID or an email address.
+	 */
+	public static function is_marketing_opted_out( $user_id_or_email ) {
+		$email = '';
+		$user  = null;
+		if ( is_numeric( $user_id_or_email ) ) {
+			$user = get_userdata( (int) $user_id_or_email );
+			if ( $user ) {
+				$email = $user->user_email;
+			}
+		} else {
+			$email = strtolower( trim( (string) $user_id_or_email ) );
+			$user  = $email ? get_user_by( 'email', $email ) : null;
+		}
+		if ( $user && get_user_meta( (int) $user->ID, 'sv_marketing_optout', true ) ) {
+			return true;
+		}
+		if ( '' !== $email ) {
+			global $wpdb;
+			$table = $wpdb->prefix . 'sv_subscribers';
+			static $has_table = null;
+			if ( null === $has_table ) {
+				$has_table = ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) === $table ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			}
+			if ( $has_table ) {
+				$status = $wpdb->get_var( $wpdb->prepare( "SELECT status FROM {$table} WHERE email = %s LIMIT 1", $email ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				if ( 'unsubscribed' === $status ) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	// ---------------------------------------------------------------------
@@ -276,7 +324,7 @@ class SV_P2_Notifications {
 	 *
 	 * @return int recipients accepted (queued or sent).
 	 */
-	public static function queue_bulk( $recipients, $subject, $heading, $body_html, $cta_url = '', $cta_label = '', $toggle = 'announcement' ) {
+	public static function queue_bulk( $recipients, $subject, $heading, $body_html, $cta_url = '', $cta_label = '', $toggle = 'announcement', $marketing = null ) {
 		$recipients = array_values( array_unique( array_filter( (array) $recipients ) ) );
 		if ( empty( $recipients ) ) {
 			return 0;
@@ -284,11 +332,23 @@ class SV_P2_Notifications {
 		if ( '' !== $toggle && ! self::enabled( $toggle ) ) {
 			return 0;
 		}
+		// Announcements are marketing by definition; other bulk
+		// callers state it explicitly. Opted-out recipients are
+		// dropped before queueing (send() re-checks at delivery).
+		$is_marketing = null === $marketing ? ( 'announcement' === $toggle ) : (bool) $marketing;
+		if ( $is_marketing ) {
+			$recipients = array_values( array_filter( $recipients, static function ( $recipient ) {
+				return ! self::is_marketing_opted_out( $recipient );
+			} ) );
+			if ( empty( $recipients ) ) {
+				return 0;
+			}
+		}
 		if ( ! self::cron_enabled() ) {
 			$sent = 0;
 			foreach ( array_chunk( $recipients, self::batch_size() ) as $chunk ) {
 				foreach ( $chunk as $recipient ) {
-					if ( self::send( $recipient, $subject, $heading, $body_html, $cta_url, $cta_label, $toggle ) ) {
+					if ( self::send( $recipient, $subject, $heading, $body_html, $cta_url, $cta_label, $toggle, $is_marketing ) ) {
 						$sent++;
 					}
 				}
@@ -305,6 +365,7 @@ class SV_P2_Notifications {
 			'cta_url'    => $cta_url,
 			'cta_label'  => $cta_label,
 			'toggle'     => $toggle,
+			'marketing'  => $is_marketing,
 		);
 		update_option( self::QUEUE_OPTION, $queue, false );
 		if ( ! wp_next_scheduled( 'sv_p2_process_mail_queue' ) ) {
@@ -320,8 +381,9 @@ class SV_P2_Notifications {
 		}
 		$job   = $queue[0];
 		$batch = array_splice( $job['recipients'], 0, self::batch_size() );
+		$job_marketing = isset( $job['marketing'] ) ? (bool) $job['marketing'] : ( 'announcement' === ( $job['toggle'] ?? '' ) );
 		foreach ( $batch as $recipient ) {
-			self::send( $recipient, $job['subject'], $job['heading'], $job['body'], $job['cta_url'], $job['cta_label'], $job['toggle'] );
+			self::send( $recipient, $job['subject'], $job['heading'], $job['body'], $job['cta_url'], $job['cta_label'], $job['toggle'], $job_marketing );
 		}
 		if ( empty( $job['recipients'] ) ) {
 			array_shift( $queue );
@@ -338,25 +400,95 @@ class SV_P2_Notifications {
 	// Event handlers — students
 	// ---------------------------------------------------------------------
 
+	/** Enrollment sources that must never trigger student email (migration/import/bulk). */
+	private static function silent_sources() {
+		return array( 'tutor-migration', 'tutor-bundle-migration', 'migration', 'import', 'bulk', 'seed', 'backfill' );
+	}
+
+	private static function is_silent_source( $source ) {
+		return in_array( sanitize_key( (string) $source ), self::silent_sources(), true );
+	}
+
+	/**
+	 * Silent when the firing source is a migration/import source, or the
+	 * enrollment itself was created by one (completion/certificate hooks
+	 * carry no source, so the enrollment row is the record).
+	 */
+	private static function is_silent_enrollment( $user_id, $course_id, $source = '' ) {
+		if ( self::is_silent_source( $source ) ) {
+			return true;
+		}
+		if ( class_exists( 'SV_Enrollment' ) ) {
+			$enrollment = SV_Enrollment::get_enrollment( $user_id, $course_id );
+			if ( $enrollment && isset( $enrollment->source ) ) {
+				return self::is_silent_source( $enrollment->source );
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Claim a once-only send: returns a lock name when this caller may
+	 * send, false when the mail already went out (or is in flight).
+	 * The sent-flag is written by finish_once() only after a successful
+	 * send, so a failed send never consumes the once.
+	 */
+	private static function claim_once( $user_id, $sent_key ) {
+		if ( get_user_meta( (int) $user_id, $sent_key, true ) ) {
+			return false;
+		}
+		$lock = 'sv_once_' . md5( (int) $user_id . ':' . $sent_key );
+		if ( get_transient( $lock ) ) {
+			return false;
+		}
+		set_transient( $lock, 1, MINUTE_IN_SECONDS );
+		return $lock;
+	}
+
+	/** Record a claimed once-send: flag after success (or toggle-off suppression), always release the lock. */
+	private static function finish_once( $user_id, $sent_key, $lock, $sent, $toggle ) {
+		if ( $sent || ! self::enabled( $toggle ) ) {
+			update_user_meta( (int) $user_id, $sent_key, current_time( 'mysql' ) );
+		}
+		delete_transient( $lock );
+	}
+
 	public static function on_enrolled( $user_id, $course_id, $source = '' ) {
 		// Anti-spam guard (2026-12-16): migration/import enrollments are not
 		// new signups — never email students for them.
-		$silent_sources = array( 'tutor-migration', 'migration', 'import', 'bulk', 'seed', 'backfill' );
-		if ( in_array( sanitize_key( (string) $source ), $silent_sources, true ) ) {
+		if ( self::is_silent_enrollment( $user_id, $course_id, $source ) ) {
+			return;
+		}
+		// Buyer rule (QA-05): a paid (WooCommerce) enrolment is covered
+		// by the WooCommerce order-complete email, so no separate
+		// enrolment email is sent. The once-flag is consumed so later
+		// hook fires stay silent; the instructor is still notified.
+		// Gift enrolments keep their email (the recipient bought nothing).
+		if ( self::is_paid_source( $user_id, $course_id, $source ) ) {
+			$paid_key = 'sv_enroll_email_sent_' . (int) $course_id;
+			if ( ! get_user_meta( (int) $user_id, $paid_key, true ) ) {
+				update_user_meta( (int) $user_id, $paid_key, current_time( 'mysql' ) );
+				$paid_user   = get_userdata( $user_id );
+				$paid_course = get_post( $course_id );
+				if ( $paid_user && $paid_course ) {
+					self::notify_instructor_new_enrolment( $paid_user, $paid_course );
+				}
+			}
 			return;
 		}
 		// Anti-spam guard: one enrollment email per student per course, ever.
 		// Re-enrolls, status refreshes and repeat hook fires stay silent.
 		$sent_key = 'sv_enroll_email_sent_' . (int) $course_id;
-		if ( get_user_meta( (int) $user_id, $sent_key, true ) ) {
+		$lock = self::claim_once( $user_id, $sent_key );
+		if ( ! $lock ) {
 			return;
 		}
 		$user   = get_userdata( $user_id );
 		$course = get_post( $course_id );
 		if ( ! $user || ! $course ) {
+			delete_transient( $lock );
 			return;
 		}
-		update_user_meta( (int) $user_id, $sent_key, current_time( 'mysql' ) );
 		$first = $user->first_name ? $user->first_name : $user->display_name;
 		$body  = '<p style="margin:0 0 14px;">' . esc_html( sprintf( __( 'Hi %s,', 'skillzversity-lms' ), $first ) ) . '</p>'
 			. '<p style="margin:0 0 14px;">' . esc_html( sprintf( __( 'You are enrolled in %s. Your lessons are ready whenever you are — your route continues from lesson one.', 'skillzversity-lms' ), $course->post_title ) ) . '</p>'
@@ -368,7 +500,7 @@ class SV_P2_Notifications {
 				__( 'Certificate', 'skillzversity-lms' ) => esc_html__( 'Verifiable certificate on completion', 'skillzversity-lms' ),
 			) );
 		}
-		self::send(
+		$sent = self::send(
 			$user->user_email,
 			sprintf( __( 'Enrolment confirmed: %s', 'skillzversity-lms' ), $course->post_title ),
 			__( 'Enrolment confirmed', 'skillzversity-lms' ),
@@ -377,10 +509,39 @@ class SV_P2_Notifications {
 			__( 'Start lesson one', 'skillzversity-lms' ),
 			'enrollment'
 		);
+		self::finish_once( $user_id, $sent_key, $lock, $sent, 'enrollment' );
+		if ( ! $sent && self::enabled( 'enrollment' ) ) {
+			return; // Send failed: once not consumed; instructor mail waits for the retry.
+		}
 
-		// Instructor: new enrolment in their course.
-		$instructor_id = self::instructor_id_for_course( $course_id );
-		if ( $instructor_id && $instructor_id !== (int) $user_id ) {
+		self::notify_instructor_new_enrolment( $user, $course );
+	}
+
+	/**
+	 * Paid enrolment: the firing source, else the enrollment row, is a
+	 * paid source. J1-4 (QA 2026-12-18): status_change firings (admin
+	 * reactivation, replica status edits) carry no payment meaning of
+	 * their own, so they must fall back to the enrollment row's stored
+	 * source — previously any non-empty source skipped the lookup and
+	 * paid learners received a duplicate enrolment email.
+	 */
+	private static function is_paid_source( $user_id, $course_id, $source = '' ) {
+		$effective = sanitize_key( (string) $source );
+		if ( ( '' === $effective || 'status_change' === $effective ) && class_exists( 'SV_Enrollment' ) ) {
+			$enrollment = SV_Enrollment::get_enrollment( $user_id, $course_id );
+			if ( $enrollment && isset( $enrollment->source ) ) {
+				$effective = sanitize_key( (string) $enrollment->source );
+			}
+		}
+		// Gift enrolments stay unpaid: the recipient bought nothing and
+		// keeps the enrolment email (the buyer gets the order email).
+		return in_array( $effective, array( 'woocommerce', 'bundle', 'subscription' ), true );
+	}
+
+	/** Instructor: new enrolment in their course. */
+	private static function notify_instructor_new_enrolment( $user, $course ) {
+		$instructor_id = self::instructor_id_for_course( $course->ID );
+		if ( $instructor_id && $instructor_id !== (int) $user->ID ) {
 			$instructor = get_userdata( $instructor_id );
 			if ( $instructor ) {
 				self::send(
@@ -398,22 +559,27 @@ class SV_P2_Notifications {
 	}
 
 	public static function on_completed( $user_id, $course_id ) {
+		// Migration/import completions stay silent (QA-06), like enrollments.
+		if ( self::is_silent_enrollment( $user_id, $course_id ) ) {
+			return;
+		}
 		// Anti-spam guard (2026-12-16): one completion email per student per course, ever.
 		$sent_key = 'sv_completion_email_sent_' . (int) $course_id;
-		if ( get_user_meta( (int) $user_id, $sent_key, true ) ) {
+		$lock = self::claim_once( $user_id, $sent_key );
+		if ( ! $lock ) {
 			return;
 		}
 		$user   = get_userdata( $user_id );
 		$course = get_post( $course_id );
 		if ( ! $user || ! $course ) {
+			delete_transient( $lock );
 			return;
 		}
-		update_user_meta( (int) $user_id, $sent_key, current_time( 'mysql' ) );
 		$cert     = SV_Certificates::get_for_user_course( $user_id, $course_id );
 		$cert_url = $cert ? SV_Certificates::url( $cert->cert_code ) : self::dashboard_url();
 		$body     = '<p>' . esc_html( sprintf( __( 'Congratulations %s!', 'skillzversity-lms' ), $user->display_name ) ) . '</p>'
 			. '<p>' . esc_html( sprintf( __( 'You have completed "%s". Your certificate is ready to view, verify and download as a PDF.', 'skillzversity-lms' ), $course->post_title ) ) . '</p>';
-		self::send(
+		$sent = self::send(
 			$user->user_email,
 			sprintf( __( 'Course completed: %s', 'skillzversity-lms' ), $course->post_title ),
 			__( 'You did it — course complete', 'skillzversity-lms' ),
@@ -422,6 +588,7 @@ class SV_P2_Notifications {
 			__( 'View my certificate', 'skillzversity-lms' ),
 			'completion'
 		);
+		self::finish_once( $user_id, $sent_key, $lock, $sent, 'completion' );
 	}
 
 	/**
@@ -534,22 +701,27 @@ class SV_P2_Notifications {
 
 	/** Certificate issued (sv_certificate_issued). */
 	public static function on_certificate_issued( $user_id, $course_id, $code ) {
+		// Migration/import certificates stay silent (QA-06), like enrollments.
+		if ( self::is_silent_enrollment( $user_id, $course_id ) ) {
+			return;
+		}
 		// Anti-spam guard (2026-12-16): one certificate email per student per course, ever.
 		$sent_key = 'sv_certificate_email_sent_' . (int) $course_id;
-		if ( get_user_meta( (int) $user_id, $sent_key, true ) ) {
+		$lock = self::claim_once( $user_id, $sent_key );
+		if ( ! $lock ) {
 			return;
 		}
 		$user   = get_userdata( (int) $user_id );
 		$course = get_post( (int) $course_id );
 		if ( ! $user ) {
+			delete_transient( $lock );
 			return;
 		}
-		update_user_meta( (int) $user_id, $sent_key, current_time( 'mysql' ) );
 		$link = SV_Certificates::url( $code );
 		$body = '<p>' . esc_html( sprintf( __( 'Congratulations %s!', 'skillzversity-lms' ), $user->display_name ) ) . '</p>'
 			. '<p>' . esc_html( sprintf( __( 'You completed "%s" and earned your certificate.', 'skillzversity-lms' ), $course ? $course->post_title : '' ) ) . '</p>'
 			. '<p>' . esc_html( sprintf( __( 'Certificate code: %s', 'skillzversity-lms' ), $code ) ) . '</p>';
-		self::send(
+		$sent = self::send(
 			$user->user_email,
 			sprintf( __( 'Your %1$s certificate: %2$s', 'skillzversity-lms' ), self::brand(), $course ? $course->post_title : '' ),
 			__( 'Certificate earned', 'skillzversity-lms' ),
@@ -558,6 +730,7 @@ class SV_P2_Notifications {
 			__( 'View my certificate', 'skillzversity-lms' ),
 			'certificate_earned'
 		);
+		self::finish_once( $user_id, $sent_key, $lock, $sent, 'certificate_earned' );
 	}
 
 	/** WooCommerce order paid: LMS confirmation + admin alert (once per order). */
@@ -588,7 +761,10 @@ class SV_P2_Notifications {
 		$email   = $user ? $user->user_email : $order->get_billing_email();
 		$name    = $user ? $user->display_name : trim( $order->get_billing_first_name() . ' ' . $order->get_billing_last_name() );
 
-		if ( ! $order->get_meta( '_sv_order_email_sent' ) ) {
+		// Student order email only once the order is complete, never
+		// at processing (QA-05); the admin alert below may fire at
+		// processing so new orders are seen promptly.
+		if ( 'completed' === $order->get_status() && ! $order->get_meta( '_sv_order_email_sent' ) ) {
 			$list = '<ul>';
 			foreach ( $course_ids as $title ) {
 				$list .= '<li>' . esc_html( $title ) . '</li>';

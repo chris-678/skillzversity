@@ -121,10 +121,14 @@ class SV_Quiz {
 
 	/**
 	 * Grade a submission.
-	 * @param array $answers map question_id => submitted value
+	 * @param array  $answers map question_id => submitted value
+	 * @param string $submission_token Client idempotency token: a retry
+	 *               carrying the same token returns the original attempt
+	 *               instead of consuming a second one (J2-7).
 	 * @return array{score_percent:float,passed:bool,status:string,results:array,attempt_id:int}|WP_Error
 	 */
-	public static function submit( $user_id, $quiz_id, $answers ) {
+	public static function submit( $user_id, $quiz_id, $answers, $submission_token = '' ) {
+		$submission_token = substr( sanitize_text_field( (string) $submission_token ), 0, 64 );
 		$quiz = get_post( $quiz_id );
 		if ( ! $quiz || $quiz->post_type !== 'sv_quiz' ) {
 			return new WP_Error( 'sv_invalid_quiz', __( 'Quiz not found.', 'skillzversity-lms' ) );
@@ -149,6 +153,15 @@ class SV_Quiz {
 		// Strict order applies to quizzes too.
 		if ( SV_Progress::is_item_locked( $user_id, $course_id, $quiz_id ) ) {
 			return new WP_Error( 'sv_item_locked', __( 'Complete the previous lesson first — this quiz unlocks after it.', 'skillzversity-lms' ) );
+		}
+
+		// Idempotent retry: this token already graded — return that
+		// attempt (covers abort-after-grading retries, incl. limit-1).
+		if ( '' !== $submission_token ) {
+			$prior = self::attempt_by_token( $user_id, $quiz_id, $submission_token );
+			if ( $prior ) {
+				return self::attempt_payload( $prior, $user_id, $quiz_id );
+			}
 		}
 
 		// Attempt limit (instructors/admins previewing are exempt).
@@ -236,7 +249,7 @@ class SV_Quiz {
 
 		global $wpdb;
 		$table = SV_DB::table( 'quiz_attempts' );
-		$wpdb->insert( $table, array(
+		$attempt_data = array(
 			'user_id'       => (int) $user_id,
 			'quiz_id'       => (int) $quiz_id,
 			'course_id'     => (int) $course_id,
@@ -245,7 +258,13 @@ class SV_Quiz {
 			'status'        => $status,
 			'answers'       => wp_json_encode( $results ),
 			'created_at'    => current_time( 'mysql' ),
-		), array( '%d', '%d', '%d', '%f', '%d', '%s', '%s', '%s' ) );
+		);
+		$attempt_formats = array( '%d', '%d', '%d', '%f', '%d', '%s', '%s', '%s' );
+		if ( '' !== $submission_token && self::has_token_column() ) {
+			$attempt_data['submission_token'] = $submission_token;
+			$attempt_formats[] = '%s';
+		}
+		$wpdb->insert( $table, $attempt_data, $attempt_formats );
 		$attempt_id = (int) $wpdb->insert_id;
 
 		$progress = null;
@@ -261,11 +280,74 @@ class SV_Quiz {
 			'score_percent'      => $score,
 			'passed'             => $passed,
 			'status'             => $status,
-			'results'            => $results,
+			'results'            => self::learner_results( $results ),
 			'attempt_id'         => $attempt_id,
 			'progress'           => $progress,
 			'attempts_remaining' => self::attempts_remaining( $user_id, $quiz_id ),
 			'final_score'        => self::final_score( $user_id, $quiz_id ),
+		);
+	}
+
+	/**
+	 * Learner-safe copy of graded rows: correct answers never leave the
+	 * server in a submit response (J2-5). The stored attempt keeps them
+	 * for instructor review; the learner gets correct/incorrect, points,
+	 * feedback and explanations only. "Reveal"-mode feedback lines that
+	 * spell out the answer are stripped for the same reason.
+	 */
+	public static function learner_results( $results ) {
+		$out = array();
+		foreach ( (array) $results as $row ) {
+			if ( ! is_array( $row ) ) {
+				continue;
+			}
+			unset( $row['correct_answer'] );
+			if ( ! empty( $row['feedback'] ) && is_string( $row['feedback'] ) ) {
+				$lines = array_filter( explode( "\n", $row['feedback'] ), function ( $line ) {
+					return 0 !== strpos( trim( $line ), __( 'Correct answer:', 'skillzversity-lms' ) );
+				} );
+				$row['feedback'] = implode( "\n", $lines );
+			}
+			$out[] = $row;
+		}
+		return $out;
+	}
+
+	/** Whether quiz_attempts has the submission_token column (1.0.1+). */
+	private static function has_token_column() {
+		static $has = null;
+		if ( null === $has ) {
+			global $wpdb;
+			$table = SV_DB::table( 'quiz_attempts' );
+			$has = (bool) $wpdb->get_var( $wpdb->prepare( "SHOW COLUMNS FROM {$table} LIKE %s", 'submission_token' ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		}
+		return $has;
+	}
+
+	/** Prior attempt for an idempotency token, or null. */
+	private static function attempt_by_token( $user_id, $quiz_id, $token ) {
+		if ( ! self::has_token_column() ) {
+			return null;
+		}
+		global $wpdb;
+		$table = SV_DB::table( 'quiz_attempts' );
+		return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE user_id = %d AND quiz_id = %d AND submission_token = %s ORDER BY id ASC LIMIT 1", (int) $user_id, (int) $quiz_id, $token ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	}
+
+	/** Rebuild a submit payload from a stored attempt (idempotent retry). */
+	private static function attempt_payload( $attempt, $user_id, $quiz_id ) {
+		$rows = json_decode( (string) $attempt->answers, true );
+		$passed = (int) $attempt->passed === 1;
+		return array(
+			'score_percent'      => (float) $attempt->score_percent,
+			'passed'             => $passed,
+			'status'             => (string) $attempt->status,
+			'results'            => self::learner_results( is_array( $rows ) ? $rows : array() ),
+			'attempt_id'         => (int) $attempt->id,
+			'progress'           => $passed ? SV_Progress::mark_complete( $user_id, $quiz_id ) : null,
+			'attempts_remaining' => self::attempts_remaining( $user_id, $quiz_id ),
+			'final_score'        => self::final_score( $user_id, $quiz_id ),
+			'idempotent_replay'  => true,
 		);
 	}
 
@@ -347,7 +429,8 @@ class SV_Quiz {
 		foreach ( $answers as $qid => $value ) {
 			$clean[ sanitize_key( $qid ) ] = $sanitize( $value );
 		}
-		$result = self::submit( get_current_user_id(), $quiz_id, $clean );
+		$token = isset( $_POST['submission_token'] ) ? sanitize_text_field( wp_unslash( $_POST['submission_token'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified above.
+		$result = self::submit( get_current_user_id(), $quiz_id, $clean, $token );
 		if ( is_wp_error( $result ) ) {
 			wp_send_json_error( array( 'message' => $result->get_error_message(), 'code' => $result->get_error_code() ), 403 );
 		}
@@ -370,6 +453,7 @@ class SV_Quiz {
 		ob_start();
 		?>
 		<div class="sv-quiz" data-sv-quiz="<?php echo esc_attr( $quiz_id ); ?>"
+			data-sv-quiz-token="<?php echo esc_attr( wp_generate_password( 24, false ) ); ?>"
 			data-sv-quiz-stepped="<?php echo $stepped ? '1' : '0'; ?>"
 			data-sv-quiz-time-limit="<?php echo esc_attr( $time_limit * 60 ); ?>"
 			data-sv-quiz-expire-mode="<?php echo esc_attr( $expire_mode ); ?>"

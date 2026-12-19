@@ -44,6 +44,7 @@ class SV_Replica_Core {
 
 	public static function register() {
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ), 999 );
+		add_action( 'init', array( __CLASS__, 'maybe_install' ), 5 );
 		add_action( 'admin_init', array( __CLASS__, 'maybe_install' ) );
 		add_action( 'admin_init', array( __CLASS__, 'redirects' ), 1 );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue' ) );

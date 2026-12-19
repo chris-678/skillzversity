@@ -30,6 +30,9 @@ class SV_Notifications_Center {
 		// Event wiring.
 		add_action( 'sv_user_enrolled', array( __CLASS__, 'on_enrolled' ), 10, 3 );
 		add_action( 'sv_user_unenrolled', array( __CLASS__, 'on_unenrolled' ), 10, 2 );
+		// J1-11 (QA 2026-12-18): revocation via status change (refund /
+		// cancel) must clear the stale "You are enrolled" notification.
+		add_action( 'sv_enrollment_status_changed', array( __CLASS__, 'on_status_changed' ), 10, 4 );
 		add_action( 'sv_course_completed', array( __CLASS__, 'on_completed' ), 10, 2 );
 		add_action( 'sv_quiz_graded', array( __CLASS__, 'on_quiz_graded' ), 10, 5 );
 		add_action( 'sv_p2_attempt_graded', array( __CLASS__, 'on_attempt_graded' ), 10, 3 );
@@ -229,7 +232,25 @@ class SV_Notifications_Center {
 		}
 	}
 
+	/** Drop "You are enrolled" notifications for one course (J1-11). */
+	private static function clear_enrolled_notifications( $user_id, $course_id ) {
+		global $wpdb;
+		$title = sprintf( __( 'You are enrolled in %s', 'skillzversity-lms' ), get_the_title( $course_id ) );
+		$wpdb->delete( self::table(), array( 'user_id' => (int) $user_id, 'event' => 'enrolled', 'title' => $title ), array( '%d', '%s', '%s' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- own notifications table.
+		self::forget_unread_cache( $user_id );
+	}
+
+	/** Revoked access (refund/cancel): clear enrolment notices, tell the learner. */
+	public static function on_status_changed( $user_id, $course_id, $new_status, $old_status ) {
+		if ( 'cancelled' !== $new_status ) {
+			return;
+		}
+		self::clear_enrolled_notifications( $user_id, $course_id );
+		self::on_unenrolled( $user_id, $course_id );
+	}
+
 	public static function on_unenrolled( $user_id, $course_id ) {
+		self::clear_enrolled_notifications( $user_id, $course_id );
 		self::notify(
 			$user_id,
 			'removed_from_course',

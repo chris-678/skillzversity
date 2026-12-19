@@ -62,9 +62,11 @@ class SV_DB {
 			passed TINYINT(1) NOT NULL DEFAULT 0,
 			status VARCHAR(30) NOT NULL DEFAULT 'graded',
 			answers LONGTEXT NULL,
+			submission_token VARCHAR(64) NULL,
 			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 			PRIMARY KEY (id),
 			KEY user_quiz (user_id, quiz_id),
+			KEY user_quiz_token (user_id, quiz_id, submission_token),
 			KEY course_id (course_id)
 		) {$charset};";
 
@@ -148,7 +150,9 @@ class SV_DB {
 			$instructor->add_cap( 'sv_manage_courses' );
 			$instructor->add_cap( 'sv_view_reports' );
 			$instructor->add_cap( 'sv_view_learning_reports' );
-			$instructor->add_cap( 'sv_view_financial_reports' );
+			// Instructors never hold the financial-reports cap (QA-02):
+			// remove it on existing installs too, not just fresh roles.
+			$instructor->remove_cap( 'sv_view_financial_reports' );
 			// Primitive caps so wp-admin list/create screens work for the sv_* CPTs.
 			// map_meta_cap (SV_CPT) restricts edit/delete/publish of sv_* content to own items.
 			foreach ( array( 'edit_posts', 'edit_published_posts', 'publish_posts', 'delete_posts', 'delete_published_posts' ) as $cap ) {

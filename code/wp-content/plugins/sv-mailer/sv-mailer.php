@@ -3,7 +3,7 @@
  * Plugin Name:       Skillzversity Mailer
  * Plugin URI:        https://skillzversity.com
  * Description:       SMTP mailer with email logging, test send, and FluentSMTP migration. Replaces FluentSMTP.
- * Version:           1.0.0
+ * Version:           1.0.1
  * Author:            Skillzversity
  * Author URI:        https://skillzversity.com
  * Text Domain:       sv-mailer
@@ -31,7 +31,7 @@ defined('ABSPATH') || exit;
 final class Plugin
 {
     public const OPTION = 'sv_mailer_settings';
-    public const VERSION = '1.0.0';
+    public const VERSION = '1.0.1';
     private const CRON_HOOK = 'sv_mailer_trim_log';
 
     /** @var array<string,mixed>|null */
@@ -52,6 +52,7 @@ final class Plugin
             'auth'           => 1,
             'log_enabled'    => 1,
             'route_mode'     => 'direct_primary',
+            'bounce_email'   => '', // Envelope Sender; empty = derive bounces@mail.{site-domain}.
             'migrated_from_fluent' => 0,
         ];
     }
@@ -260,6 +261,8 @@ final class Plugin
         $out['password'] = $pw !== '' ? $pw : (string) ($old['password'] ?? '');
         $route = sanitize_key((string) ($in['route_mode'] ?? 'direct_primary'));
         $out['route_mode'] = in_array($route, ['direct_primary', 'brevo_primary'], true) ? $route : 'direct_primary';
+        $bounce = sanitize_email((string) ($in['bounce_email'] ?? ''));
+        $out['bounce_email'] = is_email($bounce) ? $bounce : '';
         $out['migrated_from_fluent'] = !empty($old['migrated_from_fluent']) ? 1 : 0;
         self::$settings = null;
         return $out;
@@ -291,6 +294,35 @@ final class Plugin
         return (string) apply_filters('sv_mailer_from_name', $from);
     }
 
+    /**
+     * Envelope Sender (Return-Path) for direct delivery.
+     *
+     * Uses the bounce_email setting when set; otherwise derives
+     * bounces@mail.{domain} from the From address domain (falling
+     * back to the site host), so no production domain is baked in.
+     * Filter: sv_mailer_bounce_email.
+     *
+     * @param array<string,mixed> $s Mailer settings.
+     */
+    public static function bounce_email(array $s): string
+    {
+        $explicit = sanitize_email((string) ($s['bounce_email'] ?? ''));
+        if (is_email($explicit)) {
+            return (string) apply_filters('sv_mailer_bounce_email', $explicit);
+        }
+        $domain = '';
+        $from = sanitize_email((string) ($s['from_email'] ?? ''));
+        if (is_email($from)) {
+            $domain = (string) substr(strrchr($from, '@'), 1);
+        }
+        if ($domain === '') {
+            $host = (string) wp_parse_url(home_url(), PHP_URL_HOST);
+            $domain = preg_replace('/^www\./', '', $host) ?? '';
+        }
+        $derived = $domain !== '' ? 'bounces@mail.' . $domain : '';
+        return (string) apply_filters('sv_mailer_bounce_email', is_email($derived) ? $derived : '');
+    }
+
     /** @param \PHPMailer\PHPMailer\PHPMailer $phpmailer */
     public static function configure_phpmailer($phpmailer): void
     {
@@ -312,7 +344,7 @@ final class Plugin
             $phpmailer->SMTPAuth = false;
             $phpmailer->SMTPSecure = '';
             $phpmailer->SMTPAutoTLS = false;
-            $phpmailer->Sender = 'bounces@mail.skillzversity.com';
+            $phpmailer->Sender = self::bounce_email($s);
             $fromEmail = sanitize_email((string) $s['from_email']);
             if (is_email($fromEmail) && !empty($s['force_from'])) {
                 try {
@@ -471,7 +503,36 @@ final class Plugin
                     $mail->addAttachment($att);
                 }
             }
-            return $mail->send();
+            $sent = $mail->send();
+            if ($sent) {
+                // Brevo fallback bypasses local Exim, so the server-side
+                // Sent-copy filter never sees this message. Save the System
+                // copy directly so it stays visible in Skillzversity Mail.
+                try {
+                    $raw = $mail->getSentMIMEMessage();
+                    $fromAddr = $mail->From;
+                    $mb = 'info';
+                    if (is_string($fromAddr) && str_contains($fromAddr, '@')) {
+                        $mb = strtolower(substr($fromAddr, 0, strpos($fromAddr, '@')));
+                    }
+                    $script = '/home/elajremo/svmail/bin/sentcopy.php';
+                    if ($raw !== '' && is_file($script) && function_exists('proc_open')) {
+                        $proc = proc_open(
+                            ['/usr/local/bin/php', $script, 'svsentcopysys', '+' . $mb],
+                            [0 => ['pipe', 'r'], 1 => ['file', '/dev/null', 'a'], 2 => ['file', '/dev/null', 'a']],
+                            $pipes
+                        );
+                        if (is_resource($proc)) {
+                            fwrite($pipes[0], $raw);
+                            fclose($pipes[0]);
+                            proc_close($proc);
+                        }
+                    }
+                } catch (\Throwable) {
+                    // Never let copy-saving break sending.
+                }
+            }
+            return $sent;
         } catch (\Throwable) {
             return false;
         }
@@ -628,6 +689,7 @@ final class Plugin
                     self::field_checkbox('force_from', __('Force From', 'sv-mailer'), __('Override the From name/email on all outgoing mail.', 'sv-mailer'));
                     self::field_text('from_name', __('From name', 'sv-mailer'));
                     self::field_text('from_email', __('From email', 'sv-mailer'), '', 'email');
+                    self::field_text('bounce_email', __('Bounce email (Sender)', 'sv-mailer'), __('Envelope Return-Path for direct delivery. Leave empty to derive bounces@mail.your-domain from the From address.', 'sv-mailer'), 'email');
                     ?>
                     <tr><th scope="row"><label for="svm-route-mode"><?php esc_html_e('Mail route', 'sv-mailer'); ?></label></th><td>
                         <select id="svm-route-mode" name="<?php echo esc_attr(self::OPTION . '[route_mode]'); ?>">

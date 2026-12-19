@@ -340,6 +340,7 @@ final class Plugin {
                 'cta_label' => __('Confirm subscription', 'sv-newsletter'),
                 'details' => '<p style="font-size:12px;color:#57606E;margin:0;">' . esc_html__('Did not subscribe? Ignore this email, or', 'sv-newsletter') . ' <a href="' . esc_url($unsub) . '" style="color:#0B3DFF;">' . esc_html__('unsubscribe', 'sv-newsletter') . '</a>.</p>',
                 'why' => __('You received this because you subscribed at Skillzversity.', 'sv-newsletter'),
+                'recipient' => $email,
             ]);
         } else {
             $body = $inner . '<p><a href="' . esc_url($confirm_url) . '">' . esc_html__('Confirm subscription', 'sv-newsletter') . '</a></p>' . self::footer_html($sub);
@@ -366,6 +367,7 @@ final class Plugin {
                 'body' => $content,
                 'details' => $unsub_p,
                 'why' => __('You received this because you subscribed at Skillzversity.', 'sv-newsletter'),
+                'recipient' => $sub->email,
             ]);
         }
         return $content . self::footer_html($sub);
