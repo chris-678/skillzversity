@@ -353,6 +353,7 @@ final class Plugin
                 }
             }
             do_action('sv_mailer_phpmailer', $phpmailer);
+            self::inject_tracking($phpmailer, 'direct');
             return;
         }
         $phpmailer->isSMTP();
@@ -380,7 +381,60 @@ final class Plugin
         }
         /** Filter the configured PHPMailer instance. */
         do_action('sv_mailer_phpmailer', $phpmailer);
+        self::inject_tracking($phpmailer, 'brevo');
     }
+
+    /**
+     * Per-recipient delivery tracking (v8): register the send, inject the
+     * open pixel + click tracking into the HTML body, and pin the
+     * Message-ID to the track id so replies/bounces can be matched.
+     * Guarded end-to-end: tracking must never break sending.
+     */
+    private static function inject_tracking($phpmailer, string $route): void
+    {
+        try {
+            $lib = '/home/elajremo/svmail/lib/Tracking.php';
+            if (!file_exists($lib)) {
+                return;
+            }
+            foreach ($phpmailer->getCustomHeaders() as $h) {
+                if (strcasecmp((string) ($h[0] ?? ''), 'X-SV-NoTrack') === 0) {
+                    return;
+                }
+            }
+            $recipients = [];
+            foreach (array_merge($phpmailer->getToAddresses(), $phpmailer->getCcAddresses(), $phpmailer->getBccAddresses()) as $a) {
+                $addr = strtolower(trim((string) ($a[0] ?? '')));
+                if ($addr !== '') {
+                    $recipients[] = $addr;
+                }
+            }
+            if ($recipients === []) {
+                return;
+            }
+            require_once $lib;
+            $trackId = \Tracking::newTrackId();
+            $body = (string) $phpmailer->Body;
+            $isHtml = stripos($body, '<html') !== false || stripos($body, '<body') !== false || stripos($body, '<table') !== false || stripos($body, '<p') !== false;
+            \Tracking::register([
+                'trackId' => $trackId,
+                'source' => 'website',
+                'sender' => strtolower((string) $phpmailer->From),
+                'subject' => (string) $phpmailer->Subject,
+                'messageId' => '<' . $trackId . '@skillzversity.com>',
+                'recipients' => $recipients,
+                'route' => $route,
+                'bodyHtml' => $isHtml ? $body : null,
+            ]);
+            $phpmailer->MessageID = '<' . $trackId . '@skillzversity.com>';
+            if ($isHtml) {
+                $phpmailer->Body = \Tracking::inject($body, $trackId);
+            }
+        } catch (\Throwable) {
+            // Tracking must never break sending.
+        }
+    }
+
 
     private static function log(string $to, string $subject, string $status, string $error = ''): void
     {

@@ -45,11 +45,16 @@ final class EmailDesign
 
     public static function social_icons_html(): string
     {
-        $base = set_url_scheme(content_url('/uploads/email-icons/'), 'https');
+        // Icons hosted on the mail subdomain (direct origin, no CDN cache
+        // layer) so they load reliably in the mail-app preview and in
+        // recipients' mail clients alike. Text labels under each icon keep
+        // the row readable when a mail app blocks images.
+        $base = 'https://mail.skillzversity.com/app/icons/social/';
         $cells = '';
         foreach (self::SOCIALS as $social) {
-            $cells .= '<td style="padding:0 5px;"><a href="' . esc_url($social['url']) . '" target="_blank" style="text-decoration:none;">'
-                . '<img src="' . esc_url($base . $social['icon']) . '" width="36" height="36" alt="Skillzversity on ' . esc_attr($social['name']) . '" style="display:block;width:36px;height:36px;border:0;border-radius:50%;">'
+            $cells .= '<td align="center" style="padding:0 3px;text-align:center;"><a href="' . esc_url($social['url']) . '" target="_blank" style="text-decoration:none;">'
+                . '<img src="' . esc_url($base . $social['icon']) . '" width="36" height="36" alt="" style="display:block;margin:0 auto;width:36px;height:36px;border:0;border-radius:50%;">'
+                . '<span style="display:block;margin-top:4px;font-size:9px;line-height:1.3;color:#dbe4f5;">' . esc_html($social['name']) . '</span>'
                 . '</a></td>';
         }
         return '<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:0 auto;"><tr>' . $cells . '</tr></table>';
@@ -227,7 +232,12 @@ final class EmailDesign
 
     public static function logo_url(bool $light = true): string
     {
-        $file = $light ? 'logo-lockup-dark.png' : 'logo-lockup-light.png'; // dark lockup = light text for navy header
+        if ($light) {
+            // Mail-host copy (direct origin, web-optimised) — same reason as
+            // the social icons: reliable loads in every mail client.
+            return 'https://mail.skillzversity.com/app/icons/social/logo-lockup-dark.png';
+        }
+        $file = 'logo-lockup-light.png';
         $path = get_stylesheet_directory() . '/assets/img/' . $file;
         if (file_exists($path)) {
             return set_url_scheme(get_stylesheet_directory_uri() . '/assets/img/' . $file, 'https');
