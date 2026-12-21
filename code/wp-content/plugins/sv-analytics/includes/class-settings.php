@@ -39,6 +39,7 @@ final class Settings {
 
 		add_settings_section( 'sv_analytics_main', __( 'Google Analytics 4', 'sv-analytics' ), array( self::class, 'section_intro' ), 'sv-analytics' );
 		add_settings_section( 'sv_analytics_events', __( 'Events', 'sv-analytics' ), '__return_false', 'sv-analytics' );
+		add_settings_section( 'sv_analytics_pro', __( 'Analytics Pro (first-party)', 'sv-analytics' ), array( self::class, 'section_pro_intro' ), 'sv-analytics' );
 
 		$fields = array(
 			'measurement_id'      => array( 'sv_analytics_main', __( 'GA4 Measurement ID', 'sv-analytics' ), 'text', __( 'Format: G-XXXXXXXXXX. Clear it to disable tracking entirely.', 'sv-analytics' ) ),
@@ -47,6 +48,11 @@ final class Settings {
 			'download_tracking'   => array( 'sv_analytics_events', __( 'Track file downloads (file_download)', 'sv-analytics' ), 'checkbox', '' ),
 			'purchase_tracking'   => array( 'sv_analytics_events', __( 'Track WooCommerce purchases (purchase)', 'sv-analytics' ), 'checkbox', '' ),
 			'enrollment_tracking' => array( 'sv_analytics_events', __( 'Track LMS enrollments (?sv_enrolled=…)', 'sv-analytics' ), 'checkbox', '' ),
+			'fp_enabled'          => array( 'sv_analytics_pro', __( 'Enable first-party tracking (Analytics Pro)', 'sv-analytics' ), 'checkbox', __( 'Stores pageviews, sessions and LMS/Woo events in your own database. Reports: Analytics Pro menu.', 'sv-analytics' ) ),
+			'ga4_dual'            => array( 'sv_analytics_pro', __( 'Keep GA4 dual-tracking', 'sv-analytics' ), 'checkbox', __( 'On: GA4 and Analytics Pro run together. Off: first-party only.', 'sv-analytics' ) ),
+			'retention_months'    => array( 'sv_analytics_pro', __( 'Raw event retention (months)', 'sv-analytics' ), 'number', __( 'Older raw events and sessions are deleted daily. Daily aggregates are kept.', 'sv-analytics' ) ),
+			'exclude_roles'       => array( 'sv_analytics_pro', __( 'Exclude roles (comma-separated)', 'sv-analytics' ), 'text', __( 'Example: editor, shop_manager. Administrators follow the Track administrators setting.', 'sv-analytics' ) ),
+			'exclude_ips'         => array( 'sv_analytics_pro', __( 'Exclude IPs (comma-separated)', 'sv-analytics' ), 'text', __( 'Full or anonymized (last octet 0) addresses.', 'sv-analytics' ) ),
 		);
 
 		foreach ( $fields as $key => $f ) {
@@ -64,7 +70,14 @@ final class Settings {
 	public static function section_intro(): void {
 		printf(
 			'<p>%s</p>',
-			esc_html__( 'GA4 anonymizes IP addresses by default; this plugin also sets anonymize_ip in the gtag config. Reports live in Google Analytics — this plugin stores no analytics data and needs no API credentials.', 'sv-analytics' )
+			esc_html__( 'GA4 anonymizes IP addresses by default; this plugin also sets anonymize_ip in the gtag config.', 'sv-analytics' )
+		);
+	}
+
+	public static function section_pro_intro(): void {
+		printf(
+			'<p>%s</p>',
+			esc_html__( 'Analytics Pro stores first-party data in your own database (IPs anonymized before storage, no external calls). It respects the sv_consent cookie and Do-Not-Track. Reports live under the Analytics Pro menu.', 'sv-analytics' )
 		);
 	}
 
@@ -83,9 +96,12 @@ final class Settings {
 		}
 		$out['measurement_id'] = $id;
 
-		foreach ( array( 'track_admins', 'outbound_tracking', 'download_tracking', 'purchase_tracking', 'enrollment_tracking' ) as $k ) {
+		foreach ( array( 'track_admins', 'outbound_tracking', 'download_tracking', 'purchase_tracking', 'enrollment_tracking', 'fp_enabled', 'ga4_dual' ) as $k ) {
 			$out[ $k ] = empty( $input[ $k ] ) ? 0 : 1;
 		}
+		$out['retention_months'] = isset( $input['retention_months'] ) ? max( 1, min( 60, absint( $input['retention_months'] ) ) ) : 13;
+		$out['exclude_roles']    = isset( $input['exclude_roles'] ) ? sanitize_text_field( wp_unslash( $input['exclude_roles'] ) ) : '';
+		$out['exclude_ips']      = isset( $input['exclude_ips'] ) ? sanitize_text_field( wp_unslash( $input['exclude_ips'] ) ) : '';
 		return $out;
 	}
 
@@ -98,8 +114,11 @@ final class Settings {
 
 		if ( 'checkbox' === $args['type'] ) {
 			printf( '<input type="checkbox" id="%s" name="%s" value="1" %s />', esc_attr( $id ), esc_attr( $name ), checked( 1, (int) $value, false ) );
+		} elseif ( 'number' === $args['type'] ) {
+			printf( '<input type="number" id="%s" name="%s" value="%s" class="small-text" min="1" max="60" />', esc_attr( $id ), esc_attr( $name ), esc_attr( (string) $value ) );
 		} else {
-			printf( '<input type="text" id="%s" name="%s" value="%s" class="regular-text code" placeholder="G-XXXXXXXXXX" />', esc_attr( $id ), esc_attr( $name ), esc_attr( (string) $value ) );
+			$placeholder = 'measurement_id' === $key ? 'G-XXXXXXXXXX' : '';
+			printf( '<input type="text" id="%s" name="%s" value="%s" class="regular-text code" placeholder="%s" />', esc_attr( $id ), esc_attr( $name ), esc_attr( (string) $value ), esc_attr( $placeholder ) );
 		}
 		if ( '' !== $args['help'] ) {
 			printf( '<p class="description">%s</p>', esc_html( $args['help'] ) );

@@ -1,0 +1,20 @@
+.sv-ap-cards{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0}
+.sv-ap-card{background:#fff;border:1px solid #dcdcde;border-radius:8px;padding:14px 18px;min-width:170px;flex:1}
+.sv-ap-card-label{color:#50575e;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.sv-ap-card-value{font-size:28px;font-weight:600;margin:4px 0}
+.sv-ap-card-delta{font-size:12px;color:#50575e}
+.sv-ap-up{color:#00a32a;font-weight:600}
+.sv-ap-down{color:#d63638;font-weight:600}
+.sv-ap-chart{width:100%;height:auto;background:#fff;border:1px solid #dcdcde;border-radius:8px;margin:8px 0 20px}
+.sv-ap-table{margin:8px 0 24px}
+.sv-ap-range{margin:14px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sv-ap-range-label{color:#50575e}
+.sv-ap-funnel{margin:12px 0 20px}
+.sv-ap-funnel-row{display:flex;align-items:center;gap:12px;margin:6px 0}
+.sv-ap-funnel-label{width:140px;font-weight:600}
+.sv-ap-funnel-bar{display:inline-block;height:22px;background:#2271b1;border-radius:3px;min-width:6px}
+.sv-ap-funnel-num{color:#1d2327}
+.sv-ap-heat{background:#f6f7f7;border:1px solid #dcdcde;border-radius:8px;padding:6px;margin:10px 0;max-width:900px}
+.sv-ap-heat-row{display:flex;gap:1px;margin-bottom:1px}
+.sv-ap-heat-cell{flex:1;height:10px;border-radius:1px;background:rgba(214,54,56,0)}
+.sv-ap-advisor{background:#fff;border:1px solid #dcdcde;border-radius:8px;padding:16px 20px;line-height:1.6;max-width:900px}

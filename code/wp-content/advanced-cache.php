@@ -16,7 +16,7 @@ function sv_pagecache_eligible() {
 	if ( defined( 'DOING_CRON' ) || defined( 'DOING_AJAX' ) || defined( 'REST_REQUEST' ) || defined( 'WP_CLI' ) ) { return false; }
 	$uri = $_SERVER['REQUEST_URI'] ?? '/';
 	$path = parse_url( $uri, PHP_URL_PATH ) ?: '/';
-	$excluded_prefixes = array( '/wp-admin', '/wp-login.php', '/wp-json', '/login', '/register', '/dashboard', '/settings', '/learn', '/cart', '/checkout', '/my-account', '/izuchrisa', '/teach', '/instructors/apply', '/certificate' ); // /certificate: rate-limited + noindex (A-10), never page-cached.
+	$excluded_prefixes = array( '/wp-admin', '/wp-login.php', '/wp-json', '/login', '/register', '/dashboard', '/settings', '/learn', '/cart', '/checkout', '/my-account', '/izuchrisa', '/teach', '/instructors/apply', '/certificate', '/tools/resume-builder' ); // resume-builder: auth-gated tool; bot OG render must never be page-cached for humans. // /certificate: rate-limited + noindex (A-10), never page-cached.
 	foreach ( $excluded_prefixes as $p ) { if ( 0 === strpos( $path, $p ) ) { return false; } }
 	// Query args: allow only tracking params (stripped from cache key).
 	$q = array();

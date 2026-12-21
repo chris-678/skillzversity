@@ -9,7 +9,7 @@ code/
   wp-content/
     plugins/
       skillzversity-lms/     Custom LMS (courses, lessons, quizzes, AI features, commerce)
-      sv-analytics/          Custom analytics helpers
+      sv-analytics/          Custom analytics (GA4 dual-tracking + first-party Analytics Pro)
       sv-backup/             Backup tooling
       sv-community-lite/     Community features
       sv-essentials/         Core site essentials
@@ -17,6 +17,7 @@ code/
       sv-guard/              Registration/login guards
       sv-mailer/             Transactional mailer (direct primary, Brevo fallback; branded email design, per-recipient delivery tracking)
       sv-newsletter/         Newsletter handling
+      sv-resume-builder/     Resume builder tool (ATS scoring, job suggestions; vendored PDF/zip libraries under assets/lib/)
       sv-seo/                SEO tooling
       sv-social-auth/        Google/Facebook social login
     themes/
