@@ -9,7 +9,8 @@
   var $ = function (id) { return document.getElementById(id); };
   var resumeEl = $('svrb-resume'), jobEl = $('svrb-job'), countEl = $('svrb-resume-count');
   var errEl = $('svrb-error'), noticeEl = $('svrb-notice'), translateBtn = $('svrb-translate');
-  var state = { translations: [], current: null, view: 'translated', editing: false, draft: null, busy: false, jobsCache: {} };
+  var state = { translations: [], current: null, view: 'translated', editing: false, draft: null, busy: false, jobsCache: {}, isGuest: !!SVRB.isGuest, guestToken: '', guestRemaining: null };
+  try { state.guestToken = sessionStorage.getItem('svrb_guest_token') || ''; } catch (e) {}
 
   if (window.pdfjsLib) { pdfjsLib.GlobalWorkerOptions.workerSrc = SVRB.pdfWorker; }
 
@@ -20,6 +21,44 @@
   }
   function showError(msg) { errEl.textContent = msg; errEl.hidden = !msg; }
   function showNotice(msg) { noticeEl.textContent = msg; noticeEl.hidden = !msg; }
+
+  function withClaim(url) {
+    if (!state.guestToken) return url;
+    try {
+      var u = new URL(url, window.location.origin);
+      var redirect = u.searchParams.get('redirect_to');
+      if (redirect) {
+        var r = new URL(redirect, window.location.origin);
+        r.searchParams.set('svrb_claim', state.guestToken);
+        u.searchParams.set('redirect_to', r.toString());
+      }
+      return u.toString();
+    } catch (e) { return url; }
+  }
+
+  // Download gate: guests view everything; downloading needs a free login.
+  function showGateModal(title, body) {
+    var old = $('svrb-gate-modal');
+    if (old) old.remove();
+    var wrap = document.createElement('div');
+    wrap.id = 'svrb-gate-modal';
+    wrap.className = 'svrb-modal-backdrop';
+    wrap.innerHTML = '<div class="svrb-modal" role="dialog" aria-modal="true" aria-label="' + esc(title) + '">'
+      + '<button type="button" class="svrb-modal-close" aria-label="Close">×</button>'
+      + '<h2>' + esc(title) + '</h2><p>' + body + '</p>'
+      + '<p class="svrb-modal-actions"><a class="svrb-btn svrb-btn-primary" href="' + esc(withClaim(SVRB.registerUrl)) + '">Create free account</a>'
+      + '<a class="svrb-btn" href="' + esc(withClaim(SVRB.loginUrl)) + '">Log in</a></p>'
+      + '<p class="svrb-meta">Free forever for students — unlimited translations, saved versions, PDF/DOCX download. The result you just made will be waiting in your account.</p></div>';
+    document.body.appendChild(wrap);
+    wrap.querySelector('.svrb-modal-close').addEventListener('click', function () { wrap.remove(); });
+    wrap.addEventListener('click', function (e) { if (e.target === wrap) wrap.remove(); });
+    var first = wrap.querySelector('.svrb-btn-primary');
+    if (first) first.focus();
+  }
+
+  function gateDownload() {
+    showGateModal('Log in free to download', 'Your translated resume is ready. Downloading the PDF or DOCX — and copying the text — needs a free Skillzversity account, so your versions stay saved and private.');
+  }
 
   function ajax(action, data) {
     var fd = new FormData();
@@ -195,10 +234,19 @@
     translateBtn.textContent = 'Translating honestly…';
     ajax('svrb_translate', { resumeText: resumeText, jobDescription: job })
       .then(function (data) {
+        if (data.status === 'guest_limit') {
+          showGateModal('Free guest limit reached for today', esc(data.message || 'You have used your free guest translations for today. Create a free account for unlimited translations and downloads.'));
+          return;
+        }
         if (data.status === 'free_limit') {
           showError('You have reached the current translation limit. Your saved versions stay editable and exportable.');
           return;
         }
+        if (data.guestToken) {
+          state.guestToken = data.guestToken;
+          try { sessionStorage.setItem('svrb_guest_token', data.guestToken); } catch (e) {}
+        }
+        if (data.guest) state.guestRemaining = data.guest.remaining;
         state.current = data.translation;
         state.editing = false;
         state.view = 'translated';
@@ -206,7 +254,9 @@
           state.translations = [data.translation].concat(state.translations.filter(function (t) { return t.id !== data.translation.id; }));
         }
         renderAll();
-        showNotice('Done. Review every line before you send it.');
+        showNotice(state.isGuest
+          ? 'Done. Review every line — then log in free to download it. Your result is kept for 2 hours.'
+          : 'Done. Review every line before you send it.');
         var out = $('svrb-output');
         if (out) out.scrollIntoView({ behavior: 'smooth', block: 'start' });
       })
@@ -305,6 +355,7 @@
   }
 
   function exportFile(format) {
+    if (state.isGuest) { gateDownload(); return; }
     var resume = state.editing && state.draft ? state.draft : state.current.result.resume;
     var form = document.createElement('form');
     form.method = 'POST';
@@ -358,6 +409,7 @@
       + '<button type="button" class="svrb-btn svrb-btn-small" id="svrb-docx">DOCX</button>'
       + '<button type="button" class="svrb-btn svrb-btn-small" id="svrb-copy">Copy text</button>'
       + '</div>'
+      + (state.isGuest ? '<p class="svrb-meta svrb-guest-hint">You are viewing as a guest — everything is visible. <strong>Log in free to download</strong> the PDF/DOCX or copy the text; this result will be waiting in your account.</p>' : '')
       + '<div class="svrb-view-toggle" role="tablist">'
       + ['translated', 'compare', 'original'].map(function (v) {
           var label = v === 'translated' ? 'Translated' : (v === 'compare' ? 'Compare with original' : 'Your original');
@@ -478,16 +530,16 @@
   function loadJobs(t) {
     var el = $('svrb-jobs');
     if (!el || !t) return;
-    var key = t.id + ':' + (t.updatedAt || '');
+    var key = (state.isGuest ? 'guest:' + state.guestToken : t.id) + ':' + (t.updatedAt || '');
     if (state.jobsCache[key]) {
       el.innerHTML = jobsHtml(state.jobsCache[key]);
       return;
     }
-    ajax('svrb_jobs', { id: t.id })
+    ajax('svrb_jobs', state.isGuest ? { id: 0, guestToken: state.guestToken } : { id: t.id })
       .then(function (data) {
         state.jobsCache[key] = data;
         var el2 = $('svrb-jobs');
-        if (el2 && state.current && state.current.id === t.id) el2.innerHTML = jobsHtml(data);
+        if (el2 && state.current) el2.innerHTML = jobsHtml(data);
       })
       .catch(function () {
         var el3 = $('svrb-jobs');
@@ -555,6 +607,7 @@
     if (pdfBtn) pdfBtn.addEventListener('click', function () { if (state.editing) state.draft = collectDraft(); exportFile('pdf'); });
     if (docxBtn) docxBtn.addEventListener('click', function () { if (state.editing) state.draft = collectDraft(); exportFile('docx'); });
     if (copyBtn) copyBtn.addEventListener('click', function () {
+      if (state.isGuest) { gateDownload(); return; }
       var resume = state.editing ? collectDraft() : state.current.result.resume;
       var text = plainText(resume);
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -580,12 +633,12 @@
       var draft = collectDraft();
       saveBtn.disabled = true;
       saveBtn.textContent = 'Saving…';
-      ajax('svrb_update', { id: state.current.id, resume: JSON.stringify(draft) })
+      ajax('svrb_update', state.isGuest ? { id: 0, guestToken: state.guestToken, resume: JSON.stringify(draft) } : { id: state.current.id, resume: JSON.stringify(draft) })
         .then(function (data) {
           state.current = data.translation;
           state.editing = false;
           state.draft = null;
-          state.translations = state.translations.map(function (t) { return t.id === data.translation.id ? data.translation : t; });
+          state.translations = state.isGuest ? [data.translation] : state.translations.map(function (t) { return t.id === data.translation.id ? data.translation : t; });
           renderAll();
           showNotice('Saved. Your ATS score, keyword chips and gap report now reflect your edits.');
         })
@@ -596,6 +649,7 @@
   function renderSaved() {
     var card = $('svrb-saved-card');
     var wrap = $('svrb-saved');
+    if (!card || !wrap) return;
     if (!state.translations.length) { card.hidden = true; return; }
     card.hidden = false;
     wrap.innerHTML = state.translations.map(function (t) {
@@ -632,12 +686,12 @@
     });
   }
 
-  $('svrb-delete-all').addEventListener('click', function () {
+  if ($('svrb-delete-all')) $('svrb-delete-all').addEventListener('click', function () {
     $('svrb-delete-all-text').textContent = 'This permanently deletes ' + state.translations.length + ' saved version(s) and every stored original CV. A bare usage count stays, with no content attached. This cannot be undone.';
     $('svrb-delete-all-confirm').hidden = false;
   });
-  $('svrb-delete-all-no').addEventListener('click', function () { $('svrb-delete-all-confirm').hidden = true; });
-  $('svrb-delete-all-yes').addEventListener('click', function () {
+  if ($('svrb-delete-all-no')) $('svrb-delete-all-no').addEventListener('click', function () { $('svrb-delete-all-confirm').hidden = true; });
+  if ($('svrb-delete-all-yes')) $('svrb-delete-all-yes').addEventListener('click', function () {
     ajax('svrb_delete_all', {}).then(function (data) {
       state.translations = [];
       state.current = null;
@@ -664,6 +718,12 @@
   }).then(function (r) { return r.json(); }).then(function (j) {
     if (!j || !j.success) throw new Error((j && j.data && j.data.message) || 'Could not load your builder.');
     SVRB.nonce = j.data.nonce;
+    state.isGuest = !!j.data.isGuest;
+    if (j.data.guestToken) {
+      state.guestToken = j.data.guestToken;
+      try { sessionStorage.setItem('svrb_guest_token', j.data.guestToken); } catch (e) {}
+    }
+    if (j.data.guest) state.guestRemaining = j.data.guest.remaining;
     state.translations = j.data.translations || [];
     state.current = state.translations[0] || null;
     renderAll();

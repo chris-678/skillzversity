@@ -327,9 +327,13 @@ PROMPT;
         if (!class_exists('SV_AI') || !SV_AI::is_available()) {
             return new WP_Error('svrb_ai_unavailable', 'The AI translator is temporarily unavailable. Please try again shortly.');
         }
-        $rate = SV_AI::check_rate_limit($userId);
-        if (is_wp_error($rate)) {
-            return $rate;
+        // Guests (userId 0) are limited by the caller's guest daily limit;
+        // SV_AI's per-user hourly check would reject them outright.
+        if ($userId > 0) {
+            $rate = SV_AI::check_rate_limit($userId);
+            if (is_wp_error($rate)) {
+                return $rate;
+            }
         }
         $hasJob = strlen(trim($jobDescription)) >= 80;
         $prompt = self::user_prompt($resumeText, $hasJob ? $jobDescription : '', $hasJob);

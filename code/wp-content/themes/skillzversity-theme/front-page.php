@@ -253,6 +253,30 @@ $cat_icons = array( 'spark', 'chart', 'globe', 'book', 'users', 'award', 'shield
 	</div>
 </section>
 
+<section class="section" id="career-tools" style="padding-top:0">
+	<div class="wrap">
+		<div class="section-head center" data-reveal>
+			<span class="eyebrow"><?php esc_html_e( 'Career Tools', 'skillzversity-theme' ); ?></span>
+			<h2><?php esc_html_e( 'Free tools for your', 'skillzversity-theme' ); ?> <span class="serif-accent"><?php esc_html_e( 'next role', 'skillzversity-theme' ); ?></span></h2>
+			<p><?php esc_html_e( 'Career tools built by Skillzversity — free to try, honest by design. Nothing invented, ever.', 'skillzversity-theme' ); ?></p>
+		</div>
+		<div class="grid grid-3">
+			<article class="feature-card" data-reveal>
+				<div class="feature-ic orange"><?php svtheme_icon( 'spark' ); ?></div>
+				<h3><?php esc_html_e( 'AI Resume Builder', 'skillzversity-theme' ); ?></h3>
+				<p><?php esc_html_e( 'Turn your CV into a global resume matched to a real job description — honest ATS score before and after, stronger bullets from your real numbers, and real jobs that fit you. Free to try, no account needed; log in only to download.', 'skillzversity-theme' ); ?></p>
+				<p style="margin-top:var(--s-3)"><a class="btn btn-accent" href="<?php echo esc_url( home_url( '/tools/resume-builder/' ) ); ?>"><?php esc_html_e( 'Try the AI Resume Builder', 'skillzversity-theme' ); ?> <?php svtheme_icon( 'arrow-r' ); ?></a></p>
+			</article>
+			<article class="feature-card" data-reveal="2">
+				<div class="feature-ic"><?php svtheme_icon( 'chart' ); ?></div>
+				<h3><?php esc_html_e( 'More career tools coming', 'skillzversity-theme' ); ?></h3>
+				<p><?php esc_html_e( 'The AI Resume Builder is the first tool in the Career Tools section. New tools for finding, applying for and growing in your next role are in development.', 'skillzversity-theme' ); ?></p>
+				<p style="margin-top:var(--s-3)"><a class="btn btn-ghost" href="<?php echo esc_url( home_url( '/career-tools/' ) ); ?>"><?php esc_html_e( 'Explore Career Tools', 'skillzversity-theme' ); ?> <?php svtheme_icon( 'arrow-r' ); ?></a></p>
+			</article>
+		</div>
+	</div>
+</section>
+
 <section class="section" id="ai" style="padding-top:0">
 	<div class="wrap">
 		<div class="ai-band" data-reveal>

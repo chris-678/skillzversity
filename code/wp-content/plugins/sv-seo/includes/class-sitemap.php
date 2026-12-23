@@ -118,6 +118,9 @@ final class Sitemap {
 		$add( $blog_url, ! empty( $post_ids ) ? (string) get_post_modified_time( 'c', true, $post_ids[0] ) : '', '0.8' );
 
 		$page_priorities = array(
+			'career-tools'         => '0.9',
+			'tools/resume-builder' => '0.9',
+			'tools'                => '0.8',
 			'about-us'             => '0.8',
 			'instructors'          => '0.7',
 			'contact'              => '0.8',

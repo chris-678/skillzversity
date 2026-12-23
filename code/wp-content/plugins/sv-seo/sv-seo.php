@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Skillzversity SEO
  * Description:       Lean SEO for Skillzversity: titles, meta descriptions, canonical/robots, Open Graph, XML sitemap, schema and breadcrumbs. Replaces All in One SEO + Site Kit SEO.
- * Version:           1.0.0
+ * Version:           1.0.1
  * Author:            Skillzversity
  * Text Domain:       sv-seo
  * Domain Path:       /languages
@@ -14,7 +14,7 @@
 namespace Skillzversity\Seo;
 defined( 'ABSPATH' ) || exit;
 
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 const OPTION_KEY = 'sv_seo_settings';
 const META_TITLE = '_sv_seo_title';
 const META_DESC = '_sv_seo_description';
