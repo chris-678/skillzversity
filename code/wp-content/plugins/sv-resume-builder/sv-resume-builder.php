@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: SV Resume Builder
- * Description: Skillzversity AI Resume Builder — honest AI resume translation, ATS scoring and gap-to-course report. Guests can try it free; download requires a free account. Logged-in students: free and unlimited.
- * Version: 1.3.2
+ * Description: Skillzversity AI Resume Builder — honest AI resume translation, ATS scoring and gap-to-course report. Guests can try it free, with or without an existing resume; download requires a free account. Logged-in students: free and unlimited.
+ * Version: 1.4.1
  * Author: Skillzversity
  * Text Domain: sv-resume-builder
  * Requires at least: 6.0
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-const VERSION = '1.3.2';
+const VERSION = '1.4.1';
 const NONCE = 'svrb_nonce';
 const PAGE_SLUG = 'tools/resume-builder';
 const GUEST_DAILY_LIMIT = 3;          // translations per guest IP per day (cost guard; Chris 2026-12-21)
@@ -32,6 +32,8 @@ require_once __DIR__ . '/includes/class-svrb-ai.php';
 require_once __DIR__ . '/includes/class-svrb-export.php';
 require_once __DIR__ . '/includes/class-svrb-store.php';
 require_once __DIR__ . '/includes/class-svrb-jobs.php';
+require_once __DIR__ . '/includes/class-svrb-partner.php';
+require_once __DIR__ . '/includes/class-svrb-ocr.php';
 
 final class Plugin {
 
@@ -59,6 +61,11 @@ final class Plugin {
         add_action('wp_ajax_svrb_delete_all', [self::class, 'ajax_delete_all']);
         add_action('wp_ajax_svrb_jobs', [self::class, 'ajax_jobs']);
         add_action('wp_ajax_nopriv_svrb_jobs', [self::class, 'ajax_jobs']);
+        add_action('wp_ajax_svrb_partner_event', [self::class, 'ajax_partner_event']);
+        add_action('wp_ajax_nopriv_svrb_partner_event', [self::class, 'ajax_partner_event']);
+        add_action('wp_ajax_svrb_ocr', [self::class, 'ajax_ocr']);
+        add_action('wp_ajax_nopriv_svrb_ocr', [self::class, 'ajax_ocr']);
+        \SVRB_Partner::register_admin();
         \SVRB_Jobs::register_cron(); // hourly MyJobMag accumulation poll
         add_action('admin_post_svrb_export', [self::class, 'handle_export']);
         add_action('admin_post_nopriv_svrb_export', [self::class, 'handle_export']); // guests: login prompt, never a file
@@ -316,6 +323,8 @@ final class Plugin {
         wp_enqueue_script('svrb-pdfjs', $base . 'assets/lib/pdf.min.js', [], '3.11.174', true);
         wp_enqueue_script('svrb-jszip', $base . 'assets/lib/jszip.min.js', [], '3.10.1', true);
         wp_enqueue_script('svrb', $base . 'assets/svrb.js', ['svrb-pdfjs', 'svrb-jszip'], VERSION, true);
+        wp_enqueue_style('svrb-noresume', $base . 'assets/svrb-noresume.css', ['svrb'], VERSION);
+        wp_enqueue_script('svrb-noresume', $base . 'assets/svrb-noresume.js', ['svrb'], VERSION, true);
         wp_localize_script('svrb', 'SVRB', [
             'ajaxUrl' => admin_url('admin-ajax.php'),
             'exportUrl' => admin_url('admin-post.php'),
@@ -326,6 +335,8 @@ final class Plugin {
             'loginUrl' => add_query_arg('svrb_notice', '1', wp_login_url(self::tool_url())),
             'registerUrl' => add_query_arg('redirect_to', self::tool_url(), wp_registration_url()),
             'guestDailyLimit' => (int) apply_filters('svrb_guest_daily_limit', GUEST_DAILY_LIMIT),
+            // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- public partner tag, aggregate stats only.
+            'partner' => isset($_GET['partner']) ? \SVRB_Partner::sanitize_code(sanitize_text_field(wp_unslash((string) $_GET['partner']))) : '',
         ]);
     }
 
@@ -337,27 +348,28 @@ final class Plugin {
           <header class="svrb-hero">
             <p class="svrb-eyebrow"><a href="<?php echo esc_url(home_url('/career-tools/')); ?>">Skillzversity Career Tools</a></p>
             <h2 class="svrb-hero-title">Your experience, translated into the language employers hire in.</h2>
-            <p class="svrb-sub">Paste your CV, add the job you want, and get a clean global resume with an honest ATS score and a gap report linked to the exact course that closes each gap. Nothing invented — ever.</p>
+            <p class="svrb-sub">Have a resume? We translate it into the language employers hire in. No resume yet? Answer simple questions and we build one with you. Either way you get an honest ATS score and a gap report linked to the exact course that closes each gap. Nothing invented — ever.</p>
             <?php if ($guest) : ?><p class="svrb-free-pill">Free to try — no account needed · log in only to download</p><?php else : ?><p class="svrb-free-pill">Free for Skillzversity students — unlimited translations</p><?php endif; ?>
           </header>
 
-          <div class="svrb-grid">
+          <div class="svrb-doors" role="group" aria-label="Choose how to start">
+            <button type="button" class="svrb-door svrb-door-active" id="svrb-door-have" aria-pressed="true">
+              <span class="svrb-door-title">I have a resume</span>
+              <span class="svrb-door-sub">Upload or paste it. We translate it and score it against the job you want.</span>
+            </button>
+            <button type="button" class="svrb-door" id="svrb-door-none" aria-pressed="false">
+              <span class="svrb-door-title">I don't have a resume</span>
+              <span class="svrb-door-sub">No resume? Build one free in about 10 minutes by answering simple questions.</span>
+            </button>
+          </div>
+          <p class="svrb-door-tools">
+            <button type="button" class="svrb-link" id="svrb-large-text" aria-pressed="false">Larger text</button>
+          </p>
+
+          <section id="svrb-noresume" hidden aria-label="Build a resume from scratch"></section>
+
+          <div class="svrb-grid" id="svrb-door1">
             <section class="svrb-col svrb-inputs" aria-label="Your resume and job">
-              <div class="svrb-privacy-compact">
-                <p>🔒 <strong>Your CV stays yours</strong> — read in your browser, never shared.</p>
-                <details class="svrb-privacy-details">
-                  <summary>Privacy details</summary>
-                  <ul>
-                  <li>Your file is read <strong>in your browser</strong> and is never uploaded. Only the extracted text lands in the box below, for your review.</li>
-                  <li>Nothing is sent anywhere until you press <strong>Translate my resume</strong>. Then your text goes to our AI rewrite.</li>
-                  <?php if ($guest) : ?><li>As a guest, your result is kept for <strong>2 hours only</strong> so you can log in and download it — then it is deleted automatically. It is never saved to an account unless you log in.</li><?php else : ?><li>Your original CV is stored with each saved version, scoped to your account only. Other students cannot see, edit or delete it.</li><?php endif; ?>
-                  <li>Nothing is shared with employers or sold. You decide what to send, and to whom.</li>
-                  <li>Job suggestions use only your skills, field and experience level to search public job boards — your name, email and phone never leave this site.</li>
-                  <?php if ($guest) : ?><li>Guests get <?php echo (int) apply_filters('svrb_guest_daily_limit', GUEST_DAILY_LIMIT); ?> free translations a day. A free account makes it unlimited and unlocks PDF/DOCX download.</li><?php else : ?><li>Delete any version, or use <strong>Delete all my data</strong> to erase every saved original. (A bare usage count stays, with no content attached.)</li><?php endif; ?>
-                </ul>
-                  <p class="svrb-meta">Full policy: <a href="<?php echo esc_url(get_privacy_policy_url() ?: home_url('/privacy-policy-2/')); ?>" target="_blank" rel="noopener">Skillzversity Privacy Policy</a> (see “Resume Builder” section).</p>
-                </details>
-              </div>
 
               <div class="svrb-card">
                 <h2>Step 1 — Your resume</h2>
@@ -646,6 +658,65 @@ final class Plugin {
         $uid = self::guard();
         $deleted = \SVRB_Store::delete_all($uid);
         wp_send_json_success(['ok' => true, 'deleted' => $deleted, 'usage' => \SVRB_Store::usage($uid)]);
+    }
+
+    // ------------------------------------------- partner mode + photo OCR
+
+    /** Aggregate-only partner counters. No individual data is accepted or stored. */
+    public static function ajax_partner_event(): void {
+        self::guard_any();
+        // phpcs:disable WordPress.Security.NonceVerification.Missing -- nonce checked in guard_any().
+        $code = isset($_POST['partner']) ? \SVRB_Partner::sanitize_code(sanitize_text_field(wp_unslash((string) $_POST['partner']))) : '';
+        $event = isset($_POST['event']) ? sanitize_key((string) $_POST['event']) : '';
+        $role = isset($_POST['role']) ? sanitize_text_field(wp_unslash((string) $_POST['role'])) : '';
+        $ats = isset($_POST['ats']) && $_POST['ats'] !== '' ? (int) $_POST['ats'] : null;
+        // phpcs:enable
+        wp_send_json_success(['recorded' => \SVRB_Partner::record($code, $event, $role, $ats)]);
+    }
+
+    /** Photo of a paper resume -> text for user review. Image is never stored. */
+    public static function ajax_ocr(): void {
+        $uid = self::guard_any();
+        // phpcs:disable WordPress.Security.NonceVerification.Missing -- nonce checked in guard_any().
+        $image = isset($_POST['image']) ? (string) wp_unslash((string) $_POST['image']) : '';
+        $mime = isset($_POST['mime']) ? sanitize_text_field(wp_unslash((string) $_POST['mime'])) : '';
+        // phpcs:enable
+        if (!in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) {
+            wp_send_json_error(['message' => 'Please choose a JPG, PNG or WebP photo of your resume.']);
+        }
+        if ($image === '' || strlen($image) > 5600000) {
+            wp_send_json_error(['message' => 'That photo is too large. Please choose a smaller photo.']);
+        }
+        $binary = base64_decode($image, true);
+        if ($binary === false || strlen($binary) < 1000 || strlen($binary) > 4200000) {
+            wp_send_json_error(['message' => 'That photo could not be read. Please try another photo, or paste your resume text.']);
+        }
+        $info = @getimagesizefromstring($binary);
+        if ($info === false || !in_array($info['mime'] ?? '', ['image/jpeg', 'image/png', 'image/webp'], true)) {
+            wp_send_json_error(['message' => 'That file does not look like a photo. Please choose a JPG, PNG or WebP photo.']);
+        }
+        // Daily OCR guard: guests 3/day per IP + 300/day site-wide (same shape
+        // as guest translations); logged-in students 20/day. Hashed keys only.
+        if ($uid) {
+            $key = 'svrb_oday_' . current_time('Ymd') . '_u' . $uid;
+            if ((int) get_option($key, 0) >= 20) {
+                wp_send_json_error(['message' => 'You have reached today\'s photo-reading limit. Please paste your resume text instead.']);
+            }
+            update_option($key, (int) get_option($key, 0) + 1, false);
+        } else {
+            $key = 'svrb_oday_' . current_time('Ymd') . '_' . hash('sha256', self::guest_ip() . '|' . wp_salt());
+            $globalKey = 'svrb_oday_' . current_time('Ymd') . '_global';
+            if ((int) get_option($key, 0) >= GUEST_DAILY_LIMIT || (int) get_option($globalKey, 0) >= GUEST_GLOBAL_DAILY_LIMIT) {
+                wp_send_json_success(['status' => 'guest_limit', 'message' => 'You have used your free guest photo reads for today. Create a free account, or paste your resume text instead.']);
+            }
+            update_option($key, (int) get_option($key, 0) + 1, false);
+            update_option($globalKey, (int) get_option($globalKey, 0) + 1, false);
+        }
+        $text = \SVRB_OCR::extract(base64_encode($binary), (string) $info['mime']);
+        if (is_wp_error($text)) {
+            wp_send_json_error(['message' => $text->get_error_message()]);
+        }
+        wp_send_json_success(['status' => 'ok', 'text' => $text]);
     }
 
     // ------------------------------------------------------------ Export

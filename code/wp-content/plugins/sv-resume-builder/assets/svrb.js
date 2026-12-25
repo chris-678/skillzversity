@@ -254,6 +254,7 @@
           state.translations = [data.translation].concat(state.translations.filter(function (t) { return t.id !== data.translation.id; }));
         }
         renderAll();
+        try { document.dispatchEvent(new CustomEvent('svrb:translated', { detail: data })); } catch (e) {}
         showNotice(state.isGuest
           ? 'Done. Review every line — then log in free to download it. Your result is kept for 2 hours.'
           : 'Done. Review every line before you send it.');

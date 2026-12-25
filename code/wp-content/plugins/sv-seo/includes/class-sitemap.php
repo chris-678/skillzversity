@@ -86,13 +86,20 @@ final class Sitemap {
 	private static function build(): string {
 		$urls = array();
 		$seen = array();
-		$add  = function ( string $loc, string $lastmod, string $priority ) use ( &$urls, &$seen ): void {
+		$add  = function ( string $loc, string $lastmod, string $priority, int $post_id = 0 ) use ( &$urls, &$seen ): void {
 			$loc = esc_url( $loc );
 			if ( '' === $loc || isset( $seen[ $loc ] ) ) {
 				return;
 			}
 			$seen[ $loc ] = true;
-			$urls[]       = array( 'loc' => $loc, 'lastmod' => $lastmod, 'priority' => $priority );
+			$images = array();
+			if ( $post_id > 0 ) {
+				$thumb = get_post_thumbnail_id( $post_id );
+				if ( $thumb ) { $images[] = array( 'loc' => (string) wp_get_attachment_url( $thumb ), 'title' => (string) get_the_title( $thumb ) ); }
+				$attached = get_attached_media( 'image', $post_id );
+				foreach ( $attached as $att ) { if ( (int) $att->ID !== (int) $thumb ) { $images[] = array( 'loc' => (string) wp_get_attachment_url( $att->ID ), 'title' => (string) get_the_title( $att->ID ) ); } }
+			}
+			$urls[]       = array( 'loc' => $loc, 'lastmod' => $lastmod, 'priority' => $priority, 'images' => $images );
 		};
 
 		$front_id   = (int) get_option( 'page_on_front' );
@@ -120,6 +127,9 @@ final class Sitemap {
 		$page_priorities = array(
 			'career-tools'         => '0.9',
 			'tools/resume-builder' => '0.9',
+			'tools/interview-practice' => '0.9',
+			'tools/job-tracker' => '0.9',
+			'tools/career-agent' => '0.9',
 			'tools'                => '0.8',
 			'about-us'             => '0.8',
 			'instructors'          => '0.7',
@@ -143,19 +153,21 @@ final class Sitemap {
 		}
 
 		foreach ( $course_ids as $id ) {
-			$add( (string) get_permalink( $id ), (string) get_post_modified_time( 'c', true, $id ), '0.9' );
+			$add( (string) get_permalink( $id ), (string) get_post_modified_time( 'c', true, $id ), '0.9', (int) $id );
 		}
 		foreach ( $post_ids as $id ) {
-			$add( (string) get_permalink( $id ), (string) get_post_modified_time( 'c', true, $id ), '0.7' );
+			$add( (string) get_permalink( $id ), (string) get_post_modified_time( 'c', true, $id ), '0.7', (int) $id );
 		}
 
-		$out = '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
+		$out = '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">' . "\n";
 		foreach ( $urls as $u ) {
 			$out .= "\t<url><loc>" . esc_url( $u['loc'] ) . '</loc>';
 			if ( '' !== $u['lastmod'] ) {
 				$out .= '<lastmod>' . esc_html( $u['lastmod'] ) . '</lastmod>';
 			}
-			$out .= '<changefreq>monthly</changefreq><priority>' . esc_html( $u['priority'] ) . "</priority></url>\n";
+			$out .= '<changefreq>monthly</changefreq><priority>' . esc_html( $u['priority'] ) . '</priority>';
+			foreach ( (array) ( $u['images'] ?? array() ) as $img ) { if ( '' !== $img['loc'] ) { $out .= '<image:image><image:loc>' . esc_url( $img['loc'] ) . '</image:loc><image:title>' . esc_html( $img['title'] ) . '</image:title></image:image>'; } }
+			$out .= "</url>\n";
 		}
 		return $out . '</urlset>' . "\n";
 	}

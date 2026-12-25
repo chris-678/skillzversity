@@ -1,0 +1,35 @@
+/* Skillzversity AI Career Agent — additions on top of svjt.css */
+.svca-panel-wrap{margin:0 0 18px}
+.svca-status{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
+.svca-pill{display:inline-block;border-radius:999px;padding:5px 13px;font-size:13px;font-weight:800;border:1.5px solid #bfe6cc;background:#e8f6ee;color:#146c2e}
+.svca-pill.svca-paused{border-color:#ffd9ae;background:#fff6ec;color:#8a5a12}
+.svca-pill.svca-off{border-color:#c9d4e6;background:#eef3ff;color:#14307a}
+.svca-sample-tag{border-radius:999px;padding:3px 10px;font-size:12px;font-weight:800;border:1.5px solid #ffd9ae;background:#fff6ec;color:#8a5a12;vertical-align:middle}
+.svca-slider-row{display:flex;align-items:center;gap:14px;margin:8px 0}
+.svca-slider-row input[type="range"]{flex:1;min-height:44px;accent-color:#ff7a00}
+.svca-slider-value{font-weight:800;color:#0a1f44;font-size:18px;min-width:86px;text-align:right}
+.svca-choice-row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.svca-queue-item{border:2px solid #e3e9f4;border-radius:14px;padding:16px;margin:0 0 12px;background:#fff}
+.svca-queue-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.svca-skip-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.svca-skip-row select{padding:11px;border:1.5px solid #c9d4e6;border-radius:10px;font-size:15px;font-family:inherit;background:#fff;color:#14203a;min-height:48px;max-width:100%}
+.svca-log{list-style:none;margin:8px 0;padding:0}
+.svca-log li{border-left:3px solid #ff7a00;padding:6px 0 6px 12px;margin:0 0 10px;color:#33415c;font-size:14px;line-height:1.55}
+.svca-log time{display:block;color:#5a697d;font-size:12.5px;font-weight:700}
+.svca-how{display:grid;grid-template-columns:1fr;gap:10px;margin:10px 0}
+@media(min-width:700px){.svca-how{grid-template-columns:1fr 1fr 1fr}}
+.svca-how-item{border:1.5px solid #e3e9f4;border-radius:12px;padding:14px;background:#fbfcfe}
+.svca-how-item b{color:#0a1f44;display:block;margin-bottom:4px}
+.svca-how-item span{color:#4a5a75;font-size:14px;line-height:1.55}
+[data-theme="dark"] .svca-pill{background:#0C2B1C;color:#4ADE9E;border-color:#1E5C3A}
+[data-theme="dark"] .svca-pill.svca-paused{background:#2B1D08;color:#FFC46B;border-color:#6B4A12}
+[data-theme="dark"] .svca-pill.svca-off{background:#12234D;color:#A9BEFF;border-color:#2A3C66}
+[data-theme="dark"] .svca-sample-tag{background:#2B1D08;color:#FFC46B;border-color:#6B4A12}
+[data-theme="dark"] .svca-slider-value{color:#EDF1FA}
+[data-theme="dark"] .svca-queue-item{background:#0D1C3E;border-color:#1B2A4E}
+[data-theme="dark"] .svca-skip-row select{background:#0D1C3E;border-color:#2A3C66;color:#EDF1FA}
+[data-theme="dark"] .svca-log li{color:#C6D2EA}
+[data-theme="dark"] .svca-log time{color:#A3B0C9}
+[data-theme="dark"] .svca-how-item{background:#0D1C3E;border-color:#1B2A4E}
+[data-theme="dark"] .svca-how-item b{color:#EDF1FA}
+[data-theme="dark"] .svca-how-item span{color:#A3B0C9}

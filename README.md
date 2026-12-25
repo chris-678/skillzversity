@@ -15,6 +15,8 @@ code/
       sv-essentials/         Core site essentials
       sv-feedback/           Feedback collection
       sv-guard/              Registration/login guards
+      sv-interview-practice/ Interview Practice Studio (rubric-graded practice, coached retries)
+      sv-job-tracker/        Job Match, Application Tracker and Career Agent
       sv-mailer/             Transactional mailer (direct primary, Brevo fallback; branded email design, per-recipient delivery tracking)
       sv-newsletter/         Newsletter handling
       sv-resume-builder/     Resume builder tool (ATS scoring, job suggestions; vendored PDF/zip libraries under assets/lib/)
