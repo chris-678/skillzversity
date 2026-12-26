@@ -27,15 +27,9 @@ final class SVJT_Partner {
         if ($code === '' || !in_array($event, self::EVENTS, true)) {
             return false;
         }
-        $ip = '';
-        foreach (['HTTP_CF_CONNECTING_IP', 'HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR'] as $key) {
-            $raw = (string) ($_SERVER[$key] ?? '');
-            $candidate = trim(explode(',', $raw)[0]);
-            if (filter_var($candidate, FILTER_VALIDATE_IP)) {
-                $ip = $candidate;
-                break;
-            }
-        }
+        $ip = class_exists('Skillzversity\JobTracker\Plugin')
+            ? \Skillzversity\JobTracker\Plugin::client_ip()
+            : trim((string) ($_SERVER['REMOTE_ADDR'] ?? ''));
         $guardKey = 'svjt_pev_' . current_time('Ymd') . '_' . hash('sha256', $ip . '|' . wp_salt());
         $count = (int) get_option($guardKey, 0);
         if ($count >= 200) {
@@ -65,6 +59,38 @@ final class SVJT_Partner {
         return true;
     }
 
+    /** Undo one aggregate event when its job is deleted (JT S-2). */
+    public static function decrement(string $code, string $event, string $role = ''): void {
+        $code = self::sanitize_code($code);
+        if ($code === '' || !in_array($event, self::EVENTS, true)) {
+            return;
+        }
+        $stats = get_option(self::OPTION, []);
+        if (!is_array($stats) || !isset($stats[$code])) {
+            return;
+        }
+        $stats[$code][$event] = max(0, (int) ($stats[$code][$event] ?? 0) - 1);
+        if ($event === 'added' && $role !== '' && isset($stats[$code]['roles'][$role])) {
+            $stats[$code]['roles'][$role] = max(0, (int) $stats[$code]['roles'][$role] - 1);
+            if ($stats[$code]['roles'][$role] === 0) {
+                unset($stats[$code]['roles'][$role]);
+            }
+        }
+        update_option(self::OPTION, $stats, false);
+    }
+
+    /** Admin purge of one partner code, for test tags (JT S-2, CA-16). */
+    public static function purge(string $code): bool {
+        $code = self::sanitize_code($code);
+        $stats = get_option(self::OPTION, []);
+        if ($code === '' || !is_array($stats) || !isset($stats[$code])) {
+            return false;
+        }
+        unset($stats[$code]);
+        update_option(self::OPTION, $stats, false);
+        return true;
+    }
+
     public static function all(): array {
         $stats = get_option(self::OPTION, []);
         return is_array($stats) ? $stats : [];
@@ -82,6 +108,7 @@ final class SVJT_Partner {
             );
         });
         add_action('admin_post_svjt_partner_csv', [self::class, 'download_csv']);
+        add_action('admin_post_svjt_partner_purge', [self::class, 'handle_purge']);
     }
 
     public static function render_admin(): void {
@@ -119,7 +146,25 @@ final class SVJT_Partner {
         }
         echo '</tbody></table>';
         $url = wp_nonce_url(admin_url('admin-post.php?action=svjt_partner_csv'), 'svjt_partner_csv');
-        echo '<p><a class="button" href="' . esc_url($url) . '">Download CSV</a></p></div>';
+        echo '<p><a class="button" href="' . esc_url($url) . '">Download CSV</a></p>';
+        echo '<h2>Purge a partner code</h2><p>Removes aggregate counts for one code, for example a test tag.</p>';
+        echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
+        echo '<input type="hidden" name="action" value="svjt_partner_purge">';
+        wp_nonce_field('svjt_partner_purge');
+        echo '<input type="text" name="partner_code" placeholder="partner code"> ';
+        echo '<button type="submit" class="button">Purge counts</button></form></div>';
+    }
+
+    public static function handle_purge(): void {
+        if (!current_user_can('manage_options')) {
+            wp_die('Not allowed.');
+        }
+        check_admin_referer('svjt_partner_purge');
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked above.
+        $code = isset($_POST['partner_code']) ? sanitize_text_field(wp_unslash((string) $_POST['partner_code'])) : '';
+        self::purge($code);
+        wp_safe_redirect(admin_url('tools.php?page=svjt-partner-report'));
+        exit;
     }
 
     public static function download_csv(): void {

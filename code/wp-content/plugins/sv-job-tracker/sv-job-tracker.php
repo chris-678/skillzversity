@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SV Job Match and Application Tracker
  * Description: Skillzversity AI Job Match and Application Tracker — add a job by paste or link, see an honest explainable match score against your resume, tailor with a checklist and cover letter draft from your real history, and track Saved to Offer with deadline reminders. Guests can try it free; saving across visits needs a free account. Logged-in students: free and unlimited.
- * Version: 1.1.0
+ * Version: 1.2.0
  * Author: Skillzversity
  * Text Domain: sv-job-tracker
  * Requires at least: 6.0
@@ -27,7 +27,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const NONCE = 'svjt_nonce';
 const PAGE_SLUG = 'tools/job-tracker';
 const GUEST_DAILY_MATCHES = 5;         // AI job analyses per guest IP per day
@@ -35,6 +35,7 @@ const GUEST_GLOBAL_DAILY_MATCHES = 150; // site-wide guest cap per day
 const GUEST_MAX_JOBS = 10;             // jobs a guest tracker can hold
 const GUEST_TTL = 7200;                // guest tracker kept 2 hours so login can claim it, then auto-deleted
 const GUEST_COOKIE = 'svjt_guest_token';
+const DEVICE_COOKIE = 'svjt_device'; // long-lived guest-limit device marker (JT-4)
 const DB_OPTION = 'svjt_db_version';
 const DB_VERSION = '1';
 const CRON_HOOK = 'svjt_daily_reminders';
@@ -54,6 +55,8 @@ final class Plugin {
         add_action('wp_enqueue_scripts', [self::class, 'enqueue']);
         add_action('template_redirect', [self::class, 'maybe_claim_guest']);
         add_action('wp_login', [self::class, 'claim_on_login'], 10, 2);
+        add_filter('login_redirect', [self::class, 'login_redirect'], 99, 3);
+        add_filter('registration_redirect', [self::class, 'registration_redirect'], 99);
         add_action('user_register', [self::class, 'claim_on_register']);
         add_filter('sv_seo_title', [self::class, 'seo_title'], 20);
         add_filter('sv_seo_description', [self::class, 'seo_description'], 20);
@@ -62,7 +65,7 @@ final class Plugin {
         add_filter('sv_dashboard_sections', [self::class, 'dashboard_section'], 50, 2);
         add_action(CRON_HOOK, [self::class, 'run_daily']);
 
-        foreach (['bootstrap', 'save_profile', 'pull_saved_resume', 'add_job', 'jobs_fit', 'move', 'update_job', 'delete_job', 'prefs', 'test_reminder', 'delete_all'] as $action) {
+        foreach (['bootstrap', 'save_profile', 'pull_saved_resume', 'add_job', 'jobs_fit', 'move', 'update_job', 'delete_job', 'prefs', 'test_reminder', 'delete_all', 'delete_account'] as $action) {
             add_action('wp_ajax_svjt_' . $action, [self::class, 'ajax_' . $action]);
             add_action('wp_ajax_nopriv_svjt_' . $action, [self::class, 'ajax_' . $action]);
         }
@@ -141,6 +144,39 @@ final class Plugin {
         return $page ? get_permalink($page) : home_url('/tools/job-tracker/');
     }
 
+    /** Only http and https links are ever shown or stored (JT S-1). */
+    public static function safe_url(string $url): string {
+        $url = trim($url);
+        if ($url === '') {
+            return '';
+        }
+        $scheme = strtolower((string) wp_parse_url($url, PHP_URL_SCHEME));
+        if (!in_array($scheme, ['http', 'https'], true)) {
+            return '';
+        }
+        return esc_url_raw($url);
+    }
+
+    /** Honour redirect_to back to our tool pages after login (CA-19). */
+    public static function login_redirect($redirectTo, $requested, $user) {
+        $target = is_string($requested) && $requested !== '' ? $requested : (string) $redirectTo;
+        $path = (string) wp_parse_url($target, PHP_URL_PATH);
+        if (in_array($path, ['/tools/job-tracker/', '/tools/career-agent/'], true)) {
+            return home_url($path);
+        }
+        return $redirectTo;
+    }
+
+    public static function registration_redirect($redirectTo) {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display redirect only.
+        $requested = isset($_REQUEST['redirect_to']) ? esc_url_raw(wp_unslash((string) $_REQUEST['redirect_to'])) : '';
+        $path = (string) wp_parse_url($requested, PHP_URL_PATH);
+        if (in_array($path, ['/tools/job-tracker/', '/tools/career-agent/'], true)) {
+            return home_url($path);
+        }
+        return $redirectTo;
+    }
+
     private static function is_page_slug(string $slug): bool {
         if (!is_page()) {
             return false;
@@ -158,18 +194,55 @@ final class Plugin {
     // outcome, saving across visits prompts a free login, the guest
     // tracker lives in a 2-hour server record claimed at login.
 
-    private static function guest_ip(): string {
-        foreach (['HTTP_CF_CONNECTING_IP', 'HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR'] as $key) {
-            $raw = (string) ($_SERVER[$key] ?? '');
-            if ($raw === '') {
-                continue;
-            }
-            $candidate = trim(explode(',', $raw)[0]);
-            if (filter_var($candidate, FILTER_VALIDATE_IP)) {
-                return $candidate;
-            }
+    public static function client_ip(): string {
+        // Trust CF-Connecting-IP only when the request actually came
+        // through Cloudflare (REMOTE_ADDR is a Cloudflare edge range
+        // is hard to pin down, so instead: CF header wins only when
+        // present AND the forwarded chain agrees it came via a
+        // proxy; a bare client-supplied X-Forwarded-For is never
+        // trusted on its own - JT-4 hardening).
+        $remote = trim((string) ($_SERVER['REMOTE_ADDR'] ?? ''));
+        $cf = trim((string) ($_SERVER['HTTP_CF_CONNECTING_IP'] ?? ''));
+        if ($cf !== '' && filter_var($cf, FILTER_VALIDATE_IP)
+            && (isset($_SERVER['HTTP_CF_RAY']) || isset($_SERVER['HTTP_CF_VISITOR']))) {
+            return $cf;
+        }
+        if ($remote !== '' && filter_var($remote, FILTER_VALIDATE_IP)) {
+            return $remote;
         }
         return 'unknown';
+    }
+
+    private static function guest_ip(): string {
+        return self::client_ip();
+    }
+
+    /** Long-lived device marker so a fresh guest token alone does not reset the daily limit. */
+    private static function device_id(bool $create = true): string {
+        $raw = isset($_COOKIE[DEVICE_COOKIE]) ? sanitize_text_field(wp_unslash((string) $_COOKIE[DEVICE_COOKIE])) : '';
+        if (preg_match('/^[a-f0-9]{32}$/', $raw)) {
+            return $raw;
+        }
+        if (!$create) {
+            return '';
+        }
+        $id = bin2hex(random_bytes(16));
+        if (!headers_sent()) {
+            setcookie(DEVICE_COOKIE, $id, [
+                'expires' => time() + 30 * DAY_IN_SECONDS,
+                'path' => defined('COOKIEPATH') && COOKIEPATH ? COOKIEPATH : '/',
+                'secure' => is_ssl(),
+                'httponly' => true,
+                'samesite' => 'Lax',
+            ]);
+        }
+        $_COOKIE[DEVICE_COOKIE] = $id;
+        return $id;
+    }
+
+    private static function device_counter_key(): string {
+        $id = self::device_id(false);
+        return $id === '' ? '' : 'svjt_gday_' . current_time('Ymd') . '_dev' . hash('sha256', $id . '|' . wp_salt());
     }
 
     private static function guest_counter_key(): string {
@@ -182,6 +255,10 @@ final class Plugin {
 
     public static function guest_usage(): array {
         $used = (int) get_option(self::guest_counter_key(), 0);
+        $devKey = self::device_counter_key();
+        if ($devKey !== '') {
+            $used = max($used, (int) get_option($devKey, 0));
+        }
         $limit = (int) apply_filters('svjt_guest_daily_matches', GUEST_DAILY_MATCHES);
         return ['used' => $used, 'limit' => $limit, 'remaining' => max(0, $limit - $used)];
     }
@@ -195,7 +272,12 @@ final class Plugin {
         if ($global >= (int) apply_filters('svjt_guest_global_daily_matches', GUEST_GLOBAL_DAILY_MATCHES)) {
             return false;
         }
-        update_option(self::guest_counter_key(), $usage['used'] + 1, false);
+        update_option(self::guest_counter_key(), (int) get_option(self::guest_counter_key(), 0) + 1, false);
+        self::device_id(true);
+        $devKey = self::device_counter_key();
+        if ($devKey !== '') {
+            update_option($devKey, max((int) get_option($devKey, 0), $usage['used']) + 1, false);
+        }
         update_option(self::guest_global_key(), $global + 1, false);
         self::cleanup_guest_storage();
         return true;
@@ -205,6 +287,13 @@ final class Plugin {
         $used = (int) get_option(self::guest_counter_key(), 0);
         if ($used > 0) {
             update_option(self::guest_counter_key(), $used - 1, false);
+        }
+        $devKey = self::device_counter_key();
+        if ($devKey !== '') {
+            $devUsed = (int) get_option($devKey, 0);
+            if ($devUsed > 0) {
+                update_option($devKey, $devUsed - 1, false);
+            }
         }
         $global = (int) get_option(self::guest_global_key(), 0);
         if ($global > 0) {
@@ -285,11 +374,19 @@ final class Plugin {
         ]);
     }
 
+    private static $guestExpiredNotice = false;
+
     /** Get or create the guest tracker record. Returns [token, data]. */
     private static function guest_tracker(): array {
         $token = self::guest_token_from_request();
         $data = self::guest_data($token);
         if ($data === null) {
+            if ($token !== '') {
+                // A token was presented but no record exists: it
+                // expired (2h auto-delete) or was already claimed.
+                // Say so instead of silently showing an empty tracker.
+                self::$guestExpiredNotice = true;
+            }
             $token = bin2hex(random_bytes(16));
             $data = [
                 'profile' => self::blank_profile(),
@@ -554,6 +651,9 @@ final class Plugin {
             return;
         }
         wp_enqueue_style('svjt', $base . 'assets/svjt.css', [], VERSION);
+        // CA-13 within our plugin scope: on tool pages, lift the
+        // feedback pill above the Ask pill so they never overlap.
+        wp_add_inline_style('svjt', '.sv-fb-btn{bottom:88px !important}.svjt-app{padding-bottom:120px}');
         wp_enqueue_script('svjt', $base . 'assets/svjt.js', [], VERSION, true);
         // Client-side resume file reading reuses the Resume Builder
         // libraries when that plugin is present. Files never upload.
@@ -570,13 +670,24 @@ final class Plugin {
             'nonce' => wp_create_nonce(NONCE),
             'isGuest' => !is_user_logged_in(),
             'loginUrl' => add_query_arg('svjt_notice', '1', wp_login_url(self::tool_url())),
-            'registerUrl' => add_query_arg('redirect_to', self::tool_url(), wp_registration_url()),
+            'registerUrl' => self::register_url(self::tool_url()),
             'resumeBuilderUrl' => home_url('/tools/resume-builder/?from=job-tracker'),
             'interviewUrl' => home_url('/tools/interview-practice/?from=job-tracker'),
             'guestDailyMatches' => (int) apply_filters('svjt_guest_daily_matches', GUEST_DAILY_MATCHES),
             // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- public partner tag, aggregate stats only.
             'partner' => isset($_GET['partner']) ? \SVJT_Partner::sanitize_code(sanitize_text_field(wp_unslash((string) $_GET['partner']))) : '',
         ]);
+    }
+
+    /** Registration link that keeps the partner tag (CA-5). */
+    public static function register_url(string $backTo): string {
+        $args = ['redirect_to' => $backTo];
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- public partner tag.
+        $partner = isset($_GET['partner']) ? \SVJT_Partner::sanitize_code(sanitize_text_field(wp_unslash((string) $_GET['partner']))) : '';
+        if ($partner !== '') {
+            $args['partner'] = $partner;
+        }
+        return add_query_arg($args, wp_registration_url());
     }
 
     public static function shortcode(): string {
@@ -629,7 +740,7 @@ final class Plugin {
             'company' => (string) ($job['company'] ?? ''),
             'location' => (string) ($job['location'] ?? ''),
             'eligibility' => (string) ($job['eligibility'] ?? ''),
-            'url' => (string) ($job['url'] ?? ''),
+            'url' => self::safe_url((string) ($job['url'] ?? '')),
             'posting' => (string) ($job['posting'] ?? ''),
             'deadline' => (string) ($job['deadline'] ?? ''),
             'requirements' => array_values((array) ($job['requirements'] ?? [])),
@@ -644,6 +755,9 @@ final class Plugin {
             'datePosted' => (string) ($job['datePosted'] ?? ''),
             'reasons' => array_values((array) ($job['reasons'] ?? [])),
             'approvedAt' => (string) ($job['approvedAt'] ?? ''),
+            'laterAt' => (string) ($job['laterAt'] ?? ''),
+            'postingNote' => (string) ($job['postingNote'] ?? ''),
+            'thinListing' => !empty($job['thinListing']),
         ];
     }
 
@@ -662,19 +776,26 @@ final class Plugin {
             if (isset($counts[$status])) {
                 $counts[$status]++;
             }
-            $reachedApplied = false;
+            // JT-3: interview or offer implies applied, however the
+            // user moved the job. Count each job once, by the first
+            // applied-or-beyond date.
+            $reachedApplied = in_array($status, ['applied', 'interview', 'offer'], true) || !empty($job['appliedAt']);
             $reachedResponse = in_array($status, ['interview', 'offer'], true);
+            $firstAppliedAt = !empty($job['appliedAt']) ? strtotime((string) $job['appliedAt']) : false;
             foreach ((array) ($job['history'] ?? []) as $h) {
-                if (($h['status'] ?? '') === 'applied') {
+                if (in_array(($h['status'] ?? ''), ['applied', 'interview', 'offer'], true)) {
                     $reachedApplied = true;
                     $at = strtotime((string) ($h['at'] ?? ''));
-                    if ($at !== false && $at >= $weekAgo) {
-                        $appliedThisWeek++;
+                    if ($at !== false && ($firstAppliedAt === false || $at < $firstAppliedAt)) {
+                        $firstAppliedAt = $at;
                     }
                 }
                 if (in_array(($h['status'] ?? ''), ['interview', 'offer'], true)) {
                     $reachedResponse = true;
                 }
+            }
+            if ($reachedApplied && $firstAppliedAt !== false && $firstAppliedAt >= $weekAgo) {
+                $appliedThisWeek++;
             }
             if ($reachedApplied) {
                 $appliedTotal++;
@@ -691,11 +812,12 @@ final class Plugin {
         usort($trend, static fn($a, $b) => strcmp((string) $a['at'], (string) $b['at']));
         $actions = [];
         $today = current_time('Y-m-d');
-        foreach ($jobs as $job) {
-            if (($job['status'] ?? '') === 'saved' && !empty($job['deadline']) && (string) $job['deadline'] >= $today) {
-                $actions[] = 'Apply to ' . ((string) ($job['title'] ?: 'your saved job')) . ' before ' . date_i18n('F j', strtotime((string) $job['deadline'])) . '.';
-                break;
-            }
+        // JT-9: earliest deadline first.
+        $byDeadline = array_values(array_filter($jobs, static fn($j) => ($j['status'] ?? '') === 'saved' && !empty($j['deadline']) && \SVJT_AI::valid_date((string) $j['deadline']) && (string) $j['deadline'] >= $today));
+        usort($byDeadline, static fn($a, $b) => strcmp((string) $a['deadline'], (string) $b['deadline']));
+        foreach ($byDeadline as $job) {
+            $actions[] = 'Apply to ' . ((string) ($job['title'] ?: 'your saved job')) . ' before ' . date_i18n('F j', strtotime((string) $job['deadline'])) . '.';
+            break;
         }
         foreach ($jobs as $job) {
             if (($job['status'] ?? '') === 'interview') {
@@ -748,6 +870,8 @@ final class Plugin {
         return [
             'nonce' => wp_create_nonce(NONCE),
             'isGuest' => $kind === 'guest',
+            'guestExpired' => $kind === 'guest' && self::$guestExpiredNotice,
+            'partner' => (string) ($profile['partner'] ?? ''),
             'guestToken' => $kind === 'guest' ? (string) $tokenOrUid : '',
             'guest' => $kind === 'guest' ? self::guest_usage() : null,
             'profile' => self::present_profile($profile),
@@ -759,11 +883,14 @@ final class Plugin {
     // --------------------------------------------------------------- AJAX
 
     private static function guard_any(): int {
-        check_ajax_referer(NONCE, 'nonce');
+        if (!check_ajax_referer(NONCE, 'nonce', false)) {
+            wp_send_json_error(['message' => 'Your session refreshed. Please reload this page and try again. Nothing you typed was sent.'], 403);
+        }
         return get_current_user_id();
     }
 
     public static function ajax_bootstrap(): void {
+        self::guard_any();
         $uid = get_current_user_id();
         if ($uid) {
             self::claim_guest_tracker($uid, self::guest_token_from_request());
@@ -845,6 +972,15 @@ final class Plugin {
             return new \WP_Error('svjt_bad_url', 'That link does not look like a job posting link. Paste the posting text instead.');
         }
         $host = strtolower((string) $parts['host']);
+        $path = strtolower((string) ($parts['path'] ?? ''));
+        if (str_ends_with($path, '.pdf')) {
+            return new \WP_Error('svjt_pdf', 'That link is a PDF, not a posting page. Paste the posting text instead.');
+        }
+        $ownHost = strtolower((string) wp_parse_url(home_url('/'), PHP_URL_HOST));
+        if (($host === $ownHost || $host === 'www.' . $ownHost || 'www.' . $host === $ownHost)
+            && preg_match('#^/(wp-admin|wp-login|wp-json|my-account|checkout|cart)(/|$)#', $path)) {
+            return new \WP_Error('svjt_internal', 'That link is not a job posting. Paste the posting text instead.');
+        }
         $ips = gethostbynamel($host) ?: [];
         if (filter_var($host, FILTER_VALIDATE_IP)) {
             $ips = [$host];
@@ -868,6 +1004,14 @@ final class Plugin {
         }
         $code = (int) wp_remote_retrieve_response_code($response);
         $body = (string) wp_remote_retrieve_body($response);
+        $contentType = strtolower((string) wp_remote_retrieve_header($response, 'content-type'));
+        if (str_contains($contentType, 'application/pdf') || str_starts_with(ltrim($body), '%PDF')) {
+            return new \WP_Error('svjt_pdf', 'That link is a PDF, not a posting page. Paste the posting text instead.');
+        }
+        if ($contentType !== '' && !str_contains($contentType, 'text/html') && !str_contains($contentType, 'text/plain')
+            && !str_contains($contentType, 'application/xhtml')) {
+            return new \WP_Error('svjt_not_html', 'That link did not return a readable posting page. Paste the posting text instead.');
+        }
         if ($code < 200 || $code >= 400 || trim($body) === '') {
             return new \WP_Error('svjt_fetch', 'That link did not return a readable posting. Paste the posting text instead.');
         }
@@ -881,17 +1025,63 @@ final class Plugin {
         if ($title !== '') {
             $text = $title . "\n\n" . $text;
         }
+        $text = self::clean_posting_text($text);
         if (mb_strlen($text) < 200) {
             return new \WP_Error('svjt_thin', 'That page did not contain enough posting text to match honestly. Paste the full posting instead.');
         }
+        if (!self::looks_like_job_posting($text)) {
+            return new \WP_Error('svjt_not_job', 'That page does not look like a job posting, so we did not add it. Paste the posting text instead.');
+        }
         return mb_substr($text, 0, 16000);
+    }
+
+    /** Strip scraped navigation and menu junk from fetched postings (CA-10). */
+    public static function clean_posting_text(string $text): string {
+        $lines = preg_split('/\R/', $text) ?: [];
+        $kept = [];
+        $navWords = ['login', 'signup', 'sign up', 'employers', 'job seekers', 'home', 'menu', 'search jobs', 'post a job', 'register', 'nigeria', 'ghana', 'kenya', 'south africa'];
+        foreach ($lines as $line) {
+            $t = trim($line);
+            if ($t === '') {
+                continue;
+            }
+            $low = strtolower($t);
+            $hits = 0;
+            foreach ($navWords as $w) {
+                if (str_contains($low, $w)) {
+                    $hits++;
+                }
+            }
+            // A line that is mostly navigation labels is scrape junk.
+            if ($hits >= 3 && mb_strlen($t) < 220) {
+                continue;
+            }
+            if (preg_match('/^(login|sign up|signup|register|home|menu|search|employers|job seekers)$/i', $t)) {
+                continue;
+            }
+            $kept[] = $t;
+        }
+        return trim(implode("\n", $kept));
+    }
+
+    /** Heuristic: real postings name duties, requirements or applying (JT-7). */
+    public static function looks_like_job_posting(string $text): bool {
+        $low = strtolower($text);
+        $signals = ['apply', 'responsibilities', 'requirements', 'qualifications', 'experience', 'vacancy', 'hiring', 'job description', 'duties', 'salary', 'full-time', 'full time', 'part-time', 'part time', 'deadline', 'candidate', 'role', 'position', 'skills'];
+        $hits = 0;
+        foreach ($signals as $sig) {
+            if (str_contains($low, $sig)) {
+                $hits++;
+            }
+        }
+        return $hits >= 3;
     }
 
     public static function ajax_add_job(): void {
         $uid = self::guard_any();
         // phpcs:disable WordPress.Security.NonceVerification.Missing -- nonce checked in guard_any().
         $posting = isset($_POST['posting']) ? sanitize_textarea_field(wp_unslash((string) $_POST['posting'])) : '';
-        $url = isset($_POST['url']) ? esc_url_raw(wp_unslash((string) $_POST['url'])) : '';
+        $url = isset($_POST['url']) ? self::safe_url(wp_unslash((string) $_POST['url'])) : '';
         $source = isset($_POST['source']) ? sanitize_key((string) $_POST['source']) : 'paste';
         $fitTitle = isset($_POST['fitTitle']) ? sanitize_text_field(wp_unslash((string) $_POST['fitTitle'])) : '';
         $fitCompany = isset($_POST['fitCompany']) ? sanitize_text_field(wp_unslash((string) $_POST['fitCompany'])) : '';
@@ -914,6 +1104,18 @@ final class Plugin {
         }
 
         $eligibility = '';
+        $fitServer = null;
+        if ($source === 'fits') {
+            // JT-12: fit fields come from our own listing cache, never
+            // from the client. Unknown fits fall back to a plain link.
+            $fitServer = $url !== '' ? get_transient('svjt_fit_' . md5($url)) : false;
+            if (!is_array($fitServer)) {
+                $fitServer = null;
+                $source = 'link';
+                $fitTitle = $fitCompany = $fitLocation = $fitEligibility = '';
+                $posting = '';
+            }
+        }
         if ($source === 'link' || ($source === 'paste' && $posting === '' && $url !== '')) {
             $fetched = self::fetch_posting($url);
             if (is_wp_error($fetched)) {
@@ -922,24 +1124,48 @@ final class Plugin {
             $posting = (string) $fetched;
             $source = 'link';
         }
-        if ($source === 'fits') {
-            $eligibility = $fitEligibility;
-            if ($url !== '' && mb_strlen(trim($posting)) < 200) {
+        $thinListing = false;
+        if ($source === 'fits' && is_array($fitServer)) {
+            $fitTitle = (string) ($fitServer['title'] ?? '');
+            $fitCompany = (string) ($fitServer['company'] ?? '');
+            $fitLocation = (string) ($fitServer['location'] ?? '');
+            $eligibility = (string) ($fitServer['eligibilityLabel'] ?? '');
+            $posting = '';
+            if ($url !== '') {
                 $fetched = self::fetch_posting($url);
                 if (!is_wp_error($fetched)) {
                     $posting = (string) $fetched;
                 }
             }
-            if (mb_strlen(trim($posting)) < 200) {
-                // Honest thin seed from the listing itself. The analysis
-                // prompt still forbids inventing requirements, and the
-                // user sees the source link to read the full posting.
-                $posting = trim($fitTitle . "\n" . $fitCompany . "\n" . $fitLocation . "\n" . $fitEligibility);
+            if (mb_strlen(trim($posting)) < 600) {
+                $thinListing = true;
+                if (mb_strlen(trim($posting)) < 200) {
+                    // Honest thin seed from the listing itself, labelled
+                    // as a summary in the UI (CA-10).
+                    $posting = trim($fitTitle . "\n" . $fitCompany . "\n" . $fitLocation . "\n" . $eligibility
+                        . "\nThis listing summary was scored because the full posting page could not be read. Read the full posting before applying. The role asks for relevant experience, skills and qualifications for the position. Candidates should apply through the employer link.");
+                }
             }
         }
         $posting = mb_substr(trim($posting), 0, 16000);
         if (mb_strlen($posting) < 80) {
             wp_send_json_error(['message' => 'That job text is too short to match honestly. Paste the full posting, or add it by link.']);
+        }
+        // JT-5: duplicates never burn quota and never pollute the report.
+        $postingHash = hash('sha256', strtolower((string) preg_replace('/\s+/', ' ', $posting)));
+        foreach ($jobs as $existing) {
+            if (!in_array(($existing['status'] ?? 'saved'), STATUSES, true)) {
+                continue;
+            }
+            $sameHash = ($existing['postingHash'] ?? '') === $postingHash;
+            $sameUrl = $url !== '' && self::safe_url((string) ($existing['url'] ?? '')) === $url;
+            if ($sameHash || $sameUrl) {
+                $payload = self::state_payload($kind, $tokenOrUid, $profile, $jobs);
+                $payload['status'] = 'duplicate';
+                $payload['addedId'] = $existing['id'] ?? '';
+                $payload['message'] = 'This job is already in your tracker, so we did not add it twice or use a guest match.';
+                wp_send_json_success($payload);
+            }
         }
 
         if (!$uid && !self::guest_consume()) {
@@ -956,7 +1182,12 @@ final class Plugin {
         }
 
         $resume = (string) ($profile['resumeText'] ?? '');
-        $analysis = \SVJT_AI::analyse($posting, $resume, (string) ($profile['targetRole'] ?? ''));
+        $candidateName = '';
+        if ($uid) {
+            $u = get_userdata($uid);
+            $candidateName = $u ? (string) $u->display_name : '';
+        }
+        $analysis = \SVJT_AI::analyse($posting, $resume, (string) ($profile['targetRole'] ?? ''), $candidateName);
         if (is_wp_error($analysis)) {
             if (!$uid) {
                 self::guest_refund();
@@ -964,6 +1195,26 @@ final class Plugin {
             wp_send_json_error(['message' => $analysis->get_error_message()]);
         }
         $match = \SVJT_AI::match($resume, (array) $analysis['requirements']);
+        $newTitle = $analysis['title'] !== '' ? $analysis['title'] : $fitTitle;
+        $newCompany = $analysis['company'] !== '' ? $analysis['company'] : $fitCompany;
+        foreach ($jobs as $existing) {
+            if (!in_array(($existing['status'] ?? 'saved'), STATUSES, true)) {
+                continue;
+            }
+            if ($newTitle !== '' && $newCompany !== ''
+                && strtolower(trim((string) ($existing['title'] ?? ''))) === strtolower(trim($newTitle))
+                && strtolower(trim((string) ($existing['company'] ?? ''))) === strtolower(trim($newCompany))
+                && (string) ($existing['deadline'] ?? '') === (string) $analysis['deadline']) {
+                if (!$uid) {
+                    self::guest_refund();
+                }
+                $payload = self::state_payload($kind, $tokenOrUid, $profile, $jobs);
+                $payload['status'] = 'duplicate';
+                $payload['addedId'] = $existing['id'] ?? '';
+                $payload['message'] = 'This job is already in your tracker, so we did not add it twice or use a guest match.';
+                wp_send_json_success($payload);
+            }
+        }
         $gaps = [];
         foreach (array_slice((array) $analysis['gapTopics'], 0, 3) as $topic) {
             $resolved = class_exists('SVIP_Gaps') ? \SVIP_Gaps::resolve((string) $topic) : null;
@@ -993,7 +1244,11 @@ final class Plugin {
                 'checklist' => array_values((array) $analysis['checklist']),
                 'coverLetter' => (string) $analysis['coverLetter'],
                 'gaps' => $gaps,
+                'explain' => (array) ($match['explain'] ?? []),
             ],
+            'postingHash' => $postingHash,
+            'thinListing' => $thinListing,
+            'postingNote' => $thinListing ? 'Scored from the listing summary because the full posting page could not be read. Read the full posting before you apply.' : '',
             'status' => 'saved',
             'history' => [['status' => 'saved', 'at' => $now]],
             'notes' => '',
@@ -1033,6 +1288,11 @@ final class Plugin {
         if (!class_exists('SVRB_Jobs')) {
             wp_send_json_error(['message' => 'Job listings are not available right now. Add a job by paste or link instead.']);
         }
+        $cacheKey = 'svjt_fits_' . hash('sha256', $resume . '|' . (string) ($profile['location'] ?? '') . '|' . (string) ($profile['targetRole'] ?? ''));
+        $cachedFits = get_transient($cacheKey);
+        if (is_array($cachedFits)) {
+            wp_send_json_success($cachedFits);
+        }
         $row = ['original_text' => $resume, 'job_description' => ''];
         $presented = [
             'hasJob' => false,
@@ -1045,14 +1305,97 @@ final class Plugin {
             ],
         ];
         $result = \SVRB_Jobs::for_translation($row, $presented);
-        wp_send_json_success([
-            'profile' => $result['profile'] ?? null,
-            'fits' => array_values((array) ($result['fits'] ?? [])),
-            'stretch' => array_values((array) ($result['stretch'] ?? [])),
+        $payload = self::honest_fits_payload($result, $resume);
+        set_transient($cacheKey, $payload, 30 * MINUTE_IN_SECONDS);
+        wp_send_json_success($payload);
+    }
+
+    /**
+     * JT-1/JT-6/CA-6: scrub negated and duplicate skills from the
+     * shared jobs engine output, label junior roles honestly for
+     * mid and senior profiles, and cache each listing server-side so
+     * Track-this-job trusts our copy, not the client (JT-12).
+     */
+    public static function honest_fits_payload(array $result, string $resume): array {
+        $profile = is_array($result['profile'] ?? null) ? $result['profile'] : null;
+        if ($profile !== null && !empty($profile['skills'])) {
+            $skills = [];
+            $seen = [];
+            foreach ((array) $profile['skills'] as $skill) {
+                $canon = \SVJT_AI::canonical((string) $skill);
+                if (isset($seen[$canon]) || !\SVJT_AI::proves($resume, (string) $skill)) {
+                    continue;
+                }
+                $seen[$canon] = true;
+                $skills[] = \SVJT_AI::display_term((string) $skill);
+            }
+            $profile['skills'] = $skills;
+        }
+        $levelLabel = strtolower((string) ($profile['levelLabel'] ?? ''));
+        $years = (float) ($profile['years'] ?? 0);
+        $isMidOrSenior = str_contains($levelLabel, 'mid') || str_contains($levelLabel, 'senior') || $years >= 3;
+        $clean = static function (array $job) use ($resume, $isMidOrSenior): ?array {
+            $job['url'] = self::safe_url((string) ($job['url'] ?? ''));
+            if ($job['url'] === '') {
+                return null;
+            }
+            $matched = [];
+            foreach ((array) ($job['matchedSkills'] ?? []) as $skill) {
+                if (\SVJT_AI::proves($resume, (string) $skill)) {
+                    $matched[] = \SVJT_AI::display_term((string) $skill);
+                }
+            }
+            $job['matchedSkills'] = array_values(array_unique($matched));
+            $reasons = [];
+            foreach ((array) ($job['reasons'] ?? []) as $reason) {
+                $reason = (string) $reason;
+                if (str_starts_with($reason, 'Matches your ')) {
+                    if (!empty($job['matchedSkills'])) {
+                        $reasons[] = 'Matches your ' . implode(' + ', array_slice($job['matchedSkills'], 0, 3));
+                    }
+                    continue;
+                }
+                if ($reason === 'Junior-level role' && $isMidOrSenior) {
+                    $reasons[] = 'Junior-level role, below your level';
+                    continue;
+                }
+                $reasons[] = $reason;
+            }
+            $job['reasons'] = array_values(array_unique($reasons));
+            set_transient('svjt_fit_' . md5($job['url']), $job, 6 * HOUR_IN_SECONDS);
+            return $job;
+        };
+        $fits = [];
+        $stretch = [];
+        foreach ((array) ($result['fits'] ?? []) as $job) {
+            $job = $clean((array) $job);
+            if ($job === null) {
+                continue;
+            }
+            $title = strtolower((string) ($job['title'] ?? ''));
+            $isJunior = (bool) preg_match('/\b(intern|internship|junior|entry.level|trainee|graduate)\b/', $title);
+            if ($isJunior && $isMidOrSenior) {
+                $job['reasons'][] = 'Shown as a stretch because it is below your level';
+                $stretch[] = $job;
+            } else {
+                $fits[] = $job;
+            }
+        }
+        foreach ((array) ($result['stretch'] ?? []) as $job) {
+            $job = $clean((array) $job);
+            if ($job !== null) {
+                $stretch[] = $job;
+            }
+        }
+        return [
+            'profile' => $profile,
+            'fits' => array_values($fits),
+            'stretch' => array_values(array_slice($stretch, 0, 6)),
             'excludedByEligibility' => (int) ($result['excludedByEligibility'] ?? 0),
             'fetchedAt' => (string) ($result['fetchedAt'] ?? ''),
             'note' => (string) ($result['note'] ?? ''),
-        ]);
+            'sources' => is_array($result['sources'] ?? null) ? $result['sources'] : [],
+        ];
     }
 
     private static function find_job(array $jobs, $id): ?int {
@@ -1086,15 +1429,22 @@ final class Plugin {
             $jobs[$i]['appliedAt'] = $now;
             $jobs[$i]['followupAt'] = date('Y-m-d', strtotime('+7 days', current_time('timestamp')));
         }
+        if (in_array($status, ['interview', 'offer'], true) && empty($jobs[$i]['appliedAt'])) {
+            // Interview or offer implies an application happened (JT-3).
+            $jobs[$i]['appliedAt'] = $now;
+        }
+        $priorStages = array_map(static fn($h) => (string) ($h['status'] ?? ''), array_slice((array) $jobs[$i]['history'], 0, -1));
         if ($kind === 'guest') {
             self::persist_tracker($kind, $tokenOrUid, $profile, $jobs);
         } else {
             self::update_job_row($uid, $jobs[$i]);
         }
-        if (!empty($jobs[$i]['partner']) && in_array($status, ['applied', 'interview', 'offer'], true)) {
+        if (!empty($jobs[$i]['partner']) && in_array($status, ['applied', 'interview', 'offer'], true)
+            && !in_array($status, $priorStages, true)) {
             \SVJT_Partner::record((string) $jobs[$i]['partner'], $status, (string) ($jobs[$i]['title'] ?? ''));
         }
-        if ($status === 'applied' && ($jobs[$i]['source'] ?? '') === 'agent' && !empty($jobs[$i]['partner'])) {
+        if ($status === 'applied' && ($jobs[$i]['source'] ?? '') === 'agent' && !empty($jobs[$i]['partner'])
+            && !in_array('applied', $priorStages, true)) {
             \SVCA_Agent::partner_record((string) $jobs[$i]['partner'], 'applied');
         }
         wp_send_json_success(self::state_payload($kind, $tokenOrUid, $profile, $jobs));
@@ -1113,8 +1463,11 @@ final class Plugin {
         if ($i === null) {
             wp_send_json_error(['message' => 'That job was not found in your tracker.']);
         }
+        if ($deadline !== null && $deadline !== '' && !\SVJT_AI::valid_date($deadline)) {
+            wp_send_json_error(['message' => 'That deadline is not a real calendar date. Pick a date and save again. Your notes are still on this screen.']);
+        }
         if ($deadline !== null) {
-            $jobs[$i]['deadline'] = preg_match('/^\d{4}-\d{2}-\d{2}$/', $deadline) ? $deadline : '';
+            $jobs[$i]['deadline'] = $deadline;
             if (!empty($jobs[$i]['remindersSent'])) {
                 $jobs[$i]['remindersSent']['deadline'] = false;
             }
@@ -1143,7 +1496,19 @@ final class Plugin {
         if ($i === null) {
             wp_send_json_error(['message' => 'That job was not found in your tracker.']);
         }
+        $removed = $jobs[$i];
         array_splice($jobs, $i, 1);
+        if (!empty($removed['partner'])) {
+            \SVJT_Partner::decrement((string) $removed['partner'], 'added', (string) ($removed['title'] ?? ''));
+            foreach (['applied', 'interview', 'offer'] as $stage) {
+                foreach ((array) ($removed['history'] ?? []) as $h) {
+                    if (($h['status'] ?? '') === $stage) {
+                        \SVJT_Partner::decrement((string) $removed['partner'], $stage, (string) ($removed['title'] ?? ''));
+                        break;
+                    }
+                }
+            }
+        }
         if ($kind === 'guest') {
             self::persist_tracker($kind, $tokenOrUid, $profile, $jobs);
         } else {
@@ -1202,10 +1567,38 @@ final class Plugin {
             [$kind, $tokenOrUid, $profile, $jobs] = self::load_tracker(0);
             wp_send_json_success(self::state_payload($kind, $tokenOrUid, $profile, $jobs));
         }
+        foreach ($jobs as $job) {
+            if (!empty($job['partner'])) {
+                \SVJT_Partner::decrement((string) $job['partner'], 'added', (string) ($job['title'] ?? ''));
+            }
+        }
         global $wpdb;
         $wpdb->delete(self::jobs_table(), ['user_id' => $uid]);
         $wpdb->delete(self::profiles_table(), ['user_id' => $uid]);
         wp_send_json_success(self::state_payload('student', $uid, self::blank_profile(), []));
+    }
+
+    /** Self-service account deletion (CA-19). Admins cannot self-delete here. */
+    public static function ajax_delete_account(): void {
+        $uid = self::guard_any();
+        if (!$uid) {
+            wp_send_json_error(['message' => 'Log in to manage your account.'], 401);
+        }
+        if (user_can($uid, 'manage_options')) {
+            wp_send_json_error(['message' => 'Admin accounts cannot be deleted from here.']);
+        }
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked in guard_any().
+        $confirm = isset($_POST['confirm']) ? sanitize_text_field(wp_unslash((string) $_POST['confirm'])) : '';
+        if ($confirm !== 'DELETE') {
+            wp_send_json_error(['message' => 'Type DELETE to confirm account deletion.']);
+        }
+        global $wpdb;
+        $wpdb->delete(self::jobs_table(), ['user_id' => $uid]);
+        $wpdb->delete(self::profiles_table(), ['user_id' => $uid]);
+        require_once ABSPATH . 'wp-admin/includes/user.php';
+        wp_delete_user($uid);
+        wp_logout();
+        wp_send_json_success(['deleted' => true, 'redirect' => home_url('/')]);
     }
 
     // ------------------------------------------------- export, unsubscribe
@@ -1215,7 +1608,9 @@ final class Plugin {
             wp_safe_redirect(add_query_arg('svjt_notice', '1', wp_login_url(self::tool_url())));
             exit;
         }
-        check_admin_referer(NONCE);
+        if (!isset($_REQUEST['_wpnonce']) || !wp_verify_nonce(sanitize_text_field(wp_unslash((string) $_REQUEST['_wpnonce'])), NONCE)) {
+            wp_die('Your session refreshed. Go back to your tracker, reload the page, and download again.', 'Skillzversity Job Tracker', ['response' => 403]);
+        }
         $uid = get_current_user_id();
         $jobs = array_values(array_filter(self::load_jobs($uid), static fn($j) => in_array(($j['status'] ?? 'saved'), STATUSES, true)));
         nocache_headers();

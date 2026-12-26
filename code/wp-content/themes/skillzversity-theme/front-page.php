@@ -68,7 +68,7 @@ $cat_icons = array( 'spark', 'chart', 'globe', 'book', 'users', 'award', 'shield
 					if ( $stats['students'] > 0 ) {
 						printf(
 							/* translators: %s: learner count. */
-							esc_html__( 'Loved by %s learners building real careers.', 'skillzversity-theme' ),
+							esc_html__( 'Joined by %s registered learners building real careers.', 'skillzversity-theme' ),
 							esc_html( number_format_i18n( $stats['students'] ) )
 						);
 					} else {
@@ -264,13 +264,13 @@ $cat_icons = array( 'spark', 'chart', 'globe', 'book', 'users', 'award', 'shield
 			<article class="feature-card" data-reveal>
 				<div class="feature-ic orange"><?php svtheme_icon( 'spark' ); ?></div>
 				<h3><?php esc_html_e( 'AI Resume Builder', 'skillzversity-theme' ); ?></h3>
-				<p><?php esc_html_e( 'Turn your CV into a global resume matched to a real job description — honest ATS score before and after, stronger bullets from your real numbers, and real jobs that fit you. Free to try, no account needed; log in only to download.', 'skillzversity-theme' ); ?></p>
+				<p><?php esc_html_e( 'Turn your CV into a global resume matched to a real job description — honest ATS score before and after, stronger bullets from your real numbers, and real jobs that fit you. Free to try, no account needed.', 'skillzversity-theme' ); ?></p>
 				<p style="margin-top:var(--s-3)"><a class="btn btn-accent" href="<?php echo esc_url( home_url( '/tools/resume-builder/' ) ); ?>"><?php esc_html_e( 'Try the AI Resume Builder', 'skillzversity-theme' ); ?> <?php svtheme_icon( 'arrow-r' ); ?></a></p>
 			</article>
 			<article class="feature-card" data-reveal="2">
 				<div class="feature-ic"><?php svtheme_icon( 'chart' ); ?></div>
-				<h3><?php esc_html_e( 'More career tools coming', 'skillzversity-theme' ); ?></h3>
-				<p><?php esc_html_e( 'The AI Resume Builder is the first tool in the Career Tools section. New tools for finding, applying for and growing in your next role are in development.', 'skillzversity-theme' ); ?></p>
+				<h3><?php esc_html_e( 'Interview Studio, Job Tracker and Career Agent', 'skillzversity-theme' ); ?></h3>
+				<p><?php esc_html_e( 'Practise interviews with honest grading, track applications with an honest match score, and let the Career Agent watch job boards for roles that fit you. All four tools are live and free to try.', 'skillzversity-theme' ); ?></p>
 				<p style="margin-top:var(--s-3)"><a class="btn btn-ghost" href="<?php echo esc_url( home_url( '/career-tools/' ) ); ?>"><?php esc_html_e( 'Explore Career Tools', 'skillzversity-theme' ); ?> <?php svtheme_icon( 'arrow-r' ); ?></a></p>
 			</article>
 		</div>

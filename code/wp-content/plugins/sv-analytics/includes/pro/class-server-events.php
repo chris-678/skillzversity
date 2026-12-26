@@ -40,6 +40,16 @@ final class Server_Events {
 		if ( ! \Skillzversity\Analytics\settings( 'fp_enabled' ) ) {
 			return;
 		}
+		// Owner, staff and internal QA activity is never recorded
+		// (sv-exclusion.php). Students are recorded normally.
+		if ( class_exists( 'SV_Exclusion' ) ) {
+			if ( null !== \SV_Exclusion::current_kind() ) {
+				return;
+			}
+			if ( $user_id && null !== \SV_Exclusion::user_kind( get_userdata( $user_id ) ) ) {
+				return;
+			}
+		}
 		$props['source'] = 'server';
 		Schema::insert_event(
 			array(

@@ -103,30 +103,23 @@
   function save() { try { sessionStorage.setItem('svrb_noresume_state', JSON.stringify(S)); } catch (e) {} }
 
   // ------------------------------------------------------------ partner
-  function partnerEvent(event, extra) {
-    if (!partner) return;
+  function partnerEvent(event) {
+    // Only "started" is client-reported, with the signed token issued
+    // on this partner-tagged page load. Finished and downloaded are
+    // recorded by the server from real completions, never asserted here.
+    if (!partner || event !== 'started') return;
     var fd = new FormData();
     fd.append('action', 'svrb_partner_event');
     fd.append('nonce', SVRB.nonce);
     fd.append('partner', partner);
+    fd.append('partnerToken', SVRB.partnerToken || '');
     fd.append('event', event);
-    Object.keys(extra || {}).forEach(function (k) { fd.append(k, extra[k]); });
     fetch(SVRB.ajaxUrl, { method: 'POST', credentials: 'same-origin', body: fd }).catch(function () {});
   }
-  document.addEventListener('svrb:translated', function (e) {
-    var d = e.detail || {};
-    var t = d.translation || {};
-    partnerEvent('finished', {
-      role: S.targetRole || S.customRole || (t.result && t.result.jobTitle) || '',
-      ats: (t.scoreAfter == null ? '' : t.scoreAfter)
-    });
-  });
-  document.addEventListener('click', function (e) {
-    var id = e.target && e.target.id;
-    if (id === 'svrb-pdf' || id === 'svrb-docx' || id === 'svrb-copy' || id === 'svrb-print') {
-      partnerEvent('downloaded', {});
-    }
-  });
+  // The chosen target role rides with the translate request so the
+  // server can aggregate it; the server allowlists role labels.
+  document.addEventListener('svrb:translated', function () {});
+  setInterval(function () { window.SVRB_PARTNER_ROLE = S.targetRole || ''; }, 1000);
 
   // ------------------------------------------------------------ voice
   var SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition || null;
@@ -150,9 +143,34 @@
           target.value = (target.value ? target.value.replace(/\s+$/, '') + ' ' : '') + text.trim();
           target.dispatchEvent(new Event('input', { bubbles: true }));
         };
-        rec.onerror = function () { btn.textContent = '🎤 Speak'; btn.disabled = false; };
+        function voiceFail(message) {
+          btn.textContent = '🎤 Speak';
+          btn.disabled = false;
+          var note = btn.parentNode.querySelector('.svrb-voice-note');
+          if (!note) {
+            note = document.createElement('p');
+            note.className = 'svrb-meta svrb-voice-note';
+            note.setAttribute('role', 'status');
+            btn.parentNode.appendChild(note);
+          }
+          note.textContent = message;
+        }
+        rec.onerror = function (ev) {
+          var kind = ev && ev.error;
+          if (kind === 'not-allowed' || kind === 'service-not-allowed') {
+            voiceFail('Voice did not start: microphone permission was blocked. Allow the microphone in your browser settings, or type your answer instead.');
+          } else if (kind === 'no-speech') {
+            voiceFail('We did not hear anything. Tap Speak and try again, or type your answer.');
+          } else if (kind === 'audio-capture') {
+            voiceFail('No microphone was found on this device. Please type your answer instead.');
+          } else if (kind === 'network') {
+            voiceFail('Voice needs an internet connection in this browser. Please type your answer, or try again when connected.');
+          } else {
+            voiceFail('Voice did not start. Please type your answer instead.');
+          }
+        };
         rec.onend = function () { btn.textContent = '🎤 Speak'; btn.disabled = false; };
-        try { rec.start(); } catch (err) { btn.textContent = '🎤 Speak'; btn.disabled = false; }
+        try { rec.start(); } catch (err) { voiceFail('Voice did not start. Please type your answer instead.'); }
       });
     });
   }
@@ -210,6 +228,12 @@
   // ------------------------------------------------------------ screens
   function render() {
     save();
+    try {
+      var cur = history.state || {};
+      if (cur.svrbStep !== S.step || cur.svrbMode !== S.mode) {
+        history.pushState({ svrbDoor: 'none', svrbStep: S.step, svrbMode: S.mode }, '', window.location.pathname + window.location.search);
+      }
+    } catch (e) {}
     if (!S.mode) return renderStart();
     if (S.mode === 'photo' || S.mode === 'paste') return renderReviewText();
     var steps = ['target', 'basics', 'experience', 'skills', 'languages', 'education', 'review'];
@@ -605,6 +629,7 @@
       S.reviewText = val('svrb-nr-review-input');
       S.posting = val('svrb-nr-review-posting');
       if (S.reviewText.length < 120) { nrError('That text is too short to build from. Please add your full resume text.'); return; }
+      if (S.reviewText.length > 24000) { nrError('That text is over 24,000 characters. Only the first part would be used, so shorten it first and keep your education and recent jobs near the top.'); return; }
       if (S.posting && S.posting.length < 80) { nrError('That job posting is too short to score against. Paste the full posting, or clear it.'); return; }
       if (!$('svrb-nr-honest').checked) { nrError('Please tick the box to confirm everything is true.'); return; }
       generate(S.reviewText, S.posting);
@@ -631,14 +656,25 @@
       var fd = new FormData();
       fd.append('action', 'svrb_ocr');
       fd.append('nonce', SVRB.nonce);
+      if (window.SVRB_IDENTITY) { fd.append('guestDevice', window.SVRB_IDENTITY.device()); fd.append('guestFp', window.SVRB_IDENTITY.fp()); }
       fd.append('mime', 'image/jpeg');
       fd.append('image', base64);
       fetch(SVRB.ajaxUrl, { method: 'POST', credentials: 'same-origin', body: fd })
-        .then(function (r) { return r.json(); })
+        .then(function (r) {
+          return r.text().then(function (text) {
+            try { return JSON.parse(text); } catch (e) {
+              throw new Error('Photo reading was blocked or the server sent an unexpected reply. Please try again, or paste your resume text instead.');
+            }
+          });
+        })
         .then(function (j) {
           if (!j || !j.success) throw new Error((j && j.data && j.data.message) || 'Photo reading failed. Please paste your resume text instead.');
           if (j.data.status === 'guest_limit') { note.textContent = j.data.message; return; }
           S.reviewText = j.data.text || '';
+          if (S.reviewText.length > 24000) {
+            S.reviewText = S.reviewText.slice(0, 24000);
+            note.textContent = 'That photo held more than 24,000 characters, so only the first part was kept. Check your education and recent jobs are included.';
+          }
           save();
           var box = $('svrb-nr-review-input');
           if (box) box.value = S.reviewText;
@@ -663,17 +699,31 @@
   }
 
   // ------------------------------------------------------------ doors
-  function showDoor(have) {
+  function showDoor(have, push) {
     door1.hidden = !have;
     wrap.hidden = have;
     doorHave.classList.toggle('svrb-door-active', have);
     doorNone.classList.toggle('svrb-door-active', !have);
     doorHave.setAttribute('aria-pressed', have);
     doorNone.setAttribute('aria-pressed', !have);
+    try { sessionStorage.setItem('svrb_door', have ? 'have' : 'none'); } catch (e) {}
+    if (push !== false) {
+      try { history.pushState({ svrbDoor: have ? 'have' : 'none', svrbStep: S.step, svrbMode: S.mode }, '', window.location.pathname + window.location.search); } catch (e) {}
+    }
     if (!have && !wrap.innerHTML) render();
   }
   doorHave.addEventListener('click', function () { showDoor(true); });
   doorNone.addEventListener('click', function () { showDoor(false); if (!wrap.innerHTML) render(); });
+  // Browser Back moves within the builder instead of leaving the tool.
+  window.addEventListener('popstate', function (e) {
+    var st = e.state || {};
+    if (st.svrbDoor) {
+      if (typeof st.svrbStep === 'number') S.step = st.svrbStep;
+      if (st.svrbMode) S.mode = st.svrbMode;
+      showDoor(st.svrbDoor === 'have', false);
+      if (st.svrbDoor === 'none') render();
+    }
+  });
 
   // Large text toggle (counsellor friendly), remembered for the session.
   var largeBtn = $('svrb-large-text');
@@ -719,6 +769,18 @@
   // Deep link: ?door=none opens Door 2 directly (partner and social links).
   try {
     var params = new URLSearchParams(window.location.search);
-    if (params.get('door') === 'none' || params.get('door') === 'noresume') showDoor(false);
+    var savedDoor = '';
+    try { savedDoor = sessionStorage.getItem('svrb_door') || ''; } catch (e) {}
+    if (params.get('door') === 'none' || params.get('door') === 'noresume') {
+      showDoor(false, false);
+    } else if (savedDoor === 'none' && (S.mode || S.step > 0 || S.name)) {
+      // Refresh mid-interview: restore the exact place, and say so.
+      showDoor(false, false);
+      render();
+      var restored = document.createElement('p');
+      restored.className = 'svrb-notice';
+      restored.textContent = 'Welcome back — we restored your place and your answers from this tab.';
+      wrap.insertBefore(restored, wrap.firstChild);
+    }
   } catch (e) {}
 })();

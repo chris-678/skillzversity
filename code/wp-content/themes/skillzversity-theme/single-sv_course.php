@@ -168,10 +168,10 @@ while ( have_posts() ) :
 							if ( $embed ) {
 								echo $embed; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- oEmbed HTML from WordPress.
 							} elseif ( $sv_show_thumb && has_post_thumbnail() ) {
-								the_post_thumbnail( 'sv-card', array( 'loading' => 'eager', 'alt' => '' ) );
+								the_post_thumbnail( 'sv-card', array( 'loading' => 'eager', 'alt' => sprintf( __( '%s course cover', 'skillzversity-theme' ), get_the_title() ) ) );
 							}
 						} elseif ( has_post_thumbnail() ) {
-							the_post_thumbnail( 'sv-card', array( 'loading' => 'eager', 'alt' => '' ) );
+							the_post_thumbnail( 'sv-card', array( 'loading' => 'eager', 'alt' => sprintf( __( '%s course cover', 'skillzversity-theme' ), get_the_title() ) ) );
 						} else {
 							echo '<span class="course-thumb-fallback">' . esc_html( svtheme_initials( get_the_title() ) ) . '</span>';
 						}

@@ -811,12 +811,21 @@ final class SVIP_Bank {
         return $picked;
     }
 
-    /** Next-practice suggestions: unused questions, weak topics first. */
-    public static function suggest(string $track, array $usedIds, array $weakTopics, int $count = 3): array {
+    /**
+     * Next-practice suggestions: unused questions at or below the
+     * session level, weak topics first. Senior questions are never
+     * suggested to an entry-level candidate.
+     */
+    public static function suggest(string $track, array $usedIds, array $weakTopics, int $count = 3, string $level = 'entry'): array {
+        $rank = ['entry' => 1, 'mid' => 2, 'senior' => 3, 'all' => 0];
+        $maxRank = $rank[$level] ?? 1;
         $weak = [];
         $rest = [];
         foreach (self::all() as $q) {
             if ($q['track'] !== $track || in_array($q['id'], $usedIds, true)) {
+                continue;
+            }
+            if (($rank[$q['level']] ?? 0) > $maxRank) {
                 continue;
             }
             if (in_array($q['topic'], $weakTopics, true)) {

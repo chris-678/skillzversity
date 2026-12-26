@@ -198,3 +198,27 @@
 [data-theme="dark"] .svrb-privacy-compact{background:#0A1633;border-color:#1B2A4E}
 [data-theme="dark"] .svrb-privacy-compact>p,[data-theme="dark"] .svrb-privacy-details ul{color:#C6D2EA}
 [data-theme="dark"] .svrb-privacy-details summary{color:#8FA8FF}
+
+/* ===== QA fixes 2026-12-24 (v1.5.0) ===== */
+/* Door isolation: [hidden] must win over .svrb-grid{display:grid} */
+.svrb-app [hidden]{display:none !important}
+/* Room to scroll clear of the fixed Ask widget and sticky header */
+.svrb-app{padding-bottom:130px}
+.svrb-app .svrb-card,.svrb-app #svrb-output,.svrb-app #svrb-noresume{scroll-margin-top:110px}
+/* Tap targets at least 44px */
+.svrb-link{display:inline-flex;align-items:center;min-height:44px;padding:10px 8px}
+.svrb-eyebrow a{display:inline-flex;align-items:center;min-height:44px;padding:10px 6px}
+.svrb-btn-small{min-height:44px;padding:10px 14px}
+.svrb-view-toggle button{min-height:44px;padding:10px 16px}
+.svrb-modal-close{width:44px;height:44px;display:flex;align-items:center;justify-content:center}
+.svrb-saved-open{min-height:44px}
+.svrb-drop:focus-visible,.svrb-btn:focus-visible,.svrb-link:focus-visible{outline:3px solid rgba(0,56,255,.45);outline-offset:2px}
+/* Translate progress feedback */
+.svrb-progress{margin-top:12px}
+.svrb-progress-bar{height:8px;border-radius:4px;background:#e3e9f4;overflow:hidden}
+.svrb-progress-bar span{display:block;height:8px;width:40%;border-radius:4px;background:#ff7a00;animation:svrb-slide 1.4s ease-in-out infinite alternate}
+@keyframes svrb-slide{from{margin-left:0}to{margin-left:60%}}
+@media (prefers-reduced-motion:reduce){.svrb-progress-bar span{animation:none;width:100%}}
+.svrb-chip-added{background:#eef3ff;border-color:#b9ccff;color:#14307a}
+[data-theme="dark"] .svrb-chip-added{background:#12234D;border-color:#2A3C66;color:#A9BEFF}
+.svrb-guest-delete{margin-top:10px}

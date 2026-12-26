@@ -222,3 +222,25 @@
 [data-theme="dark"] .svjt-switch-row p{color:#C6D2EA}
 [data-theme="dark"] .svjt-switch{background:#12234D;border-color:#2A3C66;color:#A9BEFF}
 [data-theme="dark"] .svjt-switch.svjt-on{background:#146c2e;border-color:#146c2e;color:#fff}
+
+/* Larger text that actually scales components (JT-14, CA-15) */
+.svjt-app.svjt-large{font-size:125%}
+.svjt-large .svjt-hero-title{font-size:clamp(32px,5.5vw,50px)}
+.svjt-large .svjt-sub,.svjt-large .svjt-boundary,.svjt-large .svjt-free-pill{font-size:19px}
+.svjt-large .svjt-card h2{font-size:25px}
+.svjt-large .svjt-card h3,.svjt-large .svjt-job-title{font-size:20px}
+.svjt-large .svjt-meta,.svjt-large .svjt-job-meta,.svjt-large .svjt-roadmap{font-size:17px}
+.svjt-large .svjt-btn,.svjt-large .svjt-tab,.svjt-large .svjt-chipbtn,.svjt-large .svjt-move-btn{font-size:18px}
+.svjt-large .svjt-kw,.svjt-large .svjt-tag,.svjt-large .svjt-count{font-size:15.5px}
+.svjt-large .svjt-list,.svjt-large .svjt-letter,.svjt-large .svjt-gap p{font-size:18.5px}
+.svjt-large .svjt-match-big{font-size:42px}
+.svjt-large .svjt-stat b{font-size:34px}
+.svjt-large .svjt-stat span,.svjt-large .svjt-switch-row p{font-size:17px}
+.svjt-large .svjt-label{font-size:18px}
+.svjt-large input,.svjt-large textarea,.svjt-large select{font-size:19px !important}
+.svjt-large .svca-log li{font-size:17.5px}
+.svjt-large .svca-pill,.svjt-large .svca-sample-tag{font-size:15.5px}
+.svca-salary-row{display:flex;gap:8px;flex-wrap:wrap}
+.svca-salary-row input{flex:1;min-width:160px}
+.svca-salary-row select{padding:11px;border:1.5px solid #c9d4e6;border-radius:10px;font-size:15px;font-family:inherit;background:#fff;color:#14203a;min-height:50px}
+[data-theme="dark"] .svca-salary-row select{background:#0D1C3E;border-color:#2A3C66;color:#EDF1FA}

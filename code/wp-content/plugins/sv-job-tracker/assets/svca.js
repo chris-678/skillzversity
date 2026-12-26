@@ -53,6 +53,69 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
   }
 
+  function safeUrl(u) {
+    return /^https?:\/\//i.test(String(u || '')) ? String(u) : '';
+  }
+
+  // CA-1: typed setup values survive every re-render. Snapshot all
+  // inputs before render, restore after, keep focus where it was.
+  var draft = null;
+  function snapshotInputs() {
+    var snap = { values: {}, focusId: '', selStart: null, selEnd: null };
+    panel.querySelectorAll('input[id], textarea[id], select[id]').forEach(function (el) {
+      snap.values[el.id] = el.value;
+    });
+    var active = document.activeElement;
+    if (active && active.id && panel.contains(active)) {
+      snap.focusId = active.id;
+      try { snap.selStart = active.selectionStart; snap.selEnd = active.selectionEnd; } catch (e) {}
+    }
+    return snap;
+  }
+  function restoreInputs(snap) {
+    if (!snap) return;
+    Object.keys(snap.values).forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el && snap.values[id] !== '') el.value = snap.values[id];
+    });
+    var slider = document.getElementById('svca-threshold');
+    var out = document.getElementById('svca-threshold-value');
+    if (slider && out) out.textContent = slider.value + ' of 100';
+    if (snap.focusId) {
+      var f = document.getElementById(snap.focusId);
+      if (f) {
+        f.focus();
+        try { if (snap.selStart !== null) f.setSelectionRange(snap.selStart, snap.selEnd); } catch (e) {}
+      }
+    }
+  }
+
+  // CA-5: guest setup draft lives on this device only, restored
+  // after registration or login, cleared once the agent is saved.
+  function saveDraft() {
+    if (!state || !state.isGuest) return;
+    var data = {
+      picked: picked,
+      choices: choices,
+      location: (document.getElementById('svca-location') || {}).value || '',
+      salary: (document.getElementById('svca-salary') || {}).value || '',
+      salaryCurrency: (document.getElementById('svca-salary-currency') || {}).value || 'USD',
+      threshold: (document.getElementById('svca-threshold') || {}).value || 60,
+      resume: (document.getElementById('svca-resume') || {}).value || '',
+      partner: SVCA.partner || ''
+    };
+    try { localStorage.setItem('svca_guest_setup', JSON.stringify(data)); } catch (e) {}
+  }
+  function loadDraft() {
+    try {
+      var raw = localStorage.getItem('svca_guest_setup');
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) { return null; }
+  }
+  function clearDraft() {
+    try { localStorage.removeItem('svca_guest_setup'); } catch (e) {}
+  }
+
   function catalogue() {
     var list = [];
     var groups = SVCA.trackGroups || {};
@@ -74,7 +137,13 @@
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
       body: body.toString()
-    }).then(function (r) { return r.json(); }).then(function (json) {
+    }).then(function (r) {
+      return r.text().then(function (text) {
+        try { return JSON.parse(text); } catch (e) {
+          throw new Error('That did not go through. Your typing is still on this screen. Please reload and try again.');
+        }
+      });
+    }).then(function (json) {
       if (!json || json.success !== true) {
         throw new Error(json && json.data && json.data.message ? json.data.message : 'Something went wrong. Please try again.');
       }
@@ -107,7 +176,7 @@
       + (job.sample ? ' <span class="svca-sample-tag">Sample</span>' : '') + '</div>'
       + '<p class="svjt-job-meta">' + esc(job.company || 'Company not stated')
       + (job.location ? ' · ' + esc(job.location) : '')
-      + (job.boardSource ? '<br>Found on ' + esc(job.boardSource) + (job.datePosted ? ' · Posted ' + esc(fmtDate(job.datePosted)) : '') : '')
+      + (job.boardSource ? '<br>' + (job.sample ? esc(job.boardSource) : 'Found on ' + esc(job.boardSource)) + (job.datePosted ? ' · Posted ' + esc(fmtDate(job.datePosted)) : '') : '')
       + (job.eligibility ? '<br><b>Eligibility:</b> ' + esc(job.eligibility) : '')
       + (job.deadline ? '<br>Deadline: ' + esc(fmtDate(job.deadline)) : '')
       + '</p>';
@@ -119,15 +188,16 @@
       h += '<p class="svjt-job-meta">' + esc(job.reasons.join(' · ')) + '</p>';
     }
     if ((m.matched || []).length) {
-      h += '<p class="svjt-meta"><b>Your resume proves:</b></p><div class="svjt-chips-row">'
+      h += '<p class="svjt-meta"><b>' + (job.sample ? 'Sample matched skills:' : 'Your resume proves:') + '</b></p><div class="svjt-chips-row">'
         + m.matched.map(function (r) { return '<span class="svjt-kw svjt-kw-hit">' + esc(r.term) + '</span>'; }).join('') + '</div>';
     }
     if ((m.missing || []).length) {
       h += '<p class="svjt-meta"><b>Not proven yet:</b></p><div class="svjt-chips-row">'
         + m.missing.map(function (r) { return '<span class="svjt-kw svjt-kw-miss">' + esc(r.term) + (r.importance === 'must' ? ' (must-have)' : '') + '</span>'; }).join('') + '</div>';
     }
-    h += '<div class="svjt-actions"><button type="button" class="svjt-btn" data-svca-toggle="' + esc(job.id) + '">' + (open ? 'Hide tailor pack' : 'See tailor checklist and cover letter') + '</button>'
-      + (job.url ? '<a class="svjt-btn" href="' + esc(job.url) + '" target="_blank" rel="noopener">Read posting</a>' : '')
+    if (job.postingNote) h += '<p class="svjt-meta">' + esc(job.postingNote) + '</p>';
+    h += '<div class="svjt-actions"><button type="button" class="svjt-btn" data-svca-toggle="' + esc(job.id) + '" aria-expanded="' + open + '">' + (open ? 'Hide tailor pack' : 'See tailor checklist and cover letter') + '</button>'
+      + (safeUrl(job.url) ? '<a class="svjt-btn" href="' + esc(safeUrl(job.url)) + '" target="_blank" rel="noopener">Read posting</a>' : '')
       + '</div>';
     if (open) {
       if ((m.checklist || []).length) {
@@ -146,7 +216,7 @@
       });
       if (m.coverLetter) {
         h += '<h3>Cover letter draft</h3>'
-          + '<p class="svjt-meta">Drafted only from your real history. Fill every square-bracket placeholder with your own true detail before you send it.</p>'
+          + '<p class="svjt-meta">' + (job.sample ? 'Sample draft showing the format. Your real draft comes only from your resume.' : 'Drafted only from your real history. Fill every square-bracket placeholder with your own true detail before you send it.') + '</p>'
           + '<div class="svjt-letter" id="svca-letter-' + esc(job.id) + '">' + esc(m.coverLetter) + '</div>'
           + '<div class="svjt-actions"><button type="button" class="svjt-btn" data-svca-copy="' + esc(job.id) + '">Copy cover letter</button></div>';
       }
@@ -194,7 +264,12 @@
 
   function setupCard() {
     var a = state.agent;
-    if (!choices.remotePref) choices = { remotePref: a.remotePref || 'any', level: a.level || 'entry', frequency: a.frequency || 'daily', alerts: a.alerts !== false };
+    if (!draft) draft = loadDraft();
+    if (!choices.remotePref) {
+      choices = draft && draft.choices ? draft.choices
+        : { remotePref: a.remotePref || 'any', level: a.level || 'entry', frequency: a.frequency || 'daily', alerts: a.alerts !== false };
+    }
+    if (!picked && draft && draft.picked) picked = draft.picked;
     if (!picked && a.track) {
       var found = catalogue().filter(function (t) { return t.key === a.track; })[0];
       if (found) picked = found;
@@ -211,25 +286,33 @@
       }).join('') + '</p>'
       + '<div id="svca-picked">' + pickedHtml() + '</div>'
       + '<label class="svjt-label" for="svca-location">Where are you based?</label>'
-      + '<input type="text" id="svca-location" placeholder="For example Toronto, Canada or Lagos, Nigeria" value="' + esc(a.location || state.profileLocation || '') + '">'
+      + '<input type="text" id="svca-location" placeholder="For example Toronto, Canada or Lagos, Nigeria" value="' + esc((draft && draft.location) || a.location || state.profileLocation || '') + '">'
       + '<p class="svjt-label">Work style</p>'
       + choiceRow('remotePref', [['any', 'Any'], ['remote', 'Remote'], ['hybrid', 'Hybrid'], ['onsite', 'On-site']], choices.remotePref)
       + '<p class="svjt-label">Your level</p>'
       + choiceRow('level', [['entry', 'Entry level'], ['mid', 'Mid level'], ['senior', 'Senior level']], choices.level)
-      + '<label class="svjt-label" for="svca-salary">Salary floor, optional</label>'
-      + '<input type="text" id="svca-salary" placeholder="For example 45000" value="' + esc(a.salaryFloor || '') + '">'
-      + '<p class="svjt-meta">Checked only when a listing states yearly pay. Listings with no stated pay are never guessed at.</p>'
+      + '<label class="svjt-label" for="svca-salary">Salary floor per year, optional</label>'
+      + '<div class="svca-salary-row"><input type="text" inputmode="numeric" id="svca-salary" placeholder="For example 45000 or 45k" value="' + esc((draft && draft.salary) || a.salaryFloor || '') + '">'
+      + '<label class="svjt-sr-only" for="svca-salary-currency">Salary currency</label>'
+      + '<select id="svca-salary-currency">' + ['USD', 'CAD', 'NGN', 'GBP', 'EUR'].map(function (c) {
+          var cur = (draft && draft.salaryCurrency) || a.salaryCurrency || 'USD';
+          return '<option value="' + c + '"' + (cur === c ? ' selected' : '') + '>' + c + ' per year</option>';
+        }).join('') + '</select></div>'
+      + '<p class="svjt-meta">Checked only when a listing states yearly pay in the same currency. Listings with no stated pay, or pay in another currency, are never guessed at.</p>'
       + '<label class="svjt-label" for="svca-threshold">Only queue matches scoring at least</label>'
-      + '<div class="svca-slider-row"><input type="range" id="svca-threshold" min="30" max="95" step="5" value="' + esc(a.threshold || 60) + '">'
-      + '<span class="svca-slider-value" id="svca-threshold-value">' + esc(a.threshold || 60) + ' of 100</span></div>'
+      + '<div class="svca-slider-row"><input type="range" id="svca-threshold" min="30" max="100" step="5" value="' + esc((draft && draft.threshold) || a.threshold || 60) + '">'
+      + '<span class="svca-slider-value" id="svca-threshold-value">' + esc((draft && draft.threshold) || a.threshold || 60) + ' of 100</span></div>'
       + '<p class="svjt-meta">Higher means fewer, stronger matches. Lower means more to review. Nothing below your line is queued.</p>'
       + '<p class="svjt-label">Alert me</p>'
       + choiceRow('frequency', [['instant', 'As found'], ['daily', 'Daily digest'], ['weekly', 'Weekly digest']], choices.frequency)
       + '<div class="svjt-switch-row"><p><b>Email alerts</b><br>Only when new matches are waiting. No empty digests.</p>'
-      + '<button type="button" class="svjt-switch' + (choices.alerts ? ' svjt-on' : '') + '" id="svca-alerts" aria-pressed="' + !!choices.alerts + '">' + (choices.alerts ? 'On' : 'Off') + '</button></div>';
+      + '<button type="button" class="svjt-switch' + (choices.alerts ? ' svjt-on' : '') + '" id="svca-alerts" role="switch" aria-checked="' + !!choices.alerts + '" aria-label="Email alerts" aria-pressed="' + !!choices.alerts + '">' + (choices.alerts ? 'On' : 'Off') + '</button></div>';
+    if (SVCA.partner || a.partner) {
+      h += '<p class="svjt-meta">Partner link: ' + esc(a.partner || SVCA.partner) + '. That partner sees aggregate counts only, never your name, resume or jobs.</p>';
+    }
     if (!state.hasResume) {
       h += '<label class="svjt-label" for="svca-resume">Your resume</label>'
-        + '<textarea id="svca-resume" rows="6" placeholder="Paste your resume text here, so every match score is honest"></textarea>'
+        + '<textarea id="svca-resume" rows="6" placeholder="Paste your resume text here, so every match score is honest">' + esc(draft && draft.resume ? draft.resume : '') + '</textarea>'
         + '<p class="svjt-meta">No resume yet? Build one free with the <a href="/tools/resume-builder/">AI Resume Builder</a>, including the no-resume door, then come back.</p>';
     } else {
       h += '<p class="svjt-meta">Your saved resume is on file. Every match is scored against it. Update it any time in the <a href="' + esc(SVCA.trackerUrl) + '">Job Tracker</a>.</p>';
@@ -237,7 +320,7 @@
     if (state.isGuest) {
       h += '<div class="svjt-actions"><a class="svjt-btn svjt-btn-primary" href="' + esc(SVCA.registerUrl) + '">Create free account and turn my agent on</a>'
         + '<a class="svjt-btn" href="' + esc(SVCA.loginUrl) + '">Log in</a></div>'
-        + '<p class="svjt-meta">Your agent works while you sleep, so it runs from your free account. Setup takes minutes and students pay nothing.</p>';
+        + '<p class="svjt-meta">Your agent works while you sleep, so it runs from your free account. Your setup on this screen is saved on this device only and restored after you register or log in, so you do not start again.</p>';
     } else {
       h += '<button type="button" class="svjt-btn svjt-btn-primary svjt-cta" id="svca-save"' + (busy ? ' disabled' : '') + '>'
         + (busy ? 'Saving…' : (a.enabled ? 'Save agent settings' : 'Turn my agent on')) + '</button>';
@@ -274,14 +357,16 @@
       + '<div class="svca-status">' + pill
       + (a.enabled ? '<span class="svjt-meta">Watching for <b>' + esc(a.trackLabel) + '</b> · threshold ' + esc(a.threshold) + ' of 100 · '
         + esc(a.frequency === 'instant' ? 'alerts as found' : (a.frequency === 'weekly' ? 'weekly digest' : 'daily digest'))
+        + ' · email alerts ' + (a.alerts ? 'on' : 'off')
+        + (a.partner ? ' · partner ' + esc(a.partner) : '')
         + (a.lastScanAt ? ' · last scan ' + esc(fmtDateTime(a.lastScanAt)) : ' · no scan yet') + '</span>' : '')
       + '</div>';
     if (a.enabled && !state.isGuest) {
       h += '<div class="svjt-actions">'
         + '<button type="button" class="svjt-btn svjt-btn-primary" id="svca-scan"' + (busy || a.paused ? ' disabled' : '') + '>' + (busy ? 'Scanning…' : 'Scan now') + '</button>'
-        + '<button type="button" class="svjt-btn" id="svca-toggle-setup">' + (showSetup ? 'Hide settings' : 'Agent settings') + '</button>'
-        + '<button type="button" class="svjt-btn" id="svca-pause">' + (a.paused ? 'Resume agent' : 'Pause agent') + '</button>'
-        + '<button type="button" class="svjt-btn" id="svca-test-digest">Email me my queue digest</button>'
+        + '<button type="button" class="svjt-btn" id="svca-toggle-setup"' + (busy ? ' disabled' : '') + '>' + (showSetup ? 'Hide settings' : 'Agent settings') + '</button>'
+        + '<button type="button" class="svjt-btn" id="svca-pause"' + (busy ? ' disabled' : '') + '>' + (a.paused ? 'Resume agent' : 'Pause agent') + '</button>'
+        + '<button type="button" class="svjt-btn" id="svca-test-digest"' + (busy ? ' disabled' : '') + '>Email me my queue digest</button>'
         + '</div>';
     }
     h += '</section>';
@@ -310,11 +395,11 @@
       h += '<p class="svjt-empty">No scans yet. Every scan is logged here honestly: boards checked, roles considered, matches queued. If a board is down, the log says so.</p>';
     } else {
       h += '<ul class="svca-log">' + log.map(function (entry) {
-        return '<li><time>' + esc(fmtDateTime(entry.at)) + '</time>' + esc(entry.message) + '</li>';
+        return '<li><time>' + esc(fmtDateTime(entry.at)) + (state.agent.timezone ? ' (' + esc(state.agent.timezone) + ')' : '') + '</time>' + esc(entry.message) + '</li>';
       }).join('') + '</ul>';
     }
     h += '<p class="svjt-meta">Boards watched: ' + esc((state.agent.sources || []).join(', ')) + '. Your agent checks these boards only. '
-      + 'Eligibility labels are quoted from each listing, and roles that state another country only are excluded.</p></section>';
+      + 'Eligibility labels are based on what each listing states about location, and roles that state another country only are excluded.</p></section>';
     return h;
   }
 
@@ -334,12 +419,17 @@
       + '<input type="hidden" name="_wpnonce" value="' + esc(state.nonce) + '">'
       + '<button type="submit" class="svjt-btn">Download my agent data</button></form>'
       + '<button type="button" class="svjt-btn" id="svca-delete">Delete my agent</button>'
+      + '<button type="button" class="svjt-btn" id="svca-delete-account">Delete my account</button>'
       + '</div></section>';
   }
 
   function render() {
     if (!state) return;
+    var snap = snapshotInputs();
     var h = '<div class="svca-panel-wrap">';
+    if (!state.isGuest && !state.agent.enabled && loadDraft() && !notice) {
+      h += '<p class="svjt-notice" role="status">Your guest setup was restored from this device. Check it, then turn your agent on.</p>';
+    }
     if (notice) h += '<p class="svjt-notice" role="status">' + esc(notice) + '</p>';
     if (error) h += '<p class="svjt-alert" role="alert">' + esc(error) + '</p>';
     if (SVCA.onTrackerPage && !state.agent.enabled && !state.isGuest) {
@@ -358,6 +448,7 @@
     h += '</div>';
     panel.innerHTML = h;
     bind();
+    restoreInputs(snap);
   }
 
   function run(promise, after) {
@@ -388,8 +479,8 @@
       var score = 0;
       if (label.indexOf(q) === 0) score = 100;
       else if (label.indexOf(q) !== -1) score = 80;
-      else if (syn.split(' ').some(function (w) { return w.indexOf(q) === 0; })) score = 60;
-      else if (syn.indexOf(q) !== -1) score = 40;
+      else if (syn.split(' ').some(function (w) { return q.length >= 3 ? w.indexOf(q) === 0 : w === q; })) score = 60;
+      else if (q.length >= 3 && syn.split(' ').some(function (w) { return w.indexOf(q) !== -1; })) score = 40;
       else if (t.group.toLowerCase().indexOf(q) !== -1) score = 20;
       if (score) scored.push({ t: t, score: score });
     });
@@ -405,13 +496,18 @@
       list.innerHTML = '<li class="svjt-no-match">No role matches that yet. Try a plain job title like nurse or cashier, or pick General Interview and your agent watches broadly.</li>';
     } else {
       list.innerHTML = suggestions.map(function (t, i) {
-        return '<li class="svjt-suggestion' + (i === activeIdx ? ' svjt-suggestion-active' : '') + '" role="option" aria-selected="' + (i === activeIdx) + '" data-svca-pick="' + esc(t.key) + '">'
+        return '<li class="svjt-suggestion' + (i === activeIdx ? ' svjt-suggestion-active' : '') + '" role="option" id="svca-option-' + i + '" aria-selected="' + (i === activeIdx) + '" data-svca-pick="' + esc(t.key) + '">'
           + '<span class="svjt-suggestion-name">' + esc(t.label) + '</span>'
           + '<span class="svjt-suggestion-group">' + esc(t.group) + '</span></li>';
       }).join('');
     }
     list.hidden = false;
     input.setAttribute('aria-expanded', 'true');
+    if (activeIdx >= 0 && suggestions.length) {
+      input.setAttribute('aria-activedescendant', 'svca-option-' + activeIdx);
+    } else {
+      input.removeAttribute('aria-activedescendant');
+    }
     list.querySelectorAll('[data-svca-pick]').forEach(function (el) {
       el.addEventListener('mousedown', function (ev) {
         ev.preventDefault();
@@ -424,7 +520,10 @@
     var list = document.getElementById('svca-suggestions');
     var input = document.getElementById('svca-track-search');
     if (list) list.hidden = true;
-    if (input) input.setAttribute('aria-expanded', 'false');
+    if (input) {
+      input.setAttribute('aria-expanded', 'false');
+      input.removeAttribute('aria-activedescendant');
+    }
     activeIdx = -1;
   }
 
@@ -432,6 +531,7 @@
     var found = catalogue().filter(function (t) { return t.key === key; })[0];
     if (!found) return;
     picked = found;
+    saveDraft();
     hideSuggestions();
     var box = document.getElementById('svca-picked');
     if (box) box.innerHTML = pickedHtml();
@@ -497,9 +597,20 @@
     });
     panel.querySelectorAll('[data-svca-choice]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        choices[btn.getAttribute('data-svca-choice')] = btn.getAttribute('data-value');
-        render();
+        var name = btn.getAttribute('data-svca-choice');
+        choices[name] = btn.getAttribute('data-value');
+        panel.querySelectorAll('[data-svca-choice="' + name + '"]').forEach(function (b) {
+          var on = b === btn;
+          b.classList.toggle('svjt-active', on);
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        saveDraft();
       });
+    });
+    ['svca-location', 'svca-salary', 'svca-salary-currency', 'svca-threshold', 'svca-resume'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.addEventListener('input', saveDraft);
+      if (el) el.addEventListener('change', saveDraft);
     });
     var slider = document.getElementById('svca-threshold');
     if (slider) slider.addEventListener('input', function () {
@@ -509,7 +620,11 @@
     var alertsBtn = document.getElementById('svca-alerts');
     if (alertsBtn) alertsBtn.addEventListener('click', function () {
       choices.alerts = !choices.alerts;
-      render();
+      alertsBtn.classList.toggle('svjt-on', choices.alerts);
+      alertsBtn.textContent = choices.alerts ? 'On' : 'Off';
+      alertsBtn.setAttribute('aria-pressed', choices.alerts ? 'true' : 'false');
+      alertsBtn.setAttribute('aria-checked', choices.alerts ? 'true' : 'false');
+      saveDraft();
     });
 
     var save = document.getElementById('svca-save');
@@ -526,13 +641,14 @@
         remotePref: choices.remotePref,
         level: choices.level,
         salaryFloor: (document.getElementById('svca-salary') || {}).value || '',
+        salaryCurrency: (document.getElementById('svca-salary-currency') || {}).value || 'USD',
         threshold: (document.getElementById('svca-threshold') || {}).value || 60,
         frequency: choices.frequency,
         alerts: choices.alerts ? 1 : 0,
         partner: SVCA.partner || ''
       };
       if (resumeEl && resumeEl.value.trim()) data.resumeText = resumeEl.value;
-      run(ajax('svca_save_setup', data), function () { showSetup = false; });
+      run(ajax('svca_save_setup', data), function () { showSetup = false; clearDraft(); draft = null; });
     });
 
     var scan = document.getElementById('svca-scan');
@@ -547,6 +663,14 @@
     var testDigest = document.getElementById('svca-test-digest');
     if (testDigest) testDigest.addEventListener('click', function () {
       run(ajax('svca_test_digest', {}));
+    });
+    var delAccount = document.getElementById('svca-delete-account');
+    if (delAccount) delAccount.addEventListener('click', function () {
+      var typed = window.prompt('This deletes your whole Skillzversity account, agent and tracker. Type DELETE to confirm.');
+      if (typed !== 'DELETE') return;
+      ajax('svjt_delete_account', { confirm: 'DELETE' }).then(function (data) {
+        window.location.href = data.redirect || '/';
+      }).catch(function (e) { error = e.message; render(); });
     });
     var del = document.getElementById('svca-delete');
     if (del) del.addEventListener('click', function () {
@@ -610,12 +734,20 @@
   }
 
   var largeBtn = document.getElementById('svca-large-text');
-  if (largeBtn) largeBtn.addEventListener('click', function () {
+  function applyLarge(on) {
     var app = document.getElementById('svca-app');
     if (!app) return;
-    var on = app.classList.toggle('svjt-large');
-    largeBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    largeBtn.textContent = on ? 'Normal text' : 'Larger text';
+    app.classList.toggle('svjt-large', on);
+    if (largeBtn) {
+      largeBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      largeBtn.textContent = on ? 'Normal text' : 'Larger text';
+    }
+    try { localStorage.setItem('svjt_large_text', on ? '1' : '0'); } catch (e) {}
+  }
+  try { if (localStorage.getItem('svjt_large_text') === '1') applyLarge(true); } catch (e) {}
+  if (largeBtn) largeBtn.addEventListener('click', function () {
+    var app = document.getElementById('svca-app');
+    applyLarge(!(app && app.classList.contains('svjt-large')));
   });
 
   ajax('svca_bootstrap', {}).then(function (data) {

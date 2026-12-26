@@ -11,7 +11,7 @@ $all_url     = get_post_type_archive_link( 'sv_course' ) ? get_post_type_archive
 $terms       = get_terms(
 	array(
 		'taxonomy'   => 'sv_course_category',
-		'hide_empty' => false,
+		'hide_empty' => true, // Empty categories only bury the catalogue (HUB-8/HUB-17).
 		'orderby'    => 'name',
 	)
 );
@@ -33,7 +33,8 @@ $sv_show_filter = ! class_exists( 'SV_Settings' ) || SV_Settings::bool( 'enable_
 	</div>
 	<?php endif; ?>
 	<?php if ( $sv_show_filter && $terms && ! is_wp_error( $terms ) ) : ?>
-		<div class="filter-row" role="group" aria-label="<?php esc_attr_e( 'Filter by category', 'skillzversity-theme' ); ?>">
+		<button class="filter-toggle" type="button" data-filter-toggle aria-expanded="false" aria-controls="sv-category-filters"><?php esc_html_e( 'Filter by category', 'skillzversity-theme' ); ?> <span aria-hidden="true">▾</span></button>
+		<div class="filter-row filter-pills" id="sv-category-filters" role="group" aria-label="<?php esc_attr_e( 'Filter by category', 'skillzversity-theme' ); ?>">
 			<a class="pill<?php echo '' === $active_term ? ' active' : ''; ?>" href="<?php echo esc_url( $all_url ); ?>" data-filter-pill=""><?php esc_html_e( 'All courses', 'skillzversity-theme' ); ?></a>
 			<?php foreach ( $terms as $term ) : ?>
 				<a class="pill<?php echo $active_term === $term->slug ? ' active' : ''; ?>" href="<?php echo esc_url( get_term_link( $term ) ); ?>" data-filter-pill="<?php echo esc_attr( $term->slug ); ?>"><?php echo esc_html( $term->name ); ?></a>
@@ -44,6 +45,7 @@ $sv_show_filter = ! class_exists( 'SV_Settings' ) || SV_Settings::bool( 'enable_
 <?php endif; ?>
 
 <?php if ( have_posts() ) : ?>
+	<h2 class="screen-reader-text"><?php esc_html_e( 'Courses', 'skillzversity-theme' ); ?></h2>
 	<div class="course-grid" data-course-grid>
 		<?php
 		while ( have_posts() ) :
@@ -55,7 +57,7 @@ $sv_show_filter = ! class_exists( 'SV_Settings' ) || SV_Settings::bool( 'enable_
 
 	<div class="empty-state" data-filter-empty hidden>
 		<div class="empty-ic"><?php svtheme_icon( 'search' ); ?></div>
-		<h3><?php esc_html_e( 'No courses match that search', 'skillzversity-theme' ); ?></h3>
+		<h2><?php esc_html_e( 'No courses match that search', 'skillzversity-theme' ); ?></h2>
 		<p><?php esc_html_e( 'Try a different keyword, or browse the full catalogue — your next skill is in here somewhere.', 'skillzversity-theme' ); ?></p>
 		<button class="btn btn-primary" type="button" data-filter-reset><?php esc_html_e( 'Show all courses', 'skillzversity-theme' ); ?></button>
 	</div>
@@ -75,7 +77,7 @@ $sv_show_filter = ! class_exists( 'SV_Settings' ) || SV_Settings::bool( 'enable_
 <?php else : ?>
 	<div class="empty-state">
 		<div class="empty-ic"><?php svtheme_icon( 'book' ); ?></div>
-		<h3><?php esc_html_e( 'No courses here yet', 'skillzversity-theme' ); ?></h3>
+		<h2><?php esc_html_e( 'No courses here yet', 'skillzversity-theme' ); ?></h2>
 		<p><?php esc_html_e( 'This shelf is being stocked. Check back soon, or explore the full catalogue in the meantime.', 'skillzversity-theme' ); ?></p>
 		<a class="btn btn-primary" href="<?php echo esc_url( $all_url ); ?>"><?php esc_html_e( 'Browse all courses', 'skillzversity-theme' ); ?></a>
 	</div>

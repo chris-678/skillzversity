@@ -11,6 +11,28 @@
   var errEl = $('svrb-error'), noticeEl = $('svrb-notice'), translateBtn = $('svrb-translate');
   var state = { translations: [], current: null, view: 'translated', editing: false, draft: null, busy: false, jobsCache: {}, isGuest: !!SVRB.isGuest, guestToken: '', guestRemaining: null };
   try { state.guestToken = sessionStorage.getItem('svrb_guest_token') || ''; } catch (e) {}
+  // Guest identity for fair daily limits: a random device token kept
+  // in this browser plus a coarse fingerprint the server hashes.
+  function guestDevice() {
+    try {
+      var d = localStorage.getItem('svrb_device') || '';
+      if (!/^[a-f0-9]{32}$/.test(d)) {
+        d = '';
+        var bytes = new Uint8Array(16);
+        (window.crypto || {}).getRandomValues ? crypto.getRandomValues(bytes) : bytes.forEach(function (_, i) { bytes[i] = Math.floor(Math.random() * 256); });
+        bytes.forEach(function (b) { d += ('0' + b.toString(16)).slice(-2); });
+        localStorage.setItem('svrb_device', d);
+      }
+      return d;
+    } catch (e) { return ''; }
+  }
+  function guestFp() {
+    try {
+      return [navigator.language || '', Intl.DateTimeFormat().resolvedOptions().timeZone || '',
+        screen.width + 'x' + screen.height, navigator.platform || '', navigator.hardwareConcurrency || ''].join('|');
+    } catch (e) { return ''; }
+  }
+  window.SVRB_IDENTITY = { device: guestDevice, fp: guestFp };
 
   if (window.pdfjsLib) { pdfjsLib.GlobalWorkerOptions.workerSrc = SVRB.pdfWorker; }
 
@@ -40,6 +62,7 @@
   function showGateModal(title, body) {
     var old = $('svrb-gate-modal');
     if (old) old.remove();
+    var opener = document.activeElement;
     var wrap = document.createElement('div');
     wrap.id = 'svrb-gate-modal';
     wrap.className = 'svrb-modal-backdrop';
@@ -48,10 +71,25 @@
       + '<h2>' + esc(title) + '</h2><p>' + body + '</p>'
       + '<p class="svrb-modal-actions"><a class="svrb-btn svrb-btn-primary" href="' + esc(withClaim(SVRB.registerUrl)) + '">Create free account</a>'
       + '<a class="svrb-btn" href="' + esc(withClaim(SVRB.loginUrl)) + '">Log in</a></p>'
-      + '<p class="svrb-meta">Free forever for students — unlimited translations, saved versions, PDF/DOCX download. The result you just made will be waiting in your account.</p></div>';
+      + '<p class="svrb-meta">Free forever for students — unlimited translations, saved versions, PDF/DOCX download. Create your account within 2 hours and the result you just made will be waiting in your account.</p></div>';
     document.body.appendChild(wrap);
-    wrap.querySelector('.svrb-modal-close').addEventListener('click', function () { wrap.remove(); });
-    wrap.addEventListener('click', function (e) { if (e.target === wrap) wrap.remove(); });
+    function closeModal() {
+      wrap.remove();
+      document.removeEventListener('keydown', onKey, true);
+      if (opener && opener.focus) opener.focus();
+    }
+    function onKey(e) {
+      if (e.key === 'Escape') { e.preventDefault(); closeModal(); return; }
+      if (e.key !== 'Tab') return;
+      var focusables = wrap.querySelectorAll('a[href], button:not([disabled])');
+      if (!focusables.length) return;
+      var firstEl = focusables[0], lastEl = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === firstEl) { e.preventDefault(); lastEl.focus(); }
+      else if (!e.shiftKey && document.activeElement === lastEl) { e.preventDefault(); firstEl.focus(); }
+    }
+    document.addEventListener('keydown', onKey, true);
+    wrap.querySelector('.svrb-modal-close').addEventListener('click', closeModal);
+    wrap.addEventListener('click', function (e) { if (e.target === wrap) closeModal(); });
     var first = wrap.querySelector('.svrb-btn-primary');
     if (first) first.focus();
   }
@@ -64,24 +102,67 @@
     var fd = new FormData();
     fd.append('action', action);
     fd.append('nonce', SVRB.nonce);
+    fd.append('guestDevice', guestDevice());
+    fd.append('guestFp', guestFp());
+    if (SVRB.partner) fd.append('partner', SVRB.partner);
     Object.keys(data || {}).forEach(function (k) { fd.append(k, data[k]); });
     return fetch(SVRB.ajaxUrl, { method: 'POST', credentials: 'same-origin', body: fd })
-      .then(function (r) { return r.json(); })
+      .then(function (r) {
+        return r.text().then(function (text) {
+          var j = null;
+          try { j = JSON.parse(text); } catch (e) { j = null; }
+          if (!j) {
+            // A security filter (WAF) or server error returned a web
+            // page instead of data. Say so plainly, keep user text.
+            throw new Error(r.status === 403
+              ? 'Our security filter blocked that text. Remove code-like text such as script tags or HTML from your resume, then try again. Your text is still in the box.'
+              : 'The server sent an unexpected reply (error ' + r.status + '). Please wait a moment and try again. Your text is still in the box.');
+          }
+          return j;
+        });
+      })
       .then(function (j) {
         if (!j || !j.success) {
           throw new Error((j && j.data && j.data.message) || 'Something went wrong. Please try again.');
         }
         return j.data;
+      })
+      .catch(function (e) {
+        if (e && /Failed to fetch|NetworkError|Load failed/i.test(e.message || '')) {
+          throw new Error('Connection problem. Check your internet, then try again. Your text is still in the box.');
+        }
+        throw e;
       });
   }
+  window.SVRB_AJAX = ajax;
 
   function updateCount() {
     var t = resumeEl.value.trim();
     if (!t) { countEl.textContent = 'Nothing added yet'; return; }
     var words = t.split(/\s+/).length;
-    countEl.textContent = words + ' words · ' + t.length + ' characters';
+    countEl.textContent = words + ' words · ' + t.length + ' characters'
+      + (t.length > 24000 ? ' — over the 24,000 character limit: only the first part will be translated, so shorten it and keep your education and recent jobs near the top.' : '');
   }
-  resumeEl.addEventListener('input', updateCount);
+  // Refresh safety: Door 1 text survives a reload in this tab.
+  function persistDoor1() {
+    try {
+      sessionStorage.setItem('svrb_door1', JSON.stringify({ resume: resumeEl.value, job: jobEl.value }));
+    } catch (e) {}
+  }
+  resumeEl.addEventListener('input', function () { updateCount(); persistDoor1(); });
+  jobEl.addEventListener('input', function () {
+    persistDoor1();
+    if (jobEl.value.trim().length > 16000) {
+      showNotice('That job description is over 16,000 characters. Only the first part will be scored against, so trim it to the requirements section if you can.');
+    }
+  });
+  try {
+    var savedDoor1 = JSON.parse(sessionStorage.getItem('svrb_door1') || 'null');
+    if (savedDoor1 && (savedDoor1.resume || savedDoor1.job)) {
+      resumeEl.value = savedDoor1.resume || '';
+      jobEl.value = savedDoor1.job || '';
+    }
+  } catch (e) {}
 
   // ---------------------------------------------------------- extraction
   function garbleRatio(text) {
@@ -151,7 +232,9 @@
     else if (name.endsWith('.txt')) p = file.text();
     else { note.textContent = 'Please choose a PDF, DOCX or TXT file — or paste your resume text below.'; return; }
     p.then(function (text) {
-      text = (text || '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 24000);
+      text = (text || '').replace(/\n{3,}/g, '\n\n').trim();
+      var wasTruncated = text.length > 24000;
+      text = text.slice(0, 24000);
       if (text.length < 120 || garbleRatio(text) > 0.25) {
         note.textContent = 'We couldn\'t read that file cleanly — it may be a scan or image-based. Upload the DOCX version, or paste your resume text instead.';
         return;
@@ -159,7 +242,10 @@
       resumeEl.value = text;
       updateCount();
       note.textContent = 'Loaded: ' + file.name + ' — review the text below, then press Translate.';
-      showNotice('Your file was read on this device. Nothing has been sent yet — review the text, then press Translate.');
+      showNotice(wasTruncated
+        ? 'Your file was longer than 24,000 characters, so only the first part was loaded. Check that your education and recent jobs are included, or shorten the text. Nothing has been sent yet.'
+        : 'Your file was read on this device. Nothing has been sent yet — review the text, then press Translate.');
+      persistDoor1();
     }).catch(function () {
       note.textContent = 'We couldn\'t read that file cleanly. Upload the DOCX version, or paste your resume text instead.';
     });
@@ -216,7 +302,7 @@
   $('svrb-example').addEventListener('click', function () {
     resumeEl.value = EXAMPLE_RESUME;
     jobEl.value = EXAMPLE_JOB;
-    updateCount();
+    updateCount(); persistDoor1();
     showError('');
     showNotice('Example loaded (fictional person). Press Translate my resume to see it work.');
   });
@@ -229,10 +315,34 @@
     var job = jobEl.value.trim();
     if (resumeText.length < 120) { showError('Your resume text is too short to translate. Paste your full resume first.'); return; }
     if (job && job.length < 80) { showError('That job description is too short to score against. Paste the full posting, or leave it blank.'); return; }
+    if (/<\s*script|onerror\s*=|javascript\s*:|<\?php/i.test(resumeText + ' ' + job)) {
+      showError('Your text contains code-like text such as script tags or HTML, which our security filter will block. Remove those lines, then press Translate again.');
+      return;
+    }
     state.busy = true;
     translateBtn.disabled = true;
     translateBtn.textContent = 'Translating honestly…';
-    ajax('svrb_translate', { resumeText: resumeText, jobDescription: job })
+    var progressEl = $('svrb-progress');
+    if (!progressEl) {
+      progressEl = document.createElement('div');
+      progressEl.id = 'svrb-progress';
+      progressEl.className = 'svrb-progress';
+      progressEl.setAttribute('aria-live', 'polite');
+      translateBtn.parentNode.insertBefore(progressEl, translateBtn.nextSibling);
+    }
+    var startedAt = Date.now();
+    var stages = ['Reading your resume…', 'Matching it to the job…', 'Checking every claim against your original…', 'Building your score and gap report…'];
+    function tickProgress() {
+      var secs = Math.round((Date.now() - startedAt) / 1000);
+      var stage = stages[Math.min(stages.length - 1, Math.floor(secs / 8))];
+      progressEl.innerHTML = '<div class="svrb-progress-bar"><span></span></div><p class="svrb-meta">'
+        + stage + ' ' + secs + 's'
+        + (secs >= 15 ? ' — still working. This can take up to a minute on slow connections. Please keep this page open; your text is saved in this tab if you must refresh.' : '')
+        + '</p>';
+    }
+    tickProgress();
+    var progressTimer = setInterval(tickProgress, 1000);
+    ajax('svrb_translate', { resumeText: resumeText, jobDescription: job, partnerRole: window.SVRB_PARTNER_ROLE || '' })
       .then(function (data) {
         if (data.status === 'guest_limit') {
           showGateModal('Free guest limit reached for today', esc(data.message || 'You have used your free guest translations for today. Create a free account for unlimited translations and downloads.'));
@@ -259,10 +369,15 @@
           ? 'Done. Review every line — then log in free to download it. Your result is kept for 2 hours.'
           : 'Done. Review every line before you send it.');
         var out = $('svrb-output');
-        if (out) out.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (out) {
+          var y = out.getBoundingClientRect().top + window.pageYOffset - 110;
+          window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+        }
       })
       .catch(function (e) { showError(e.message); })
       .finally(function () {
+        clearInterval(progressTimer);
+        if (progressEl) progressEl.innerHTML = '';
         state.busy = false;
         translateBtn.disabled = false;
         translateBtn.textContent = 'Translate my resume';
@@ -363,7 +478,7 @@
     form.action = SVRB.exportUrl;
     form.target = '_blank';
     form.style.display = 'none';
-    [['action', 'svrb_export'], ['_wpnonce', SVRB.nonce], ['format', format], ['resume', JSON.stringify(resume)]].forEach(function (pair) {
+    [['action', 'svrb_export'], ['_wpnonce', SVRB.nonce], ['format', format], ['resume', JSON.stringify(resume)], ['partner', SVRB.partner || '']].forEach(function (pair) {
       var input = document.createElement('input');
       input.type = 'hidden'; input.name = pair[0]; input.value = pair[1];
       form.appendChild(input);
@@ -387,13 +502,19 @@
       var gain = (t.scoreAfter != null && t.scoreBefore != null) ? t.scoreAfter - t.scoreBefore : 0;
       var copy = gain > 0
         ? 'Up ' + gain + ' points by surfacing skills you already had.'
-        : 'Same score: your original already named the matched skills — the gain here is format, clarity and stronger bullets.';
+        : (gain < 0
+          ? 'Down ' + Math.abs(gain) + ' points, honestly: your original mentioned some keywords only to say you do not have them, or without evidence. We removed those claims instead of counting them. The gaps below are the real skills to build.'
+          : 'Same score: your original already named the matched skills — the gain here is format, clarity and stronger bullets.');
+      copy += ' The score counts only skills your original evidences.';
       h += '<div class="svrb-card svrb-ats-panel" id="svrb-ats-panel"><h2>Your ATS score' + (t.result.jobTitle ? ' — ' + esc(t.result.jobTitle) : '') + '</h2>'
         + '<p class="svrb-ats-headline">ATS keyword match: <strong>' + (t.scoreBefore == null ? '—' : t.scoreBefore) + ' → ' + (t.scoreAfter == null ? '—' : t.scoreAfter) + '</strong></p>'
         + '<div class="svrb-dials">' + dial(t.scoreBefore, 'Before', '#9fb0cc') + '<span class="svrb-arrow">→</span>' + dial(t.scoreAfter, 'After', '#1f9d55') + '</div>'
         + '<p>' + esc(copy) + ' The rest are real gaps — we do not fake those.</p>'
         + '<div class="svrb-chips">' + t.result.chips.map(function (c) {
-            return '<span class="svrb-chip ' + (c.matched ? 'svrb-chip-ok' : 'svrb-chip-miss') + '">' + (c.matched ? '✓ ' : '✗ ') + esc(c.term) + (c.importance === 'must' ? ' <small>must</small>' : '') + '</span>';
+            if (c.inResume && !c.evidenced) {
+              return '<span class="svrb-chip svrb-chip-added">+ ' + esc(c.term) + ' <small>added by you, not in original — not scored</small></span>';
+            }
+            return '<span class="svrb-chip ' + (c.matched ? 'svrb-chip-ok' : 'svrb-chip-miss') + '">' + (c.matched ? '✓ ' : '✗ ') + esc(c.term) + (c.denied ? ' <small>you said you do not have this yet</small>' : (c.importance === 'must' ? ' <small>must</small>' : '')) + '</span>';
           }).join('') + '</div></div>';
     } else {
       h += '<div class="svrb-card svrb-ats-panel svrb-ats-notice" id="svrb-ats-panel"><h2>Your ATS score</h2>'
@@ -410,7 +531,8 @@
       + '<button type="button" class="svrb-btn svrb-btn-small" id="svrb-docx">DOCX</button>'
       + '<button type="button" class="svrb-btn svrb-btn-small" id="svrb-copy">Copy text</button>'
       + '</div>'
-      + (state.isGuest ? '<p class="svrb-meta svrb-guest-hint">You are viewing as a guest — everything is visible. <strong>Log in free to download</strong> the PDF/DOCX or copy the text; this result will be waiting in your account.</p>' : '')
+      + (state.isGuest ? '<p class="svrb-meta svrb-guest-hint">You are viewing as a guest — everything is visible. <strong>Log in free to download</strong> the PDF/DOCX or copy the text; create your account within 2 hours and this result will be waiting in your account.</p>'
+          + '<p class="svrb-guest-delete"><button type="button" class="svrb-btn svrb-btn-small svrb-btn-danger-ghost" id="svrb-guest-delete">Delete my result now</button> <span class="svrb-meta">Guest results delete themselves after 2 hours. Delete now if you want it gone immediately.</span></p>' : '')
       + '<div class="svrb-view-toggle" role="tablist">'
       + ['translated', 'compare', 'original'].map(function (v) {
           var label = v === 'translated' ? 'Translated' : (v === 'compare' ? 'Compare with original' : 'Your original');
@@ -572,7 +694,7 @@
     });
     h += '<label class="svrb-label" for="svrb-e-certs">Certifications (one per line)</label><textarea id="svrb-e-certs" rows="2">' + esc((r.certifications || []).join('\n')) + '</textarea>'
       + '<label class="svrb-label" for="svrb-e-langs">Languages (comma-separated)</label><input type="text" id="svrb-e-langs" value="' + esc((r.languages || []).join(', ')) + '">'
-      + '<p class="svrb-meta">Education and projects are kept as translated in this version — re-translate or edit the DOCX to change them. Only add skills you can prove; your score and gap report update when you save.</p>';
+      + '<p class="svrb-meta">Education and projects are kept as translated in this version — re-translate or edit the DOCX to change them. Only add skills you can prove. Keywords your original does not evidence are shown as added by you and do not raise your score or close gaps.</p>';
     return h;
   }
 
@@ -616,6 +738,22 @@
       } else {
         showError('Copy is not available in this browser — use the PDF or DOCX download instead.');
       }
+    });
+    var guestDeleteBtn = $('svrb-guest-delete');
+    if (guestDeleteBtn) guestDeleteBtn.addEventListener('click', function () {
+      if (guestDeleteBtn.getAttribute('data-confirm') !== '1') {
+        guestDeleteBtn.setAttribute('data-confirm', '1');
+        guestDeleteBtn.textContent = 'Confirm delete my result';
+        return;
+      }
+      ajax('svrb_delete', { id: 0, guestToken: state.guestToken }).then(function () {
+        state.current = null;
+        state.translations = [];
+        state.guestToken = '';
+        try { sessionStorage.removeItem('svrb_guest_token'); } catch (e) {}
+        renderAll();
+        showNotice('Your guest result was deleted from our server now.');
+      }).catch(function (e) { showError(e.message); });
     });
     var gotoJobBtn = $('svrb-goto-job');
     if (gotoJobBtn) gotoJobBtn.addEventListener('click', function () {
@@ -715,10 +853,11 @@
   fetch(SVRB.ajaxUrl, {
     method: 'POST',
     credentials: 'same-origin',
-    body: (function () { var fd = new FormData(); fd.append('action', 'svrb_bootstrap'); return fd; })()
+    body: (function () { var fd = new FormData(); fd.append('action', 'svrb_bootstrap'); fd.append('guestDevice', guestDevice()); fd.append('guestFp', guestFp()); return fd; })()
   }).then(function (r) { return r.json(); }).then(function (j) {
     if (!j || !j.success) throw new Error((j && j.data && j.data.message) || 'Could not load your builder.');
     SVRB.nonce = j.data.nonce;
+    if (j.data.guestDevice) { try { localStorage.setItem('svrb_device', j.data.guestDevice); } catch (e) {} }
     state.isGuest = !!j.data.isGuest;
     if (j.data.guestToken) {
       state.guestToken = j.data.guestToken;

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SV Interview Practice Studio
  * Description: Skillzversity AI Interview Practice Studio — practise real interview questions by voice or typing, honest grading on a published 100-point rubric, coached retries and gap-to-lesson links. Guests can try it free; download requires a free account. Logged-in students: free and unlimited.
- * Version: 1.2.2
+ * Version: 1.3.1
  * Author: Skillzversity
  * Text Domain: sv-interview-practice
  * Requires at least: 6.0
@@ -21,13 +21,14 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-const VERSION = '1.2.2';
+const VERSION = '1.3.1';
 const NONCE = 'svip_nonce';
 const PAGE_SLUG = 'tools/interview-practice';
 const GUEST_DAILY_SESSIONS = 1;        // full practice sessions per guest IP per day (Chris 2026-12-24)
 const GUEST_GLOBAL_DAILY_SESSIONS = 100; // site-wide guest cap per day; each session uses several AI grading calls, so this is lower than the Resume Builder cap
 const GUEST_TTL = 7200;                // guest session kept 2 hours so login can claim it, then auto-deleted
 const GUEST_COOKIE = 'svip_guest_token';
+const GUEST_DEVICE_COOKIE = 'svip_guest_device'; // daily-limit identity alongside the IP counter; clearing one alone no longer resets the day
 const DB_OPTION = 'svip_db_version';
 const DB_VERSION = '1';
 
@@ -50,9 +51,11 @@ final class Plugin {
         add_filter('sv_seo_description', [self::class, 'seo_description'], 20);
         add_action('wp_head', [self::class, 'og_image_dims'], 5);
         add_filter('login_message', [self::class, 'login_message']);
+        add_filter('sv_guard_security_headers', [self::class, 'security_headers']);
+        add_action('wp_head', [self::class, 'schema'], 6);
         add_filter('sv_dashboard_sections', [self::class, 'dashboard_section'], 45, 2);
 
-        foreach (['bootstrap', 'start', 'grade', 'finish', 'delete', 'delete_all'] as $action) {
+        foreach (['bootstrap', 'start', 'grade', 'finish', 'delete', 'delete_all', 'resume', 'copy'] as $action) {
             add_action('wp_ajax_svip_' . $action, [self::class, 'ajax_' . $action]);
             add_action('wp_ajax_nopriv_svip_' . $action, [self::class, 'ajax_' . $action]);
         }
@@ -121,7 +124,10 @@ final class Plugin {
     // 2-hour server record and is claimed into the account at login.
 
     private static function guest_ip(): string {
-        foreach (['HTTP_CF_CONNECTING_IP', 'HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR'] as $key) {
+        // CF-Connecting-IP is set by Cloudflare in front of this site.
+        // X-Forwarded-For is deliberately not trusted: any client can
+        // forge it and mint a fresh guest identity per request.
+        foreach (['HTTP_CF_CONNECTING_IP', 'REMOTE_ADDR'] as $key) {
             $raw = (string) ($_SERVER[$key] ?? '');
             if ($raw === '') {
                 continue;
@@ -142,25 +148,101 @@ final class Plugin {
         return 'svip_gday_' . current_time('Ymd') . '_global';
     }
 
+    /** Stable per-browser device id for the daily guest limit. */
+    private static function guest_device_id(bool $create = false): string {
+        $raw = isset($_COOKIE[GUEST_DEVICE_COOKIE]) ? sanitize_text_field(wp_unslash((string) $_COOKIE[GUEST_DEVICE_COOKIE])) : '';
+        if (preg_match('/^[a-f0-9]{32}$/', $raw)) {
+            return $raw;
+        }
+        if (!$create || headers_sent()) {
+            return '';
+        }
+        $id = bin2hex(random_bytes(16));
+        setcookie(GUEST_DEVICE_COOKIE, $id, [
+            'expires' => time() + 2 * DAY_IN_SECONDS,
+            'path' => defined('COOKIEPATH') && COOKIEPATH ? COOKIEPATH : '/',
+            'secure' => is_ssl(),
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
+        $_COOKIE[GUEST_DEVICE_COOKIE] = $id;
+        return $id;
+    }
+
+    private static function guest_device_key(string $deviceId): string {
+        return 'svip_gday_' . current_time('Ymd') . '_dev_' . hash('sha256', $deviceId . '|' . wp_salt());
+    }
+
     public static function guest_usage(): array {
         $used = (int) get_option(self::guest_counter_key(), 0);
+        $deviceId = self::guest_device_id();
+        if ($deviceId !== '') {
+            $used = max($used, (int) get_option(self::guest_device_key($deviceId), 0));
+        }
         $limit = (int) apply_filters('svip_guest_daily_sessions', GUEST_DAILY_SESSIONS);
         return ['used' => $used, 'limit' => $limit, 'remaining' => max(0, $limit - $used)];
     }
 
+    /**
+     * MySQL named lock. Serialises the check-then-write sequences that
+     * parallel requests used to race (double start, double grade).
+     * Returns the lock name to release, or '' when locking is unavailable.
+     */
+    private static function acquire_lock(string $name, int $waitSeconds = 10): string {
+        global $wpdb;
+        $lock = 'svip_' . substr(hash('sha256', $name), 0, 40);
+        $got = $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, %d)', $lock, $waitSeconds));
+        return ((string) $got === '1') ? $lock : '';
+    }
+
+    private static function release_lock(string $lock): void {
+        if ($lock === '') {
+            return;
+        }
+        global $wpdb;
+        $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
+    }
+
     private static function guest_consume(): bool {
-        $usage = self::guest_usage();
-        if ($usage['remaining'] <= 0) {
-            return false;
+        $lock = self::acquire_lock('guest_start');
+        try {
+            $usage = self::guest_usage();
+            if ($usage['remaining'] <= 0) {
+                return false;
+            }
+            $global = (int) get_option(self::guest_global_key(), 0);
+            if ($global >= (int) apply_filters('svip_guest_global_daily_sessions', GUEST_GLOBAL_DAILY_SESSIONS)) {
+                return false;
+            }
+            update_option(self::guest_counter_key(), (int) get_option(self::guest_counter_key(), 0) + 1, false);
+            $deviceId = self::guest_device_id(true);
+            if ($deviceId !== '') {
+                $devKey = self::guest_device_key($deviceId);
+                update_option($devKey, (int) get_option($devKey, 0) + 1, false);
+            }
+            update_option(self::guest_global_key(), $global + 1, false);
+            self::cleanup_guest_storage();
+            return true;
+        } finally {
+            self::release_lock($lock);
         }
-        $global = (int) get_option(self::guest_global_key(), 0);
-        if ($global >= (int) apply_filters('svip_guest_global_daily_sessions', GUEST_GLOBAL_DAILY_SESSIONS)) {
-            return false;
+    }
+
+    /** Give back a consumed guest slot when session creation then fails. */
+    private static function guest_refund(): void {
+        $lock = self::acquire_lock('guest_start');
+        try {
+            foreach ([self::guest_counter_key(), self::guest_global_key()] as $key) {
+                update_option($key, max(0, (int) get_option($key, 0) - 1), false);
+            }
+            $deviceId = self::guest_device_id();
+            if ($deviceId !== '') {
+                $devKey = self::guest_device_key($deviceId);
+                update_option($devKey, max(0, (int) get_option($devKey, 0) - 1), false);
+            }
+        } finally {
+            self::release_lock($lock);
         }
-        update_option(self::guest_counter_key(), $usage['used'] + 1, false);
-        update_option(self::guest_global_key(), $global + 1, false);
-        self::cleanup_guest_storage();
-        return true;
     }
 
     private static function cleanup_guest_storage(): void {
@@ -346,7 +428,7 @@ final class Plugin {
 
     public static function seo_description(string $desc): string {
         return self::is_tool_page()
-            ? 'Practise real interview questions by voice or typing. Honest grading on a published 100-point rubric, coached retries and links to the exact lesson that closes each gap. Free to try.'
+            ? 'Practise real interview questions by voice or typing. Honest grading on a published 100-point rubric, coached retries and links to real courses for each gap. Free to try.'
             : $desc;
     }
 
@@ -359,10 +441,39 @@ final class Plugin {
         echo '<meta property="og:image:type" content="image/jpeg" />' . "\n";
     }
 
+    /**
+     * Voice answers need the microphone on this page only. sv-guard sets
+     * microphone=() site-wide; its own filter lets this plugin allow the
+     * microphone for the studio page and nowhere else.
+     */
+    public static function security_headers(array $headers): array {
+        if (self::is_tool_page()) {
+            $headers['Permissions-Policy'] = 'camera=(), microphone=(self), geolocation=()';
+        }
+        return $headers;
+    }
+
+    public static function schema(): void {
+        if (!self::is_tool_page()) {
+            return;
+        }
+        $data = [
+            '@context' => 'https://schema.org',
+            '@type' => 'SoftwareApplication',
+            'name' => 'AI Interview Practice Studio',
+            'applicationCategory' => 'EducationalApplication',
+            'operatingSystem' => 'Web',
+            'url' => self::tool_url(),
+            'description' => 'Practise real interview questions by voice or typing before your interview, with honest grading on a published 100-point rubric and coached retries.',
+            'offers' => ['@type' => 'Offer', 'price' => '0', 'priceCurrency' => 'USD'],
+        ];
+        echo '<script type="application/ld+json">' . wp_json_encode($data) . '</script>' . "\n";
+    }
+
     public static function login_message(string $message): string {
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display-only flag.
         if (isset($_GET['svip_notice'])) {
-            $message .= '<p class="message">Log in (free) to download your practice report — the session you just finished will be waiting in your account, and you will come straight back to the studio.</p>';
+            $message .= '<p class="message">Log in (free) to download your practice report. Log in on this same browser within 2 hours of finishing and the session you just finished will be waiting in your account; after 2 hours guest sessions are deleted for privacy.</p>';
         }
         return $message;
     }
@@ -371,8 +482,8 @@ final class Plugin {
         $url = esc_url(self::tool_url());
         $html .= '<section class="svip-dash-card" style="background:#fff;border:2px solid #e3e9f4;border-radius:16px;padding:20px;margin:18px 0">'
             . '<h3 style="margin:0 0 6px;color:#0a1f44">🎤 AI Interview Practice Studio — free for students</h3>'
-            . '<p style="margin:0 0 12px;color:#4a5a75;line-height:1.5">Practise real interview questions by voice or typing, get honest grading on a published 100-point rubric, retry with coaching and close each gap with the exact lesson. Practise here, so you walk in ready.</p>'
-            . '<a href="' . $url . '" style="display:inline-block;background:#ff7a00;color:#fff;font-weight:700;padding:11px 20px;border-radius:10px;text-decoration:none">Start practising →</a>'
+            . '<p style="margin:0 0 12px;color:#4a5a75;line-height:1.5">Practise real interview questions by voice or typing, get honest grading on a published 100-point rubric, retry with coaching and close each gap with a real course or lesson. Practise here, so you walk in ready.</p>'
+            . '<a href="' . $url . '" style="display:inline-block;background:#c25100;color:#fff;font-weight:700;padding:11px 20px;border-radius:10px;text-decoration:none">Start practising →</a>'
             . '</section>';
         return $html;
     }
@@ -409,19 +520,21 @@ final class Plugin {
           <header class="svip-hero">
             <p class="svip-eyebrow"><a href="<?php echo esc_url(home_url('/career-tools/')); ?>">Skillzversity Career Tools</a></p>
             <h2 class="svip-hero-title">Practise the interview here, so you walk in ready.</h2>
-            <p class="svip-sub">Real questions for the job you want. Answer by voice or typing, get honest grading on a published 100-point rubric, fix your answer with coaching and watch your score move. Every gap links to the exact lesson that closes it.</p>
+            <p class="svip-sub">Real questions for the job you want. Answer by voice or typing, get honest grading on a published 100-point rubric, fix your answer with coaching and watch your score move. Every gap links to a real Skillzversity course, and to the closest matching lesson where one exists.</p>
             <?php if ($guest) : ?><p class="svip-free-pill">Free to try — one full practice session a day, no account needed</p><?php else : ?><p class="svip-free-pill">Free for Skillzversity students — unlimited practice</p><?php endif; ?>
             <p class="svip-boundary">This studio is for preparation before your interview. Practise here, learn the shape of strong answers, then walk in and answer in your own words.</p>
           </header>
           <p class="svip-tools-row">
             <button type="button" class="svip-link" id="svip-large-text" aria-pressed="false">Larger text</button>
           </p>
-          <div id="svip-stage" aria-live="polite">
+          <p class="svip-sr-only" id="svip-announcer" aria-live="polite"></p>
+          <div id="svip-stage">
             <section class="svip-card"><p>Loading the studio…</p></section>
           </div>
           <footer class="svip-foot">
             <p>Skillzversity · Learn the skills the future pays for.</p>
-            <p class="svip-roadmap">Career Tools: <a href="<?php echo esc_url(home_url('/tools/resume-builder/')); ?>">AI Resume Builder</a> · AI Interview Practice Studio</p>
+            <p class="svip-roadmap">Career Tools: <a href="<?php echo esc_url(home_url('/tools/resume-builder/')); ?>">AI Resume Builder</a> · AI Interview Practice Studio · <a href="<?php echo esc_url(home_url('/tools/job-tracker/')); ?>">AI Job Match and Tracker</a> · <a href="<?php echo esc_url(home_url('/tools/career-agent/')); ?>">AI Career Agent</a></p>
+            <p class="svip-roadmap">Your answers are graded to coach you and are never sold. Guest sessions auto-delete after 2 hours. Voice uses your browser speech service to turn speech into text; Skillzversity never records or stores your voice. <a href="<?php echo esc_url(home_url('/privacy-policy/')); ?>">Privacy policy</a></p>
           </footer>
         </div>
         <?php
@@ -467,7 +580,10 @@ final class Plugin {
     }
 
     public static function ajax_bootstrap(): void {
-        $uid = get_current_user_id();
+        $uid = self::guard_any();
+        if (!$uid) {
+            self::guest_device_id(true);
+        }
         if ($uid) {
             self::claim_guest_session($uid, self::guest_token_from_request());
             global $wpdb;
@@ -513,18 +629,32 @@ final class Plugin {
         // phpcs:enable
         $tracks = \SVIP_Bank::tracks();
         $levels = \SVIP_Bank::levels();
+        $notices = [];
         if (!isset($tracks[$track])) {
             $track = 'general';
+            $notices[] = 'That role was not recognised, so this session uses General Interview questions.';
         }
         if (!isset($levels[$level])) {
             $level = 'entry';
+            $notices[] = 'That level was not recognised, so this session is set to Entry level.';
         }
-        $count = in_array($count, [3, 5, 8], true) ? $count : 5;
+        if (!in_array($count, [3, 5, 8], true)) {
+            $count = 5;
+            $notices[] = 'Session length was set to 5 questions.';
+        }
         if (!$uid && $count > 5) {
             $count = 5; // guest sessions are capped at 5 questions
+            $notices[] = 'Guest sessions run up to 5 questions, so this session has 5. A free account unlocks 8-question sessions.';
         }
-        $posting = mb_substr(trim($posting), 0, 12000);
+        $postingRaw = trim($posting);
+        $posting = mb_substr($postingRaw, 0, 12000);
+        if (mb_strlen($postingRaw) > 12000) {
+            $notices[] = 'That posting was very long, so we used the first part of it.';
+        }
         $usePosting = mb_strlen($posting) >= 120;
+        if ($posting !== '' && !$usePosting) {
+            $notices[] = 'That posting was too short to build questions from, so these questions come from the ' . $tracks[$track] . ' question bank instead. Paste the full posting to practise for that exact job.';
+        }
 
         if (!$uid && !self::guest_consume()) {
             wp_send_json_success([
@@ -542,27 +672,33 @@ final class Plugin {
         }
 
         $notice = '';
-        $title = $tracks[$track] . ' interview practice';
+        $title = str_ends_with($tracks[$track], 'Interview')
+            ? $tracks[$track] . ' practice'
+            : $tracks[$track] . ' interview practice';
         $questions = [];
         if ($usePosting) {
             $generated = \SVIP_AI::questions_from_posting($posting, $levels[$level], $count);
             if (is_wp_error($generated)) {
-                $notice = 'We could not build questions from that posting just now, so here is a strong general set for your track instead.';
+                $notices[] = 'We could not build questions from that posting just now, so here is a strong set for your track instead.';
                 $questions = \SVIP_Bank::pick($track, $level, $count);
             } else {
                 $questions = $generated['questions'];
-                $title = $generated['jobTitle'] !== '' ? $generated['jobTitle'] . ' interview practice' : 'Job posting interview practice';
+                $title = $generated['jobTitle'] !== '' ? (str_ends_with($generated['jobTitle'], 'Interview') ? $generated['jobTitle'] . ' practice' : $generated['jobTitle'] . ' interview practice') : 'Job posting interview practice';
             }
         } else {
             $questions = \SVIP_Bank::pick($track, $level, $count);
         }
         if (empty($questions)) {
+            if (!$uid) {
+                self::guest_refund();
+            }
             wp_send_json_error(['message' => 'No questions are available for that track yet. Please choose another track.']);
         }
+        $notice = implode(' ', $notices);
 
         $session = [
-            'track' => $usePosting && $notice === '' ? 'posting' : $track,
-            'trackLabel' => $usePosting && $notice === '' ? 'Your job posting' : $tracks[$track],
+            'track' => $usePosting && !empty($generated) && !is_wp_error($generated) ? 'posting' : $track,
+            'trackLabel' => $usePosting && !empty($generated) && !is_wp_error($generated) ? 'Your job posting' : $tracks[$track],
             'level' => $level,
             'levelLabel' => $levels[$level],
             'title' => $title,
@@ -613,15 +749,28 @@ final class Plugin {
         if (!in_array($kind, ['first', 'retry', 'followup'], true)) {
             $kind = 'first';
         }
-        $answer = mb_substr(trim($answer), 0, 4000);
+        $answerRaw = trim($answer);
+        $answer = mb_substr($answerRaw, 0, 4000);
+        $truncated = mb_strlen($answerRaw) > 4000;
         if (mb_strlen($answer) < 10) {
             wp_send_json_error(['message' => 'Your answer is very short. Say a little more, like you would in the real interview, then grade it.']);
         }
+        $lockName = $uid > 0 ? 'session_' . $uid . '_' . $id : 'guest_' . self::guest_token_from_request();
+        $lock = self::acquire_lock($lockName, 20);
+        if ($lock === '') {
+            wp_send_json_error(['message' => 'This session is busy grading another answer. Wait a moment, then try again. Your answer is still here.']);
+        }
+        register_shutdown_function(static function () use ($lock): void {
+            self::release_lock($lock);
+        });
         $loaded = self::load_session($uid, $id, self::guest_token_from_request());
         if ($loaded === null) {
             wp_send_json_error(['message' => 'This practice session has expired. Start a new session to keep practising.']);
         }
         [$kindOfRecord, $idOrToken, $session] = $loaded;
+        if (($session['status'] ?? '') === 'finished') {
+            wp_send_json_error(['message' => 'This session is finished and its report is final. Start a new session to keep practising.']);
+        }
         $questions = (array) $session['questions'];
         if ($qIndex < 0 || $qIndex >= count($questions)) {
             wp_send_json_error(['message' => 'That question was not found in this session.']);
@@ -659,7 +808,7 @@ final class Plugin {
         $attempts[$qIndex][$kind] = $attempt;
         $session['attempts'] = $attempts;
         self::save_session($kindOfRecord, $idOrToken, $session, $uid);
-        wp_send_json_success(['attempt' => $attempt, 'kind' => $kind, 'qIndex' => $qIndex]);
+        wp_send_json_success(['attempt' => $attempt, 'kind' => $kind, 'qIndex' => $qIndex, 'notice' => $truncated ? 'Your answer was very long, so the grader read the first part of it. Shorter, focused answers usually score better.' : '']);
     }
 
     /** Build the session report from stored attempts. No extra AI call. */
@@ -678,14 +827,15 @@ final class Plugin {
             if ($first === null) {
                 continue;
             }
-            $final = $first;
-            if (isset($a['retry']) && (int) $a['retry']['total'] > (int) $first['total']) {
-                $final = $a['retry'];
-            }
+            // Final means the last attempt, even when the retry scored
+            // lower. Regression stays visible; nothing is best-of.
+            $final = isset($a['retry']) ? $a['retry'] : $first;
             $firstTotals[] = (int) $first['total'];
             $finalTotals[] = (int) $final['total'];
-            foreach ((array) ($final['strengths'] ?? []) as $s) {
-                $strengths[] = $s;
+            if ((int) $final['total'] >= 40) {
+                foreach ((array) ($final['strengths'] ?? []) as $s) {
+                    $strengths[] = $s;
+                }
             }
             foreach ((array) ($final['fixes'] ?? []) as $f) {
                 $fixes[] = $f;
@@ -707,6 +857,8 @@ final class Plugin {
                 $gapTopics[] = $gap;
             }
             $rows[] = [
+                'answer' => (string) ($final['answer'] ?? ''),
+                'firstAnswer' => (string) ($first['answer'] ?? ''),
                 'question' => (string) $q['question'],
                 'type' => (string) $q['type'],
                 'topic' => (string) $q['topic'],
@@ -721,8 +873,20 @@ final class Plugin {
         $avgFinal = $finalTotals ? (int) round(array_sum($finalTotals) / count($finalTotals)) : 0;
         $gapTopics = array_values(array_unique($gapTopics));
         $gaps = [];
-        foreach (array_slice($gapTopics, 0, 4) as $topic) {
+        $seenCourses = [];
+        foreach ($gapTopics as $topic) {
+            if (count($gaps) >= 4) {
+                break;
+            }
             $resolved = \SVIP_Gaps::resolve($topic);
+            if ($resolved !== null && isset($seenCourses[$resolved['courseUrl']])) {
+                // One entry per course; merge the extra topic into it.
+                $gaps[$seenCourses[$resolved['courseUrl']]]['topic'] .= ' and ' . $topic;
+                continue;
+            }
+            if ($resolved !== null) {
+                $seenCourses[$resolved['courseUrl']] = count($gaps);
+            }
             $gaps[] = [
                 'topic' => $topic,
                 'course' => $resolved,
@@ -736,7 +900,7 @@ final class Plugin {
         }
         $next = [];
         if (isset(\SVIP_Bank::tracks()[$track])) {
-            foreach (\SVIP_Bank::suggest($track, $usedIds, $gapTopics, 3) as $q) {
+            foreach (\SVIP_Bank::suggest($track, $usedIds, $gapTopics, 3, (string) ($session['level'] ?? 'entry')) as $q) {
                 $next[] = ['question' => (string) $q['question'], 'type' => (string) $q['type'], 'topic' => (string) $q['topic']];
             }
         }
@@ -758,12 +922,27 @@ final class Plugin {
         $uid = self::guard_any();
         // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked in guard_any().
         $id = isset($_POST['id']) ? (int) $_POST['id'] : 0;
+        $lockName = $uid > 0 ? 'session_' . $uid . '_' . $id : 'guest_' . self::guest_token_from_request();
+        $lock = self::acquire_lock($lockName, 20);
+        if ($lock === '') {
+            wp_send_json_error(['message' => 'This session is busy. Wait a moment, then finish again.']);
+        }
+        register_shutdown_function(static function () use ($lock): void {
+            self::release_lock($lock);
+        });
         $loaded = self::load_session($uid, $id, self::guest_token_from_request());
         if ($loaded === null) {
             wp_send_json_error(['message' => 'This practice session has expired. Start a new session to keep practising.']);
         }
         [$kindOfRecord, $idOrToken, $session] = $loaded;
-        $alreadyFinished = ($session['status'] ?? '') === 'finished';
+        if (($session['status'] ?? '') === 'finished' && is_array($session['report'] ?? null)) {
+            // Finished is final: return the stored report unchanged and
+            // never count the partner finish twice.
+            wp_send_json_success([
+                'report' => $session['report'],
+                'session' => self::present_session($session, $idOrToken, $uid === 0),
+            ]);
+        }
         $report = self::build_report($session);
         if ($report['answered'] === 0) {
             wp_send_json_error(['message' => 'Answer and grade at least one question before finishing, so your report has something honest to show.']);
@@ -771,7 +950,7 @@ final class Plugin {
         $session['report'] = $report;
         $session['status'] = 'finished';
         self::save_session($kindOfRecord, $idOrToken, $session, $uid);
-        if (!$alreadyFinished && !empty($session['partner'])) {
+        if (!empty($session['partner'])) {
             \SVIP_Partner::record((string) $session['partner'], 'finished', (string) $session['trackLabel'], (int) $report['movement']);
         }
         wp_send_json_success([
@@ -780,10 +959,49 @@ final class Plugin {
         ]);
     }
 
+    /** Resume an in-progress (or finished) session after refresh or login. */
+    public static function ajax_resume(): void {
+        $uid = self::guard_any();
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked in guard_any().
+        $id = isset($_POST['id']) ? (int) $_POST['id'] : 0;
+        $loaded = self::load_session($uid, $id, self::guest_token_from_request());
+        if ($loaded === null) {
+            wp_send_json_error(['message' => 'That practice session was not found. It may have expired or been deleted.']);
+        }
+        [, $idOrToken, $session] = $loaded;
+        wp_send_json_success(['session' => self::present_session($session, $idOrToken, $uid === 0)]);
+    }
+
+    /**
+     * One-tap copy is account-gated server-side, like download. Guests
+     * still see their full report on screen; this endpoint never
+     * returns report text to a guest.
+     */
+    public static function ajax_copy(): void {
+        $uid = self::guard_any();
+        if (!$uid) {
+            wp_send_json_error(['message' => 'Please log in to copy your report.'], 401);
+        }
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked in guard_any().
+        $id = isset($_POST['id']) ? (int) $_POST['id'] : 0;
+        $loaded = self::load_session($uid, $id, '');
+        if ($loaded === null) {
+            wp_send_json_error(['message' => 'That practice session was not found.']);
+        }
+        [, , $session] = $loaded;
+        wp_send_json_success(['text' => self::report_text($session)]);
+    }
+
     public static function ajax_delete(): void {
         $uid = self::guard_any();
         if (!$uid) {
-            wp_send_json_error(['message' => 'Please log in to manage saved sessions.'], 401);
+            $token = self::guest_token_from_request();
+            if ($token === '' || self::guest_data($token) === null) {
+                wp_send_json_error(['message' => 'That guest session was not found. It may already be deleted.']);
+            }
+            delete_option('svip_guest_' . $token);
+            self::clear_guest_cookie();
+            wp_send_json_success(['ok' => true]);
         }
         // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked in guard_any().
         $id = isset($_POST['id']) ? (int) $_POST['id'] : 0;
@@ -795,7 +1013,12 @@ final class Plugin {
     public static function ajax_delete_all(): void {
         $uid = self::guard_any();
         if (!$uid) {
-            wp_send_json_error(['message' => 'Please log in to manage saved sessions.'], 401);
+            $token = self::guest_token_from_request();
+            if ($token !== '') {
+                delete_option('svip_guest_' . $token);
+                self::clear_guest_cookie();
+            }
+            wp_send_json_success(['ok' => true, 'deleted' => 1]);
         }
         global $wpdb;
         $deleted = $wpdb->delete(self::table(), ['user_id' => $uid]);
@@ -817,6 +1040,9 @@ final class Plugin {
         foreach ((array) $report['rows'] as $i => $row) {
             $lines[] = 'Question ' . ($i + 1) . ' (' . $row['type'] . ', ' . $row['topic'] . '): ' . $row['question'];
             $lines[] = '  Score: ' . (int) $row['firstTotal'] . ' to ' . (int) $row['finalTotal'] . ' of 100';
+            if (!empty($row['answer'])) {
+                $lines[] = '  Your final answer: ' . $row['answer'];
+            }
             if (($row['verdict'] ?? '') !== '') {
                 $lines[] = '  Coach: ' . $row['verdict'];
             }

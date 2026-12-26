@@ -613,7 +613,7 @@ final class Plugin
             'X-Content-Type-Options' => 'nosniff',
             'X-Frame-Options' => 'SAMEORIGIN',
             'Referrer-Policy' => 'strict-origin-when-cross-origin',
-            'Permissions-Policy' => 'camera=(), microphone=(), geolocation=()',
+            'Permissions-Policy' => 'camera=(), microphone=(self), geolocation=()',
         ];
         $headers = (array) apply_filters('sv_guard_security_headers', $headers);
         foreach ($headers as $name => $value) {

@@ -177,6 +177,12 @@ final class SVRB_Store {
         $keywords = SVRB_Scoring::dedupe_keywords((array) ($result['keywords'] ?? []));
         $derived = SVRB_Scoring::derive((string) $row['original_text'], $resume, $keywords);
         $hasJob = strlen(trim((string) $row['job_description'])) >= 80 && !empty($keywords);
+        $warnings = (array) ($result['warnings'] ?? []);
+        if (!empty($derived['unevidenced'])) {
+            $warnings[] = 'These keywords are in your edited resume but not evidenced in your original, so they do not count toward your score or close gaps: '
+                . implode(', ', $derived['unevidenced'])
+                . '. Only keep skills you can prove in an interview.';
+        }
         return [
             'id' => (int) $row['id'],
             'title' => (string) $row['title'],
@@ -195,7 +201,7 @@ final class SVRB_Store {
                 'gaps' => SVRB_Catalogue::gap_report($derived['gaps']),
                 'bulletUpgrades' => (array) ($result['bulletUpgrades'] ?? []),
                 'formatNotes' => (array) ($result['formatNotes'] ?? []),
-                'warnings' => (array) ($result['warnings'] ?? []),
+                'warnings' => $warnings,
             ],
         ];
     }

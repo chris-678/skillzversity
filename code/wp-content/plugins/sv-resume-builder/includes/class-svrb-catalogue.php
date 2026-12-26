@@ -30,8 +30,8 @@ final class SVRB_Catalogue {
             'financial-analysis-reporting-with-sql' => ['financial analysis', 'financial reporting', 'sql reporting'],
             'financial-analysis-accounting-modeling-with-microsoft-excel' => ['financial modeling', 'accounting', 'financial analysis'],
             'human-resources-analytics-with-microsoft-excel' => ['hr analytics', 'human resources analytics', 'people analytics'],
-            'the-project-management-course-beginner-to-project-manager' => ['project management', 'stakeholder management', 'agile', 'scrum'],
-            'power-point-presentation-infographics-mastery' => ['powerpoint', 'presentations', 'infographics', 'communication'],
+            'the-project-management-course-beginner-to-project-manager' => ['project management', 'stakeholder management', 'stakeholder communication', 'agile', 'scrum'],
+            'power-point-presentation-infographics-mastery' => ['powerpoint', 'power point', 'presentations', 'presentation skills', 'infographics'],
             'graphic-design-with-coreldraw-and-adobe-photoshop' => ['graphic design', 'photoshop', 'coreldraw', 'adobe photoshop'],
         ];
     }
@@ -109,13 +109,21 @@ final class SVRB_Catalogue {
                 }
             }
         }
-        // 2) Longest tag (3+ chars) contained in the gap term.
+        // Generic soft skills have no honest single-course mapping;
+        // never attach them to an unrelated course.
+        $soft = ['communication','teamwork','attention to detail','problem solving','time management','reliability','organization','organisation','patience','customer service','accuracy','leadership','adaptability','work ethic'];
+        if (in_array($gapNorm, $soft, true)) {
+            return null;
+        }
+        // 2) Longest tag (3+ chars) contained in the gap term as whole
+        // words (so "sql" inside another word never maps a course).
         $best = null;
         $bestLen = 0;
+        $padded = ' ' . $gapNorm . ' ';
         foreach ($courses as $c) {
             foreach ($c['tags'] as $tag) {
                 $t = SVRB_Scoring::normalize($tag);
-                if (strlen($t) >= 3 && strpos($gapNorm, $t) !== false && strlen($t) > $bestLen) {
+                if (strlen($t) >= 3 && strpos($padded, ' ' . $t . ' ') !== false && strlen($t) > $bestLen) {
                     $best = $c;
                     $bestLen = strlen($t);
                 }

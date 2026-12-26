@@ -313,7 +313,7 @@ final class EmailDesign
             . $details_html
             . $cta_html
             . '<p style="margin:26px 0 0;font-size:15px;line-height:1.65;">Questions? Reply to this email or write to us at <a href="mailto:' . self::SUPPORT_EMAIL . '" style="color:' . self::BLUE . ';">' . self::SUPPORT_EMAIL . '</a>, we are happy to help.</p>'
-            . '<p style="margin:18px 0 26px;font-size:15px;line-height:1.65;">Warm regards,<br><strong>' . esc_html($signoff) . '</strong></p>'
+            . '<p style="margin:18px 0 26px;font-size:15px;line-height:1.65;">Warm regards,<br>' . esc_html(str_replace('*', '', $signoff)) . '</p>'
             . '</td></tr>'
             // Footer
             . '<tr><td class="sv-foot" style="background:' . self::NAVY . ';padding:20px 24px;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;">'
@@ -470,6 +470,8 @@ final class EmailDesign
             $atts['message'] = $pos === false ? $message . $footer : substr($message, 0, $pos) . $footer . substr($message, $pos);
             return $atts;
         }
+        // No literal asterisks in outgoing mail: unwrap markdown bold.
+        $message = (string) preg_replace('/\*\*(.+?)\*\*/s', '$1', $message);
         $is_html = stripos($message, '<p') !== false || stripos($message, '<div') !== false || stripos($message, '<a ') !== false || stripos($message, '<br') !== false;
         if ($is_html) {
             $body = $message;

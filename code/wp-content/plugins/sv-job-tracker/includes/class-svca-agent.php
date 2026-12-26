@@ -48,6 +48,7 @@ final class SVCA_Agent {
         add_action('admin_post_nopriv_svca_pause', [self::class, 'handle_pause_link']);
         add_action('admin_post_svca_export', [self::class, 'handle_export']);
         add_action('admin_post_nopriv_svca_export', [self::class, 'handle_export']);
+        add_action('admin_post_svca_partner_purge', [self::class, 'handle_partner_purge']);
         self::register_admin();
     }
 
@@ -90,6 +91,9 @@ final class SVCA_Agent {
             'remotePref' => 'any',
             'level' => 'entry',
             'salaryFloor' => '',
+            'salaryCurrency' => 'USD',
+            'lastTestDigestAt' => '',
+            'lastTestDigestHash' => '',
             'threshold' => 60,
             'frequency' => 'daily',
             'alerts' => true,
@@ -136,6 +140,7 @@ final class SVCA_Agent {
         $version = \Skillzversity\JobTracker\VERSION;
         wp_enqueue_style('svjt', $base . 'assets/svjt.css', [], $version);
         wp_enqueue_style('svca', $base . 'assets/svca.css', ['svjt'], $version);
+        wp_add_inline_style('svca', '.sv-fb-btn{bottom:88px !important}.svjt-app{padding-bottom:120px}');
         wp_enqueue_script('svca', $base . 'assets/svca.js', [], $version, true);
         wp_localize_script('svca', 'SVCA', [
             'ajaxUrl' => admin_url('admin-ajax.php'),
@@ -144,7 +149,7 @@ final class SVCA_Agent {
             'isGuest' => !is_user_logged_in(),
             'onTrackerPage' => self::is_tracker_page(),
             'loginUrl' => add_query_arg('svjt_notice', '1', wp_login_url(self::tool_url())),
-            'registerUrl' => add_query_arg('redirect_to', self::tool_url(), wp_registration_url()),
+            'registerUrl' => \Skillzversity\JobTracker\Plugin::register_url(self::tool_url()),
             'trackerUrl' => home_url('/tools/job-tracker/'),
             'resumeBuilderUrl' => home_url('/tools/resume-builder/?from=career-agent'),
             'interviewUrl' => home_url('/tools/interview-practice/?from=career-agent'),
@@ -212,6 +217,9 @@ final class SVCA_Agent {
             'remotePref' => (string) $agent['remotePref'],
             'level' => (string) $agent['level'],
             'salaryFloor' => (string) $agent['salaryFloor'],
+            'salaryCurrency' => (string) ($agent['salaryCurrency'] ?? 'USD'),
+            'partner' => (string) ($agent['partner'] ?? ''),
+            'timezone' => wp_timezone_string(),
             'threshold' => (int) $agent['threshold'],
             'frequency' => (string) $agent['frequency'],
             'alerts' => !empty($agent['alerts']),
@@ -222,36 +230,40 @@ final class SVCA_Agent {
     }
 
     private static function sample_queue(): array {
+        // CA-7: clearly generic sample. No personalised reasons, no
+        // invented board attribution, no fake quoted eligibility.
         return [
             [
                 'id' => 'sample1', 'sample' => true, 'source' => 'agent',
                 'title' => 'Junior Data Analyst', 'company' => 'Sample company',
-                'location' => 'Remote, Canada', 'eligibility' => 'Remote role. Listing states Canada.',
+                'location' => 'Remote, Canada', 'eligibility' => 'Sample eligibility wording. Real matches show what each listing states.',
                 'url' => '', 'deadline' => '', 'status' => 'queue',
                 'match' => [
                     'score' => 78,
-                    'matched' => [['term' => 'excel', 'importance' => 'must'], ['term' => 'pivot tables', 'importance' => 'must'], ['term' => 'reporting', 'importance' => 'nice']],
-                    'missing' => [['term' => 'sql joins', 'importance' => 'must']],
-                    'checklist' => ['Move your Excel reporting bullet to the top of your resume.', 'Add one true number from your reporting work.'],
-                    'coverLetter' => '', 'gaps' => [],
+                    'matched' => [['term' => 'Excel', 'importance' => 'must'], ['term' => 'pivot tables', 'importance' => 'must'], ['term' => 'reporting', 'importance' => 'nice']],
+                    'missing' => [['term' => 'SQL joins', 'importance' => 'must']],
+                    'checklist' => ['Sample checklist step: move your strongest proven bullet to the top of your resume.', 'Sample checklist step: add one true number from your own work.'],
+                    'coverLetter' => "Dear Hiring Team,\n\nThis is a sample cover letter draft so you can see the format. Your real draft is written only from your resume, with square-bracket placeholders for your own true detail.\n\nKind regards,\n[Your Name]",
+                    'gaps' => [],
                 ],
-                'reasons' => ['Matches your Excel and pivot tables', 'In your field'],
-                'boardSource' => 'Himalayas', 'datePosted' => '', 'createdAt' => '',
+                'reasons' => ['Sample reason: in the same field as the sample target job'],
+                'boardSource' => 'Sample listing, not a real job', 'datePosted' => '', 'createdAt' => '',
             ],
             [
                 'id' => 'sample2', 'sample' => true, 'source' => 'agent',
                 'title' => 'Customer Service Representative', 'company' => 'Sample company',
-                'location' => 'Toronto, Ontario', 'eligibility' => 'On-site role. Listing states Toronto, Canada.',
+                'location' => 'Toronto, Ontario', 'eligibility' => 'Sample eligibility wording. Real matches show what each listing states.',
                 'url' => '', 'deadline' => '', 'status' => 'queue',
                 'match' => [
                     'score' => 64,
                     'matched' => [['term' => 'customer service', 'importance' => 'must'], ['term' => 'communication', 'importance' => 'nice']],
-                    'missing' => [['term' => 'crm software', 'importance' => 'nice']],
-                    'checklist' => ['Name the support tools you have really used.'],
-                    'coverLetter' => '', 'gaps' => [],
+                    'missing' => [['term' => 'CRM software', 'importance' => 'nice']],
+                    'checklist' => ['Sample checklist step: name the support tools you have really used.'],
+                    'coverLetter' => "Dear Hiring Team,\n\nThis is a sample cover letter draft so you can see the format. Your real draft is written only from your resume.\n\nKind regards,\n[Your Name]",
+                    'gaps' => [],
                 ],
-                'reasons' => ['Matches your customer service experience'],
-                'boardSource' => 'Arbeitnow', 'datePosted' => '', 'createdAt' => '',
+                'reasons' => ['Sample reason: skills named in the sample resume'],
+                'boardSource' => 'Sample listing, not a real job', 'datePosted' => '', 'createdAt' => '',
             ],
         ];
     }
@@ -292,11 +304,14 @@ final class SVCA_Agent {
     }
 
     private static function guard(): int {
-        check_ajax_referer(\Skillzversity\JobTracker\NONCE, 'nonce');
+        if (!check_ajax_referer(\Skillzversity\JobTracker\NONCE, 'nonce', false)) {
+            wp_send_json_error(['message' => 'Your session refreshed. Please reload this page and try again. Nothing you typed was sent.'], 403);
+        }
         return get_current_user_id();
     }
 
     public static function ajax_bootstrap(): void {
+        self::guard();
         $uid = get_current_user_id();
         if (!$uid) {
             wp_send_json_success(self::guest_payload());
@@ -305,6 +320,28 @@ final class SVCA_Agent {
     }
 
     // --------------------------------------------------------------- setup
+
+    /** Parse a yearly salary floor. Returns normalized string, empty, or false if invalid (CA-11). */
+    public static function parse_salary(string $raw) {
+        $t = strtolower(trim($raw));
+        if ($t === '') {
+            return '';
+        }
+        $t = str_replace(['$', ',', ' ', 'usd', 'cad', 'ngn', 'gbp', 'eur', 'per year', '/year', 'yearly'], '', $t);
+        $mult = 1;
+        if (str_ends_with($t, 'k')) {
+            $mult = 1000;
+            $t = substr($t, 0, -1);
+        }
+        if (!preg_match('/^\d+(\.\d+)?$/', $t)) {
+            return false;
+        }
+        $value = (float) $t * $mult;
+        if ($value <= 0 || $value > 10000000) {
+            return false;
+        }
+        return (string) (int) round($value);
+    }
 
     public static function ajax_save_setup(): void {
         $uid = self::guard();
@@ -317,6 +354,7 @@ final class SVCA_Agent {
         $remotePref = isset($_POST['remotePref']) ? sanitize_key((string) $_POST['remotePref']) : 'any';
         $level = isset($_POST['level']) ? sanitize_key((string) $_POST['level']) : 'entry';
         $salaryFloor = isset($_POST['salaryFloor']) ? sanitize_text_field(wp_unslash((string) $_POST['salaryFloor'])) : '';
+        $salaryCurrency = isset($_POST['salaryCurrency']) ? strtoupper(sanitize_key((string) $_POST['salaryCurrency'])) : 'USD';
         $threshold = isset($_POST['threshold']) ? (int) $_POST['threshold'] : 60;
         $frequency = isset($_POST['frequency']) ? sanitize_key((string) $_POST['frequency']) : 'daily';
         $alerts = isset($_POST['alerts']) ? (bool) (int) $_POST['alerts'] : true;
@@ -336,8 +374,16 @@ final class SVCA_Agent {
         if (!in_array($frequency, ['instant', 'daily', 'weekly'], true)) {
             $frequency = 'daily';
         }
-        $threshold = max(30, min(95, $threshold));
-        $salaryFloor = mb_substr(trim($salaryFloor), 0, 40);
+        $thresholdRaw = $threshold;
+        $threshold = max(30, min(100, $threshold));
+        if (!in_array($salaryCurrency, ['USD', 'CAD', 'NGN', 'GBP', 'EUR'], true)) {
+            $salaryCurrency = 'USD';
+        }
+        $salaryParsed = self::parse_salary($salaryFloor);
+        if ($salaryParsed === false) {
+            wp_send_json_error(['message' => 'That salary floor does not look like a yearly amount. Use numbers only, for example 45000 or 45k, or leave it empty.']);
+        }
+        $salaryFloor = $salaryParsed;
 
         $profile = \Skillzversity\JobTracker\Plugin::load_profile($uid);
         if (mb_strlen(trim($resume)) >= 80) {
@@ -349,14 +395,17 @@ final class SVCA_Agent {
         }
         $agent = self::settings($profile);
         $wasEnabled = !empty($agent['enabled']);
+        $wasPaused = $wasEnabled && !empty($agent['paused']);
         $agent['enabled'] = true;
-        $agent['paused'] = false;
+        // CA-2: saving settings never silently unpauses.
+        $agent['paused'] = $wasPaused;
         $agent['track'] = $track;
         $agent['trackLabel'] = $label;
         $agent['location'] = mb_substr(trim($location), 0, 120);
         $agent['remotePref'] = $remotePref;
         $agent['level'] = $level;
         $agent['salaryFloor'] = $salaryFloor;
+        $agent['salaryCurrency'] = $salaryCurrency;
         $agent['threshold'] = $threshold;
         $agent['frequency'] = $frequency;
         $agent['alerts'] = $alerts;
@@ -369,11 +418,11 @@ final class SVCA_Agent {
         if (empty($agent['createdAt'])) {
             $agent['createdAt'] = current_time('mysql');
         }
+        $agent = self::log_entry($agent, $wasEnabled ? 'Agent settings saved.' : 'Agent turned on for ' . $label . '.');
         $profile['agent'] = $agent;
-        if (trim((string) ($profile['targetRole'] ?? '')) === '') {
-            $profile['targetRole'] = $label;
-        }
-        if (trim((string) ($profile['location'] ?? '')) === '' && $agent['location'] !== '') {
+        $profile['targetRole'] = $label;
+        // CA-12: one location, kept in sync both ways from setup.
+        if ($agent['location'] !== '') {
             $profile['location'] = $agent['location'];
         }
         \Skillzversity\JobTracker\Plugin::save_profile($uid, $profile);
@@ -381,9 +430,14 @@ final class SVCA_Agent {
             self::partner_record((string) $agent['partner'], 'agents');
         }
         $payload = self::state_payload($uid);
-        $payload['notice'] = $wasEnabled
-            ? 'Agent settings saved. Your next scan uses the new settings.'
-            : 'Your agent is on. Press Scan now for your first matches, or let the scheduled scans run.';
+        $payload['notice'] = $wasPaused
+            ? 'Agent settings saved. Your agent is still paused, so no scans or alert emails until you resume.'
+            : ($wasEnabled
+                ? 'Agent settings saved. Your next scan uses the new settings.'
+                : 'Your agent is on. Press Scan now for your first matches, or let the scheduled scans run.');
+        if ($thresholdRaw !== $threshold) {
+            $payload['notice'] .= ' Your threshold was set to ' . $threshold . ' of 100, the nearest value in range.';
+        }
         wp_send_json_success($payload);
     }
 
@@ -400,12 +454,14 @@ final class SVCA_Agent {
         if (!$paused) {
             $agent['enabled'] = true;
         }
+        $agent = self::log_entry($agent, $paused ? 'Agent paused by you.' : 'Agent resumed by you.');
         $profile['agent'] = $agent;
         \Skillzversity\JobTracker\Plugin::save_profile($uid, $profile);
         $payload = self::state_payload($uid);
         $payload['notice'] = $paused
             ? 'Agent paused. No scans and no alert emails until you resume. Nothing was deleted.'
-            : 'Agent resumed. Scheduled scans are back on.';
+            : ('Agent resumed. Scheduled scans are back on.'
+                . (empty($agent['alerts']) ? ' Email alerts are still off. Turn them on in Agent settings if you want digest emails.' : ' Email alerts are on.'));
         wp_send_json_success($payload);
     }
 
@@ -424,7 +480,9 @@ final class SVCA_Agent {
                 $profile = \Skillzversity\JobTracker\Plugin::load_profile($uid);
                 $agent = self::settings($profile);
                 $agent['paused'] = true;
-                $agent['alerts'] = false;
+                // CA-3: pause link pauses only. Alerts setting is
+                // untouched, so Resume restores the exact prior state.
+                $agent = self::log_entry($agent, 'Agent paused from an email link.');
                 $profile['agent'] = $agent;
                 \Skillzversity\JobTracker\Plugin::save_profile($uid, $profile);
                 $done = true;
@@ -477,25 +535,35 @@ final class SVCA_Agent {
             wp_safe_redirect(add_query_arg('svjt_notice', '1', wp_login_url(self::tool_url())));
             exit;
         }
-        check_admin_referer(\Skillzversity\JobTracker\NONCE);
+        if (!isset($_REQUEST['_wpnonce']) || !wp_verify_nonce(sanitize_text_field(wp_unslash((string) $_REQUEST['_wpnonce'])), \Skillzversity\JobTracker\NONCE)) {
+            wp_die('Your session refreshed. Go back to your Career Agent page, reload, and download again.', 'Skillzversity Career Agent', ['response' => 403]);
+        }
         $uid = get_current_user_id();
         $profile = \Skillzversity\JobTracker\Plugin::load_profile($uid);
         $agent = self::settings($profile);
         unset($agent['seen']);
         $jobs = \Skillzversity\JobTracker\Plugin::load_jobs($uid);
-        $queue = [];
+        $allJobs = [];
         foreach ($jobs as $job) {
-            if (in_array(($job['status'] ?? ''), ['queue', 'skipped'], true)) {
-                $queue[] = \Skillzversity\JobTracker\Plugin::present_job($job);
-            }
+            $allJobs[] = \Skillzversity\JobTracker\Plugin::present_job($job);
         }
         nocache_headers();
         header('Content-Type: application/json; charset=utf-8');
         header('Content-Disposition: attachment; filename="skillzversity-career-agent.json"');
         echo wp_json_encode([
             'exportedAt' => current_time('mysql'),
+            'timezone' => wp_timezone_string(),
             'agent' => self::present_settings($agent),
-            'queueAndSkipped' => $queue,
+            'partner' => (string) ($agent['partner'] ?? ''),
+            'profile' => [
+                'targetRole' => (string) ($profile['targetRole'] ?? ''),
+                'location' => (string) ($profile['location'] ?? ''),
+                'resumeText' => (string) ($profile['resumeText'] ?? ''),
+            ],
+            'scanCounts' => (array) ($agent['scans'] ?? []),
+            'activityLog' => array_values((array) ($agent['log'] ?? [])),
+            'jobs' => $allJobs,
+            'queueAndSkipped' => array_values(array_filter($allJobs, static fn($j) => in_array(($j['status'] ?? ''), ['queue', 'skipped'], true))),
         ], JSON_PRETTY_PRINT);
         exit;
     }
@@ -509,21 +577,104 @@ final class SVCA_Agent {
         return $agent;
     }
 
-    private static function salary_below_floor(string $posting, string $floor): bool {
+    private static function salary_below_floor(string $posting, string $floor, string $currency = 'USD'): bool {
         $floorNum = (float) preg_replace('/[^0-9.]/', '', $floor);
         if ($floorNum <= 0) {
             return false;
         }
-        if (!preg_match_all('/\$\s?([0-9]{2,3}(?:,[0-9]{3})+|[0-9]{4,6})(?:\s?(?:-|to)\s?\$?\s?([0-9]{2,3}(?:,[0-9]{3})+|[0-9]{4,6}))?/', $posting, $m)) {
-            return false; // no stated pay, never guess
+        // Only compare when the listing currency matches the floor
+        // currency. A bare dollar sign counts as USD. No stated pay
+        // or a different currency is never guessed at (CA-11, S1).
+        $symbols = ['USD' => ['$', 'usd'], 'CAD' => ['cad', 'c$'], 'NGN' => ['ngn', 'naira'], 'GBP' => ['£', 'gbp'], 'EUR' => ['€', 'eur']];
+        $low = strtolower($posting);
+        $hasCurrency = false;
+        foreach (($symbols[$currency] ?? ['$']) as $sym) {
+            if (str_contains($low, $sym)) {
+                $hasCurrency = true;
+                break;
+            }
+        }
+        if (!$hasCurrency) {
+            return false;
+        }
+        if (!preg_match_all('/(?:\$|£|€|ngn|cad|usd|gbp|eur)\s?([0-9]{2,3}(?:,[0-9]{3})+|[0-9]{4,7})(?:\s?(?:-|to)\s?(?:\$|£|€)?\s?([0-9]{2,3}(?:,[0-9]{3})+|[0-9]{4,7}))?/i', $posting, $m)) {
+            return false;
         }
         $top = 0.0;
-        foreach ($m[1] as $i => $low) {
-            $hi = ($m[2][$i] ?? '') !== '' ? $m[2][$i] : $low;
+        foreach ($m[1] as $i => $lo) {
+            $hi = ($m[2][$i] ?? '') !== '' ? $m[2][$i] : $lo;
             $top = max($top, (float) str_replace(',', '', $hi));
         }
-        // Yearly-looking figures only; hourly figures are left alone.
         return $top >= 10000 && $top < $floorNum;
+    }
+
+    /**
+     * CA-6 level gate: senior or academic posts and hard degree or
+     * years requirements are not queued for entry profiles, and a
+     * lecturer post is never labelled junior.
+     */
+    private static function level_blocked(string $title, string $posting, string $level, string $resume): bool {
+        if ($level === 'senior') {
+            return false;
+        }
+        $t = strtolower($title);
+        $academicSenior = (bool) preg_match('/\b(lecturer|professor|principal|director|head of|chief|dean)\b/', $t);
+        $seniorTitle = (bool) preg_match('/\b(senior|sr\.|lead|manager|architect|vice president|vp)\b/', $t);
+        if ($level === 'entry' && ($academicSenior || $seniorTitle)) {
+            return true;
+        }
+        if ($level === 'mid' && $academicSenior && !preg_match('/\b(lecturer|professor|teaching|academic)\b/i', $resume)) {
+            return true;
+        }
+        $low = strtolower($posting);
+        $needsMaster = (bool) preg_match('/\b(master|msc|m\.sc|phd|doctorate)\b[^.]{0,60}\b(required|degree|qualification|essential|must)\b/', $low)
+            || (bool) preg_match('/\b(required|must have|minimum qualification)[^.]{0,60}\b(master|msc|phd)\b/', $low);
+        if ($needsMaster && !SVJT_AI::proves($resume, 'master degree')) {
+            return true;
+        }
+        if ($level === 'entry' && preg_match('/\b([5-9]|1\d)\+?\s*(years|yrs)\b[^.]{0,40}\b(experience|required)\b/', $low)) {
+            return true;
+        }
+        return false;
+    }
+
+    /** Scrub match reasons so they never overstate level or skills (CA-6). */
+    private static function honest_reasons(array $fit, string $resume, string $trackLabel): array {
+        $reasons = [];
+        $title = strtolower((string) ($fit['title'] ?? ''));
+        foreach ((array) ($fit['reasons'] ?? []) as $reason) {
+            $reason = (string) $reason;
+            if (str_starts_with($reason, 'Matches your ')) {
+                $skills = [];
+                foreach ((array) ($fit['matchedSkills'] ?? []) as $skill) {
+                    if (SVJT_AI::proves($resume, (string) $skill)) {
+                        $skills[] = SVJT_AI::display_term((string) $skill);
+                    }
+                }
+                if (!empty($skills)) {
+                    $reasons[] = 'Matches your ' . implode(' + ', array_slice(array_unique($skills), 0, 3));
+                }
+                continue;
+            }
+            if ($reason === 'Junior-level role'
+                && preg_match('/\b(lecturer|professor|senior|lead|manager|director|principal|head)\b/', $title)) {
+                $reasons[] = 'Level not stated clearly in the title';
+                continue;
+            }
+            $reasons[] = $reason;
+        }
+        $trackWords = array_filter(explode(' ', strtolower($trackLabel)), static fn($w) => strlen($w) > 3);
+        $namesTrack = !empty($trackWords);
+        foreach ($trackWords as $w) {
+            if (!str_contains($title, $w)) {
+                $namesTrack = false;
+                break;
+            }
+        }
+        if (!$namesTrack && $trackLabel !== '') {
+            $reasons[] = 'Adjacent role, not exactly ' . $trackLabel;
+        }
+        return array_values(array_unique($reasons));
     }
 
     private static function remote_ok(array $fit, string $pref): bool {
@@ -574,6 +725,19 @@ final class SVCA_Agent {
         if (!class_exists('SVRB_Jobs')) {
             return new \WP_Error('svca_no_source', 'Job listings are not available right now. Your agent will try again on the next scheduled scan.');
         }
+        $lockKey = 'svca_scan_lock_' . $uid;
+        if (get_transient($lockKey)) {
+            return new \WP_Error('svca_busy', 'A scan is already running for your agent. Give it a minute, then check your queue.');
+        }
+        set_transient($lockKey, 1, 3 * MINUTE_IN_SECONDS);
+        try {
+            return self::scan_locked($uid, $trigger, $profile, $agent, $resume, $scans, $today);
+        } finally {
+            delete_transient($lockKey);
+        }
+    }
+
+    private static function scan_locked(int $uid, string $trigger, array $profile, array $agent, string $resume, array $scans, string $today): array|\WP_Error {
 
         $jobs = \Skillzversity\JobTracker\Plugin::load_jobs($uid);
         $known = [];
@@ -619,9 +783,10 @@ final class SVCA_Agent {
         foreach (self::SOURCES as $name) {
             $checked[] = $name . ' (' . (int) ($sources[$name] ?? 0) . ' listings)';
         }
-        $candidates = array_values((array) ($result['fits'] ?? []));
+        $honest = \Skillzversity\JobTracker\Plugin::honest_fits_payload($result, $resume);
+        $candidates = array_values((array) ($honest['fits'] ?? []));
         if (($agent['level'] ?? '') === 'senior') {
-            $candidates = array_merge($candidates, array_values((array) ($result['stretch'] ?? [])));
+            $candidates = array_merge($candidates, array_values((array) ($honest['stretch'] ?? [])));
         }
         $scanned = count($candidates) + (int) ($result['excludedByEligibility'] ?? 0);
 
@@ -646,12 +811,16 @@ final class SVCA_Agent {
         $belowThreshold = 0;
         $filtered = 0;
         $duplicates = 0;
-        foreach ($candidates as $fit) {
+        $notScored = 0;
+        $candidateTotal = count($candidates);
+        foreach ($candidates as $idx => $fit) {
             if ($analysed >= self::ANALYSE_PER_SCAN || $queueCount + count($queued) >= self::QUEUE_CAP) {
+                $notScored = $candidateTotal - $idx;
                 break;
             }
-            $url = (string) ($fit['url'] ?? '');
+            $url = \Skillzversity\JobTracker\Plugin::safe_url((string) ($fit['url'] ?? ''));
             if ($url === '') {
+                $filtered++;
                 continue;
             }
             $hash = md5($url);
@@ -671,20 +840,29 @@ final class SVCA_Agent {
             if (mb_strlen(trim($posting)) < 200) {
                 $posting = trim((string) $fit['title'] . "\n" . (string) $fit['company'] . "\n" . (string) ($fit['location'] ?? '') . "\n" . (string) ($fit['eligibilityLabel'] ?? ''));
             }
-            if (self::salary_below_floor($posting, (string) $agent['salaryFloor'])) {
+            if (self::salary_below_floor($posting, (string) $agent['salaryFloor'], (string) ($agent['salaryCurrency'] ?? 'USD'))) {
+                $filtered++;
+                $agent['seen'][] = $hash;
+                continue;
+            }
+            if (self::level_blocked((string) ($fit['title'] ?? ''), $posting, (string) $agent['level'], $resume)) {
                 $filtered++;
                 $agent['seen'][] = $hash;
                 continue;
             }
             $analysed++;
-            $analysis = SVJT_AI::analyse(mb_substr($posting, 0, 16000), $resume, (string) $agent['trackLabel']);
+            $user = get_userdata($uid);
+            $analysis = SVJT_AI::analyse(mb_substr($posting, 0, 16000), $resume, (string) $agent['trackLabel'], $user ? (string) $user->display_name : '');
             $agent['seen'][] = $hash;
             if (is_wp_error($analysis)) {
                 continue;
             }
             $match = SVJT_AI::match($resume, (array) $analysis['requirements']);
             $score = $match['score'];
-            if ($score === null || $score < $threshold) {
+            $reasons = self::honest_reasons($fit, $resume, (string) $agent['trackLabel']);
+            $isAdjacent = (bool) array_filter($reasons, static fn($r) => str_starts_with($r, 'Adjacent role'));
+            $effectiveThreshold = $isAdjacent ? min(100, $threshold + 5) : $threshold;
+            if ($score === null || $score < $effectiveThreshold) {
                 $belowThreshold++;
                 continue;
             }
@@ -713,14 +891,18 @@ final class SVCA_Agent {
                     'checklist' => array_values((array) $analysis['checklist']),
                     'coverLetter' => (string) $analysis['coverLetter'],
                     'gaps' => $gaps,
+                    'explain' => (array) ($match['explain'] ?? []),
                 ],
+                'postingHash' => hash('sha256', strtolower((string) preg_replace('/\s+/', ' ', $posting))),
+                'thinListing' => mb_strlen(trim($posting)) < 600,
+                'postingNote' => mb_strlen(trim($posting)) < 600 ? 'Scored from the listing summary because the full posting page could not be read. Read the full posting before you apply.' : '',
                 'status' => 'queue',
                 'history' => [['status' => 'queue', 'at' => $now]],
                 'notes' => '',
                 'partner' => (string) ($agent['partner'] ?? ''),
                 'boardSource' => (string) ($fit['source'] ?? ''),
                 'datePosted' => (string) ($fit['datePosted'] ?? ''),
-                'reasons' => array_values((array) ($fit['reasons'] ?? [])),
+                'reasons' => $reasons,
                 'createdAt' => $now,
                 'updatedAt' => $now,
                 'appliedAt' => '',
@@ -739,19 +921,28 @@ final class SVCA_Agent {
         }
         $agent['scans'] = $scans;
         $agent['lastScanAt'] = current_time('mysql');
+        // CA-8: every considered role is accounted for exactly once.
+        $excluded = (int) ($result['excludedByEligibility'] ?? 0);
+        $accounted = $analysed + $duplicates + $filtered + $notScored + $excluded;
+        if ($accounted !== $scanned) {
+            $notScored += max(0, $scanned - $accounted);
+        }
         $message = 'Checked ' . implode(', ', $checked) . '. '
-            . $scanned . ' roles considered, ' . $analysed . ' scored against your resume, '
+            . $scanned . ' roles considered: ' . $analysed . ' scored against your resume, '
+            . $duplicates . ' already in your tracker or seen before, '
+            . $filtered . ' filtered out by your settings or level, '
+            . $excluded . ' state another country only, '
+            . $notScored . ' not scored this scan because of the per-scan limit. '
             . count($queued) . ' new ' . (count($queued) === 1 ? 'match' : 'matches') . ' at or above your ' . $threshold . ' threshold queued for approval.';
         if ($belowThreshold > 0) {
-            $message .= ' ' . $belowThreshold . ' scored below your threshold and were left out.';
-        }
-        if ($duplicates > 0) {
-            $message .= ' ' . $duplicates . ' already in your tracker or seen before.';
-        }
-        if ((int) ($result['excludedByEligibility'] ?? 0) > 0) {
-            $message .= ' ' . (int) $result['excludedByEligibility'] . ' state another country only, so they were excluded.';
+            $message .= ' Of the scored roles, ' . $belowThreshold . ' were below your threshold and were left out.';
         }
         $agent = self::log_entry($agent, $message);
+        // A pause or alerts change made during the scan wins (S5).
+        $freshProfile = \Skillzversity\JobTracker\Plugin::load_profile($uid);
+        $freshAgent = self::settings($freshProfile);
+        $agent['paused'] = !empty($freshAgent['paused']);
+        $agent['alerts'] = !empty($freshAgent['alerts']);
         $profile['agent'] = $agent;
         \Skillzversity\JobTracker\Plugin::save_profile($uid, $profile);
 
@@ -855,6 +1046,7 @@ final class SVCA_Agent {
         if ($action === 'approve') {
             $found['status'] = 'saved';
             $found['approvedAt'] = $now;
+            $found['history'][] = ['status' => 'approved', 'at' => $now];
             $found['history'][] = ['status' => 'saved', 'at' => $now];
             $notice = 'Approved. It is in your Saved list with the tailor checklist and cover letter draft ready. Review everything, then submit on the employer site yourself.';
             if (!empty($agent['partner'])) {
@@ -881,6 +1073,12 @@ final class SVCA_Agent {
         }
         $found['updatedAt'] = $now;
         \Skillzversity\JobTracker\Plugin::update_job_row($uid, $found);
+        $profile = \Skillzversity\JobTracker\Plugin::load_profile($uid);
+        $agent = self::settings($profile);
+        $verb = $action === 'approve' ? 'Approved' : ($action === 'later' ? 'Saved for later' : 'Skipped');
+        $agent = self::log_entry($agent, $verb . ': ' . (string) ($found['title'] ?? 'a match') . '.');
+        $profile['agent'] = $agent;
+        \Skillzversity\JobTracker\Plugin::save_profile($uid, $profile);
         $payload = self::state_payload($uid);
         $payload['notice'] = $notice;
         wp_send_json_success($payload);
@@ -892,7 +1090,7 @@ final class SVCA_Agent {
         return add_query_arg(['action' => 'svca_pause', 'token' => $token], admin_url('admin-post.php'));
     }
 
-    public static function send_digest(int $uid, array $queued): bool {
+    public static function send_digest(int $uid, array $queued, string $kind = 'new'): bool {
         $user = get_userdata($uid);
         if (!$user || !is_email((string) $user->user_email) || empty($queued)) {
             return false;
@@ -912,8 +1110,11 @@ final class SVCA_Agent {
         $lines = [];
         $lines[] = 'Hello,';
         $lines[] = '';
-        $lines[] = 'Your Career Agent found ' . count($queued) . ' new ' . (count($queued) === 1 ? 'match' : 'matches')
-            . ' at or above your ' . (int) $agent['threshold'] . ' threshold for ' . (string) $agent['trackLabel'] . '.';
+        $lines[] = $kind === 'queue'
+            ? 'Here is your Career Agent queue digest: ' . count($queued) . ' ' . (count($queued) === 1 ? 'match is' : 'matches are')
+                . ' waiting for your approval for ' . (string) $agent['trackLabel'] . '. These are matches already in your queue, not new finds.'
+            : 'Your Career Agent found ' . count($queued) . ' new ' . (count($queued) === 1 ? 'match' : 'matches')
+                . ' at or above your ' . (int) $agent['threshold'] . ' threshold for ' . (string) $agent['trackLabel'] . '.';
         $lines[] = 'Boards checked: ' . implode(', ', self::SOURCES) . '. Your agent checks these boards only, not every job on the internet.';
         $lines[] = '';
         foreach ($shown as $i => $job) {
@@ -939,7 +1140,7 @@ final class SVCA_Agent {
             $lines[] = '';
         }
         $lines[] = 'Review your approval queue: ' . self::tool_url();
-        $lines[] = 'Approve a match and your tailor checklist and cover letter draft are ready in your tracker.';
+        $lines[] = 'Each match already has its tailor checklist and cover letter draft in your queue. Approve one to move it into your tracker pipeline.';
         $lines[] = 'You review and submit every application yourself on the employer site. Your agent never applies for you.';
         $lines[] = '';
         $lines[] = 'Pause your agent in one tap: ' . self::pause_url($token);
@@ -947,10 +1148,13 @@ final class SVCA_Agent {
             . "\nYou get these emails because you turned on Career Agent alerts in your Skillzversity account.\n"
             . 'Stop these emails any time: ' . SVJT_Mail::unsubscribe_url($token) . "\n"
             . "Skillzversity Career Tools · Learn the skills the future pays for.\n";
-        $subject = 'Your agent found ' . count($queued) . ' new ' . (count($queued) === 1 ? 'job match' : 'job matches');
+        $subject = $kind === 'queue'
+            ? 'Your Career Agent queue: ' . count($queued) . ' ' . (count($queued) === 1 ? 'match' : 'matches') . ' waiting'
+            : 'Your agent found ' . count($queued) . ' new ' . (count($queued) === 1 ? 'job match' : 'job matches');
         $sent = SVJT_Mail::send((string) $user->user_email, $subject, $body, $token);
         if ($sent) {
             $agent['lastDigestAt'] = current_time('mysql');
+            $agent = self::log_entry($agent, ($kind === 'queue' ? 'Queue digest emailed to you (' : 'Digest emailed to you (') . count($queued) . ' ' . (count($queued) === 1 ? 'match' : 'matches') . ').');
             $profile['agent'] = $agent;
             \Skillzversity\JobTracker\Plugin::save_profile($uid, $profile);
         }
@@ -962,14 +1166,34 @@ final class SVCA_Agent {
         if (!$uid) {
             wp_send_json_error(['message' => 'Log in to test agent alerts.'], 401);
         }
+        $profile = \Skillzversity\JobTracker\Plugin::load_profile($uid);
+        $agent = self::settings($profile);
+        if (!empty($agent['paused'])) {
+            wp_send_json_error(['message' => 'Your agent is paused, so no digest was sent. Resume your agent first, then email your queue digest.']);
+        }
+        if (empty($agent['alerts'])) {
+            wp_send_json_error(['message' => 'Email alerts are off, so no digest was sent. Turn alerts on in Agent settings first.']);
+        }
         $jobs = \Skillzversity\JobTracker\Plugin::load_jobs($uid);
         $queue = array_values(array_filter($jobs, static fn($j) => ($j['status'] ?? '') === 'queue'));
         if (empty($queue)) {
-            wp_send_json_error(['message' => 'Your queue is empty, so there is no digest to send. Digests only go out when new matches are waiting. Press Scan now first.']);
+            wp_send_json_error(['message' => 'Your queue is empty, so there is no digest to send. Digests only go out when matches are waiting. Press Scan now first.']);
         }
-        if (!self::send_digest($uid, $queue)) {
+        $queueHash = hash('sha256', implode(',', array_map(static fn($j) => (string) ($j['id'] ?? ''), $queue)));
+        $lastTest = !empty($agent['lastTestDigestAt']) ? strtotime((string) $agent['lastTestDigestAt']) : 0;
+        if ($lastTest && (current_time('timestamp') - $lastTest) < 10 * MINUTE_IN_SECONDS
+            && ($agent['lastTestDigestHash'] ?? '') === $queueHash) {
+            wp_send_json_error(['message' => 'That same queue digest was just emailed to you. Check your inbox. You can send it again in 10 minutes, or sooner if your queue changes.']);
+        }
+        if (!self::send_digest($uid, $queue, 'queue')) {
             wp_send_json_error(['message' => 'The digest could not be sent just now. Check alerts are on and your agent is not paused.']);
         }
+        $profile = \Skillzversity\JobTracker\Plugin::load_profile($uid);
+        $agent = self::settings($profile);
+        $agent['lastTestDigestAt'] = current_time('mysql');
+        $agent['lastTestDigestHash'] = $queueHash;
+        $profile['agent'] = $agent;
+        \Skillzversity\JobTracker\Plugin::save_profile($uid, $profile);
         $payload = self::state_payload($uid);
         $payload['notice'] = 'Digest sent to your account email.';
         wp_send_json_success($payload);
@@ -1036,7 +1260,29 @@ final class SVCA_Agent {
         }
         echo '</tbody></table>';
         $url = wp_nonce_url(admin_url('admin-post.php?action=svca_partner_csv'), 'svca_partner_csv');
-        echo '<p><a class="button" href="' . esc_url($url) . '">Download CSV</a></p></div>';
+        echo '<p><a class="button" href="' . esc_url($url) . '">Download CSV</a></p>';
+        echo '<h2>Purge a partner code</h2><p>Removes aggregate counts for one code, for example a test tag.</p>';
+        echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
+        echo '<input type="hidden" name="action" value="svca_partner_purge">';
+        wp_nonce_field('svca_partner_purge');
+        echo '<input type="text" name="partner_code" placeholder="partner code"> ';
+        echo '<button type="submit" class="button">Purge counts</button></form></div>';
+    }
+
+    public static function handle_partner_purge(): void {
+        if (!current_user_can('manage_options')) {
+            wp_die('Not allowed.');
+        }
+        check_admin_referer('svca_partner_purge');
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked above.
+        $code = isset($_POST['partner_code']) ? SVJT_Partner::sanitize_code(sanitize_text_field(wp_unslash((string) $_POST['partner_code']))) : '';
+        $stats = get_option(self::PARTNER_OPTION, []);
+        if ($code !== '' && is_array($stats) && isset($stats[$code])) {
+            unset($stats[$code]);
+            update_option(self::PARTNER_OPTION, $stats, false);
+        }
+        wp_safe_redirect(admin_url('tools.php?page=svca-partner-report'));
+        exit;
     }
 
     public static function download_csv(): void {

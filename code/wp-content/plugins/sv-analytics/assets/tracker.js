@@ -1,4 +1,4 @@
-(function(){var C=window.SVAP;if(!C)return;if(navigator.doNotTrack==="1")return;
+(function(){var C=window.SVAP;if(!C)return;if(navigator.doNotTrack==="1")return;if(cookie("sv_consent")!=="1")return;
 function rid(){var a=new Uint8Array(16);(window.crypto||{}).getRandomValues?crypto.getRandomValues(a):a.forEach(function(_,i){a[i]=Math.random()*256|0});return Array.from(a,function(b){return("0"+b.toString(16)).slice(-2)}).join("")}
 function cookie(n){var m=document.cookie.match("(?:^|; )"+n+"=([^;]*)");return m?decodeURIComponent(m[1]):""}
 var vid=cookie("sv_vid");if(!vid){vid=rid();document.cookie="sv_vid="+vid+";path=/;max-age=31536000;SameSite=Lax"}

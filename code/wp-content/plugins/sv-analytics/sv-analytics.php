@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Skillzversity Analytics
  * Description:       GA4 dual-tracking plus Analytics Pro: first-party pageview/session/funnel/learning/revenue analytics stored on your own server, with server-side LMS and WooCommerce events.
- * Version:           2.0.0
+ * Version:           2.0.1
  * Author:            Skillzversity
  * Text Domain:       sv-analytics
  * Domain Path:       /languages
@@ -24,7 +24,7 @@ namespace Skillzversity\Analytics;
 
 defined( 'ABSPATH' ) || exit;
 
-const VERSION    = '2.0.0';
+const VERSION    = '2.0.1';
 const OPTION_KEY = 'sv_analytics_settings';
 
 /** @return array<string,mixed> */

@@ -38,13 +38,58 @@
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
       body: body.toString()
-    }).then(function (r) { return r.json(); }).then(function (json) {
+    }).then(function (r) {
+      return r.text().then(function (text) {
+        try { return JSON.parse(text); } catch (e) {
+          throw new Error('That did not go through. It may contain code-like text, or your session refreshed. Your typing is still on this screen. Remove any code-like text, or reload and try again.');
+        }
+      });
+    }).then(function (json) {
       if (!json || json.success !== true) {
         var msg = json && json.data && json.data.message ? json.data.message : 'Something went wrong. Please try again.';
         throw new Error(msg);
       }
       return json.data;
     });
+  }
+
+  function safeUrl(u) {
+    return /^https?:\/\//i.test(String(u || '')) ? String(u) : '';
+  }
+
+  // Preserve typed form values and focus across re-renders so an
+  // error or a chip tap never destroys work (JT-11, CA-1 pattern).
+  function snapshotInputs(root) {
+    var snap = { values: {}, focusId: '', selStart: null, selEnd: null };
+    if (!root) return snap;
+    root.querySelectorAll('input[id], textarea[id], select[id]').forEach(function (el) {
+      if (el.type !== 'file') snap.values[el.id] = el.value;
+    });
+    var active = document.activeElement;
+    if (active && active.id && root.contains(active)) {
+      snap.focusId = active.id;
+      try { snap.selStart = active.selectionStart; snap.selEnd = active.selectionEnd; } catch (e) {}
+    }
+    return snap;
+  }
+
+  function restoreInputs(root, snap, onlyIfEmpty) {
+    if (!root || !snap) return;
+    Object.keys(snap.values).forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el && (!onlyIfEmpty || !el.value)) el.value = snap.values[id];
+    });
+    if (snap.focusId) {
+      var f = document.getElementById(snap.focusId);
+      if (f) {
+        f.focus();
+        try { if (snap.selStart !== null) f.setSelectionRange(snap.selStart, snap.selEnd); } catch (e) {}
+      }
+    }
+  }
+
+  function codeLike(text) {
+    return /<\s*(script|svg|iframe|img|a)\b|onerror\s*=|onclick\s*=|javascript:/i.test(String(text || ''));
   }
 
   function applyState(data) {
@@ -107,11 +152,11 @@
 
   function addCard() {
     var h = '<section class="svjt-card"><h2>Add a job</h2>'
-      + '<div class="svjt-tabs" role="tablist">'
-      + '<button type="button" class="svjt-tab' + (addTab === 'paste' ? ' svjt-active' : '') + '" data-add-tab="paste">Paste posting</button>'
-      + '<button type="button" class="svjt-tab' + (addTab === 'link' ? ' svjt-active' : '') + '" data-add-tab="link">Add by link</button>'
-      + '<button type="button" class="svjt-tab' + (addTab === 'fits' ? ' svjt-active' : '') + '" data-add-tab="fits">Jobs that fit me</button>'
-      + '</div>';
+      + '<div class="svjt-tabs" role="tablist" aria-label="Ways to add a job">'
+      + [['paste', 'Paste posting'], ['link', 'Add by link'], ['fits', 'Jobs that fit me']].map(function (t) {
+          return '<button type="button" role="tab" id="svjt-addtab-' + t[0] + '" aria-selected="' + (addTab === t[0]) + '" aria-controls="svjt-add-panel" tabindex="' + (addTab === t[0] ? '0' : '-1') + '" class="svjt-tab' + (addTab === t[0] ? ' svjt-active' : '') + '" data-add-tab="' + t[0] + '">' + t[1] + '</button>';
+        }).join('')
+      + '</div><div role="tabpanel" id="svjt-add-panel" aria-labelledby="svjt-addtab-' + addTab + '">';
     if (addTab === 'paste') {
       h += '<label class="svjt-label" for="svjt-posting">Job posting</label>'
         + '<textarea id="svjt-posting" rows="8" placeholder="Paste the full job posting here. We extract the title, company, deadline and requirements, then score your match."></textarea>'
@@ -122,12 +167,17 @@
         + '<p class="svjt-meta">We read the page and extract the posting. Some job sites block readers; if that happens, paste the posting text instead.</p>'
         + '<button type="button" class="svjt-btn svjt-btn-primary svjt-cta" id="svjt-add-link"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Reading and matching…' : 'Add job and see my match') + '</button>';
     } else {
-      h += '<p class="svjt-meta">Real listings matched to the skills your resume proves, with eligibility labels quoted from each listing. Roles that state another country only are left out, never padded in.</p>'
-        + '<button type="button" class="svjt-btn svjt-btn-primary" id="svjt-load-fits"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Finding jobs…' : 'Find jobs that fit me') + '</button>'
+      h += '<p class="svjt-meta">Real listings matched to the skills your resume proves. Eligibility labels are based on what each listing states about location. Roles that state another country only are left out, never padded in.</p>'
+        + '<button type="button" class="svjt-btn svjt-btn-primary" id="svjt-load-fits"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Searching four boards, this can take up to a minute…' : 'Find jobs that fit me') + '</button>'
+        + (busy ? '<p class="svjt-meta" role="status">Checking Himalayas, MyJobMag, Arbeitnow and RemoteOK against your resume. Please keep this page open.</p>' : '')
         + '<div id="svjt-fits">' + fitsHtml() + '</div>';
     }
+    h += '</div>';
     if (state.isGuest && state.guest) {
       h += '<p class="svjt-meta">Free guest matches left today: ' + esc(state.guest.remaining) + ' of ' + esc(state.guest.limit) + '.</p>';
+    }
+    if (state.partner) {
+      h += '<p class="svjt-meta">Partner link: ' + esc(state.partner) + '. That partner sees aggregate counts only, never your jobs or resume.</p>';
     }
     h += '</section>';
     return h;
@@ -142,7 +192,7 @@
       + (reasons ? '<p class="svjt-job-meta">' + esc(reasons) + '</p>' : '')
       + '<div class="svjt-actions">'
       + '<button type="button" class="svjt-btn svjt-btn-primary" data-add-fit="' + esc(job.url) + '" data-fit-title="' + esc(job.title) + '" data-fit-company="' + esc(job.company) + '" data-fit-location="' + esc(job.location || '') + '" data-fit-eligibility="' + esc(job.eligibilityLabel || '') + '"' + (busy ? ' disabled' : '') + '>Track this job</button>'
-      + '<a class="svjt-btn" href="' + esc(job.url) + '" target="_blank" rel="noopener">Read posting</a>'
+      + (safeUrl(job.url) ? '<a class="svjt-btn" href="' + esc(safeUrl(job.url)) + '" target="_blank" rel="noopener">Read posting</a>' : '')
       + '</div></div>';
   }
 
@@ -172,7 +222,9 @@
     var cls = m.score >= 70 ? '' : (m.score >= 45 ? ' svjt-weak' : ' svjt-low');
     var h = '<div class="svjt-match-row"><div class="svjt-match-big">' + esc(m.score) + '<small> / 100 match</small></div>'
       + '<div class="svjt-match-bar"><div class="svjt-match-fill' + cls + '" style="width:' + esc(m.score) + '%"></div></div></div>'
-      + '<p class="svjt-meta">How this score works: the weighted share of this posting requirements your resume proves. Must-have requirements count double. Nothing is guessed.</p>';
+      + '<p class="svjt-meta">How this score works: the weighted share of this posting requirements your resume proves'
+      + (m.explain && m.explain.totalWeight ? ' (' + esc(m.explain.matchedWeight) + ' of ' + esc(m.explain.totalWeight) + ' points, must-haves count double, ' + esc(m.explain.mustMatched) + ' of ' + esc(m.explain.mustTotal) + ' must-haves proven)' : ', must-haves count double')
+      + '. Skills your resume says you do not have are never counted as proven. Nothing is guessed.</p>';
     if ((m.matched || []).length) {
       h += '<p class="svjt-meta"><b>Your resume proves:</b></p><div class="svjt-chips-row">'
         + m.matched.map(function (r) { return '<span class="svjt-kw svjt-kw-hit">' + esc(r.term) + '</span>'; }).join('') + '</div>';
@@ -201,16 +253,21 @@
       }
       h += '</div>';
     });
+    if (job.postingNote) {
+      h += '<p class="svjt-meta">' + esc(job.postingNote) + '</p>';
+    }
     if (m.coverLetter) {
       h += '<h3>Cover letter draft</h3>'
         + '<p class="svjt-meta">Drafted only from your real history. Fill every square-bracket placeholder with your own true detail before you send it.</p>'
         + '<div class="svjt-letter" id="svjt-letter-' + esc(job.id) + '">' + esc(m.coverLetter) + '</div>'
         + '<div class="svjt-actions"><button type="button" class="svjt-btn" data-copy-letter="' + esc(job.id) + '">Copy cover letter</button></div>';
+    } else {
+      h += '<h3>Cover letter draft</h3><p class="svjt-meta">Add your resume above and a cover letter draft will be written from your real history. We never invent a work history for you.</p>';
     }
     h += '<div class="svjt-actions">'
       + '<button type="button" class="svjt-btn" data-handoff="resume" data-job-id="' + esc(job.id) + '">Fix my resume for this job</button>'
       + '<button type="button" class="svjt-btn" data-handoff="interview" data-job-id="' + esc(job.id) + '">Practise the interview for this job</button>'
-      + (job.url ? '<a class="svjt-btn" href="' + esc(job.url) + '" target="_blank" rel="noopener">Open posting</a>' : '')
+      + (safeUrl(job.url) ? '<a class="svjt-btn" href="' + esc(safeUrl(job.url)) + '" target="_blank" rel="noopener">Open posting</a>' : '')
       + '</div>'
       + '<label class="svjt-label" for="svjt-deadline-' + esc(job.id) + '">Deadline</label>'
       + '<input type="date" id="svjt-deadline-' + esc(job.id) + '" value="' + esc(job.deadline || '') + '">'
@@ -227,7 +284,9 @@
   function jobCard(job) {
     var open = !!expanded[job.id];
     var h = '<article class="svjt-job">'
-      + '<div class="svjt-job-title">' + esc(job.title || 'Untitled job') + '</div>'
+      + '<div class="svjt-job-title">' + esc(job.title || 'Untitled job')
+      + (job.approvedAt ? ' <span class="svjt-tag">Approved from your agent queue</span>' : (job.laterAt ? ' <span class="svjt-tag">Saved for later from your agent</span>' : ''))
+      + '</div>'
       + '<p class="svjt-job-meta">' + esc(job.company || 'Company not stated')
       + (job.location ? ' · ' + esc(job.location) : '')
       + (job.eligibility ? '<br><b>Eligibility:</b> ' + esc(job.eligibility) : '')
@@ -244,7 +303,7 @@
         return '<button type="button" class="svjt-move-btn' + (job.status === s[0] ? ' svjt-current' : '') + '" data-move="' + esc(job.id) + '" data-status="' + s[0] + '" aria-pressed="' + (job.status === s[0]) + '">' + s[1] + '</button>';
       }).join('')
       + '</div>'
-      + '<div class="svjt-actions"><button type="button" class="svjt-btn" data-toggle-job="' + esc(job.id) + '">' + (open ? 'Hide match, checklist and cover letter' : 'See match, checklist and cover letter') + '</button></div>'
+      + '<div class="svjt-actions"><button type="button" class="svjt-btn" data-toggle-job="' + esc(job.id) + '" aria-expanded="' + open + '">' + (open ? 'Hide match, checklist and cover letter' : 'See match, checklist and cover letter') + '</button></div>'
       + (open ? jobDetails(job) : '')
       + '</article>';
     return h;
@@ -310,9 +369,9 @@
         + '<a class="svjt-btn" href="' + esc(SVJT.loginUrl) + '">Log in</a></div>';
     } else {
       h += '<div class="svjt-switch-row"><p><b>Deadline and follow-up reminders</b><br>Email me before a saved deadline and when a follow-up is due.</p>'
-        + '<button type="button" class="svjt-switch' + (p.reminders ? ' svjt-on' : '') + '" id="svjt-pref-reminders" aria-pressed="' + !!p.reminders + '">' + (p.reminders ? 'On' : 'Off') + '</button></div>'
+        + '<button type="button" class="svjt-switch' + (p.reminders ? ' svjt-on' : '') + '" id="svjt-pref-reminders" role="switch" aria-checked="' + !!p.reminders + '" aria-label="Deadline and follow-up reminders" aria-pressed="' + !!p.reminders + '">' + (p.reminders ? 'On' : 'Off') + '</button></div>'
         + '<div class="svjt-switch-row"><p><b>Weekly progress digest</b><br>One email each Monday with applications, response rate and next actions.</p>'
-        + '<button type="button" class="svjt-switch' + (p.digest ? ' svjt-on' : '') + '" id="svjt-pref-digest" aria-pressed="' + !!p.digest + '">' + (p.digest ? 'On' : 'Off') + '</button></div>'
+        + '<button type="button" class="svjt-switch' + (p.digest ? ' svjt-on' : '') + '" id="svjt-pref-digest" role="switch" aria-checked="' + !!p.digest + '" aria-label="Weekly progress digest" aria-pressed="' + !!p.digest + '">' + (p.digest ? 'On' : 'Off') + '</button></div>'
         + '<p class="svjt-meta">Plain text emails, only for jobs in your tracker, unsubscribe in every message.</p>'
         + '<div class="svjt-actions">'
         + '<button type="button" class="svjt-btn" id="svjt-test-reminder">Send me a test reminder</button>'
@@ -329,7 +388,9 @@
       + '<li>Reminder emails are opt-in only, with unsubscribe in every message.</li>'
       + '<li>Delete everything below at any time. Full details are in the <a href="/privacy-policy-2/">privacy policy</a>.</li>'
       + '</ul></details></div>'
-      + '<div class="svjt-actions"><button type="button" class="svjt-btn" id="svjt-delete-all">Delete all my tracker data</button></div>'
+      + '<div class="svjt-actions"><button type="button" class="svjt-btn" id="svjt-delete-all">Delete all my tracker data</button>'
+      + (state.isGuest ? '' : '<button type="button" class="svjt-btn" id="svjt-delete-account">Delete my account</button>')
+      + '</div>'
       + '</section>';
     return h;
   }
@@ -338,14 +399,16 @@
 
   function render() {
     if (!state) return;
+    var snap = snapshotInputs(stage);
     var h = '';
+    if (state.guestExpired && !notice) h += '<p class="svjt-alert" role="alert">Your earlier guest tracker was not found. Guest trackers are kept for 2 hours, then deleted, unless claimed into a free account. This is a fresh tracker.</p>';
     if (notice) h += '<p class="svjt-notice" role="status">' + esc(notice) + '</p>';
     if (error) h += '<p class="svjt-alert" role="alert">' + esc(error) + '</p>';
     h += '<div class="svjt-tabs" role="tablist" aria-label="Tracker views">'
-      + '<button type="button" class="svjt-tab' + (view === 'board' ? ' svjt-active' : '') + '" data-view="board">Pipeline (' + state.jobs.length + ')</button>'
-      + '<button type="button" class="svjt-tab' + (view === 'add' ? ' svjt-active' : '') + '" data-view="add">Add a job</button>'
-      + '<button type="button" class="svjt-tab' + (view === 'report' ? ' svjt-active' : '') + '" data-view="report">Week in review</button>'
-      + '</div>';
+      + [['board', 'Pipeline (' + state.jobs.length + ')'], ['add', 'Add a job'], ['report', 'Week in review']].map(function (t) {
+          return '<button type="button" role="tab" id="svjt-viewtab-' + t[0] + '" aria-selected="' + (view === t[0]) + '" aria-controls="svjt-view-panel" tabindex="' + (view === t[0] ? '0' : '-1') + '" class="svjt-tab' + (view === t[0] ? ' svjt-active' : '') + '" data-view="' + t[0] + '">' + t[1] + '</button>';
+        }).join('')
+      + '</div><div role="tabpanel" id="svjt-view-panel" aria-labelledby="svjt-viewtab-' + view + '">';
     if (view === 'add') {
       h += resumeCard() + addCard();
     } else if (view === 'report') {
@@ -354,8 +417,10 @@
       if (!state.profile.hasResume) h += resumeCard();
       h += boardCard() + settingsCard();
     }
+    h += '</div>';
     stage.innerHTML = h;
     bind();
+    restoreInputs(stage, snap, true);
   }
 
   function run(promise, after) {
@@ -365,6 +430,7 @@
       applyState(data);
       if (data && data.status === 'guest_limit') { error = data.message; }
       if (data && data.status === 'guest_full') { error = data.message; }
+      if (data && data.status === 'duplicate') { notice = data.message; }
       if (after) after(data);
       render();
       return data;
@@ -421,6 +487,21 @@
     });
     stage.querySelectorAll('[data-add-tab]').forEach(function (btn) {
       btn.addEventListener('click', function () { addTab = btn.getAttribute('data-add-tab'); render(); });
+    });
+    stage.querySelectorAll('[role="tab"]').forEach(function (btn) {
+      btn.addEventListener('keydown', function (ev) {
+        if (ev.key !== 'ArrowRight' && ev.key !== 'ArrowLeft' && ev.key !== 'Home' && ev.key !== 'End') return;
+        ev.preventDefault();
+        var tabs = Array.prototype.slice.call(btn.closest('[role="tablist"]').querySelectorAll('[role="tab"]'));
+        var i = tabs.indexOf(btn);
+        var next = ev.key === 'Home' ? 0 : ev.key === 'End' ? tabs.length - 1
+          : (i + (ev.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+        tabs[next].focus();
+        tabs[next].click();
+        var id = tabs[next].id;
+        var again = document.getElementById(id);
+        if (again) again.focus();
+      });
     });
 
     var saveResume = document.getElementById('svjt-save-resume');
@@ -481,6 +562,11 @@
     var addPaste = document.getElementById('svjt-add-paste');
     if (addPaste) addPaste.addEventListener('click', function () {
       var posting = document.getElementById('svjt-posting').value;
+      if (codeLike(posting)) {
+        error = 'That posting text contains code-like text. Remove any script or HTML tags and paste the plain posting words. Your text is still here.';
+        render();
+        return;
+      }
       if (posting.trim().length < 80) {
         error = 'Paste the full job posting so the match is honest.';
         render();
@@ -489,7 +575,7 @@
       run(ajax('svjt_add_job', { posting: posting, source: 'paste', partner: SVJT.partner || '' }), function (data) {
         if (data.addedId) expanded[data.addedId] = true;
         view = 'board';
-        notice = 'Job added. Here is your honest match.';
+        if (data.status === 'ok') notice = 'Job added. Here is your honest match.';
       });
     });
 
@@ -504,7 +590,7 @@
       run(ajax('svjt_add_job', { url: url, source: 'link', partner: SVJT.partner || '' }), function (data) {
         if (data.addedId) expanded[data.addedId] = true;
         view = 'board';
-        notice = 'Job added from your link. Here is your honest match.';
+        if (data.status === 'ok') notice = 'Job added from your link. Here is your honest match.';
       });
     });
 
@@ -535,7 +621,7 @@
         }), function (data) {
           if (data.addedId) expanded[data.addedId] = true;
           view = 'board';
-          notice = 'Job tracked. Here is your honest match.';
+          if (data.status === 'ok') notice = 'Job tracked. Here is your honest match.';
         });
       });
     });
@@ -561,6 +647,12 @@
     stage.querySelectorAll('[data-save-job]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var id = btn.getAttribute('data-save-job');
+        var notesVal = (document.getElementById('svjt-notes-' + id) || {}).value || '';
+        if (codeLike(notesVal)) {
+          error = 'Your notes contain code-like text. Remove any script or HTML tags and save again. Your notes are still here.';
+          render();
+          return;
+        }
         run(ajax('svjt_update_job', {
           id: id,
           deadline: (document.getElementById('svjt-deadline-' + id) || {}).value || '',
@@ -628,6 +720,14 @@
     if (testBtn) testBtn.addEventListener('click', function () {
       run(ajax('svjt_test_reminder', {}));
     });
+    var deleteAccount = document.getElementById('svjt-delete-account');
+    if (deleteAccount) deleteAccount.addEventListener('click', function () {
+      var typed = window.prompt('This deletes your whole Skillzversity account, tracker and agent. Type DELETE to confirm.');
+      if (typed !== 'DELETE') return;
+      ajax('svjt_delete_account', { confirm: 'DELETE' }).then(function (data) {
+        window.location.href = data.redirect || '/';
+      }).catch(function (e) { error = e.message; render(); });
+    });
     var deleteAll = document.getElementById('svjt-delete-all');
     if (deleteAll) deleteAll.addEventListener('click', function () {
       if (!window.confirm('Delete all your tracker data, including your resume and every tracked job? This cannot be undone.')) return;
@@ -641,10 +741,17 @@
   }
 
   var largeBtn = document.getElementById('svjt-large-text');
+  function applyLarge(on) {
+    app.classList.toggle('svjt-large', on);
+    if (largeBtn) {
+      largeBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      largeBtn.textContent = on ? 'Normal text' : 'Larger text';
+    }
+    try { localStorage.setItem('svjt_large_text', on ? '1' : '0'); } catch (e) {}
+  }
+  try { if (localStorage.getItem('svjt_large_text') === '1') applyLarge(true); } catch (e) {}
   if (largeBtn) largeBtn.addEventListener('click', function () {
-    var on = app.classList.toggle('svjt-large');
-    largeBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    largeBtn.textContent = on ? 'Normal text' : 'Larger text';
+    applyLarge(!app.classList.contains('svjt-large'));
   });
 
   ajax('svjt_bootstrap', { partner: SVJT.partner || '' }).then(function (data) {

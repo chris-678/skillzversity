@@ -28,7 +28,7 @@ final class SVIP_Partner {
             return false;
         }
         $ip = '';
-        foreach (['HTTP_CF_CONNECTING_IP', 'HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR'] as $key) {
+        foreach (['HTTP_CF_CONNECTING_IP', 'REMOTE_ADDR'] as $key) { // X-Forwarded-For is forgeable; never trusted
             $raw = (string) ($_SERVER[$key] ?? '');
             $candidate = trim(explode(',', $raw)[0]);
             if (filter_var($candidate, FILTER_VALIDATE_IP)) {
@@ -36,6 +36,17 @@ final class SVIP_Partner {
                 break;
             }
         }
+        global $wpdb;
+        $lockName = 'svip_partner_' . substr(hash('sha256', $code), 0, 32);
+        $got = $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, %d)', $lockName, 10));
+        $locked = ((string) $got === '1');
+        if (!$locked) {
+            return false;
+        }
+        register_shutdown_function(static function () use ($lockName): void {
+            global $wpdb;
+            $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lockName));
+        });
         $guardKey = 'svip_pev_' . current_time('Ymd') . '_' . hash('sha256', $ip . '|' . wp_salt());
         $count = (int) get_option($guardKey, 0);
         if ($count >= 200) {

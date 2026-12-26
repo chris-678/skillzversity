@@ -22,7 +22,75 @@ final class SVRB_Partner {
         return preg_match('/^[a-z0-9][a-z0-9_-]{1,39}$/', $code) ? $code : '';
     }
 
-    public static function record(string $code, string $event, string $role = '', ?int $ats = null): bool {
+    /** Signed one-day token proving a real page load with this partner code. */
+    public static function issue_token(string $code): string {
+        $code = self::sanitize_code($code);
+        if ($code === '') {
+            return '';
+        }
+        $payload = $code . '|' . current_time('Ymd');
+        return hash_hmac('sha256', $payload, wp_salt());
+    }
+
+    public static function token_valid(string $code, string $token): bool {
+        $expected = self::issue_token($code);
+        return $expected !== '' && $token !== '' && hash_equals($expected, $token);
+    }
+
+    /** Only known role labels are stored; free text never enters aggregates. */
+    public static function safe_role(string $role): string {
+        $role = trim(preg_replace('/\s+/', ' ', $role));
+        $known = ['Retail Sales Associate','Cashier','Warehouse Associate','Customer Service Representative','Administrative Assistant','Data Analyst','Digital Marketer','Personal Support Worker','Cleaner','Cook or Kitchen Helper','Driver','Security Guard','Teacher Assistant','IT Support','Bookkeeper','General Labourer'];
+        foreach ($known as $k) {
+            if (strcasecmp($role, $k) === 0) {
+                return $k;
+            }
+        }
+        // Server-derived job titles: letters, spaces and simple marks
+        // only, no contact details, no long digit runs, capped length.
+        if ($role !== '' && mb_strlen($role) <= 60
+            && !preg_match('/@|https?:|www\.|\d{5,}/i', $role)
+            && preg_match("/^[\p{L}][\p{L} \/&'’.-]*$/u", $role)) {
+            return $role;
+        }
+        return $role === '' ? '' : 'Other role';
+    }
+
+    /**
+     * Record an aggregate event. Client calls may only record "started"
+     * with a valid signed token, once per token per day per IP.
+     * "finished" and "downloaded" are recorded server-side only, from
+     * a real translation/export, via record_server().
+     */
+    public static function record(string $code, string $event, string $role = '', ?int $ats = null, string $token = ''): bool {
+        if ($event !== 'started' || !self::token_valid($code, $token)) {
+            return false;
+        }
+        // One counted start per IP + partner code per day.
+        $ip = '';
+        foreach (['HTTP_CF_CONNECTING_IP', 'HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR'] as $key) {
+            $candidate = trim(explode(',', (string) ($_SERVER[$key] ?? ''))[0]);
+            if (filter_var($candidate, FILTER_VALIDATE_IP)) {
+                $ip = $candidate;
+                break;
+            }
+        }
+        $dedupeKey = 'svrb_pstart_' . current_time('Ymd') . '_' . hash('sha256', $ip . '|' . $code . '|' . wp_salt());
+        if (get_option($dedupeKey, null) !== null) {
+            return false;
+        }
+        update_option($dedupeKey, 1, false);
+        return self::record_inner($code, $event, '', null);
+    }
+
+    public static function record_server(string $code, string $event, string $role = '', ?int $ats = null): bool {
+        if (!in_array($event, ['finished', 'downloaded'], true)) {
+            return false;
+        }
+        return self::record_inner($code, $event, self::safe_role($role), $ats);
+    }
+
+    private static function record_inner(string $code, string $event, string $role = '', ?int $ats = null): bool {
         $code = self::sanitize_code($code);
         if ($code === '' || !in_array($event, self::EVENTS, true)) {
             return false;
@@ -57,7 +125,7 @@ final class SVRB_Partner {
                 $stats[$code]['ats_sum'] = (int) $stats[$code]['ats_sum'] + $ats;
                 $stats[$code]['ats_count'] = (int) $stats[$code]['ats_count'] + 1;
             }
-            $role = mb_substr(trim($role), 0, 60);
+            $role = mb_substr(self::safe_role($role), 0, 60);
             if ($role !== '') {
                 $roles = is_array($stats[$code]['roles'] ?? null) ? $stats[$code]['roles'] : [];
                 $roles[$role] = (int) ($roles[$role] ?? 0) + 1;
@@ -87,6 +155,7 @@ final class SVRB_Partner {
             );
         });
         add_action('admin_post_svrb_partner_csv', [self::class, 'download_csv']);
+        add_action('admin_post_svrb_partner_purge', [self::class, 'purge']);
     }
 
     public static function render_admin(): void {
@@ -128,7 +197,38 @@ final class SVRB_Partner {
         }
         echo '</tbody></table>';
         $url = wp_nonce_url(admin_url('admin-post.php?action=svrb_partner_csv'), 'svrb_partner_csv');
-        echo '<p><a class="button" href="' . esc_url($url) . '">Download CSV</a></p></div>';
+        echo '<p><a class="button" href="' . esc_url($url) . '">Download CSV</a></p>';
+        echo '<h2>Purge partner data</h2><p>Remove one partner code and all its aggregate counts (for example test data). This cannot be undone.</p>';
+        foreach (array_keys($stats) as $code) {
+            $purgeUrl = wp_nonce_url(admin_url('admin-post.php?action=svrb_partner_purge&code=' . rawurlencode((string) $code)), 'svrb_partner_purge');
+            echo '<p><code>' . esc_html((string) $code) . '</code> <a class="button" href="' . esc_url($purgeUrl) . '">Purge ' . esc_html((string) $code) . '</a></p>';
+        }
+        echo '</div>';
+    }
+
+    public static function purge(): void {
+        if (!current_user_can('manage_options')) {
+            wp_die('Not allowed.');
+        }
+        check_admin_referer('svrb_partner_purge');
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- nonce checked above.
+        $code = isset($_GET['code']) ? self::sanitize_code(sanitize_text_field(wp_unslash((string) $_GET['code']))) : '';
+        $stats = self::all();
+        if ($code !== '' && isset($stats[$code])) {
+            unset($stats[$code]);
+            update_option(self::OPTION, $stats, false);
+        }
+        wp_safe_redirect(admin_url('tools.php?page=svrb-partner-report'));
+        exit;
+    }
+
+    /** Spreadsheet formula-injection guard for CSV cells. */
+    private static function csv_cell($value): string {
+        $v = (string) $value;
+        if ($v !== '' && preg_match('/^[=+\-@\t\r]/', $v)) {
+            return "'" . $v;
+        }
+        return $v;
     }
 
     public static function download_csv(): void {
@@ -149,7 +249,7 @@ final class SVRB_Partner {
             foreach ((array) ($row['roles'] ?? []) as $role => $n) {
                 $roles[] = $role . ' (' . (int) $n . ')';
             }
-            fputcsv($out, [$code, (int) ($row['started'] ?? 0), (int) ($row['finished'] ?? 0), (int) ($row['downloaded'] ?? 0), $avg, implode('; ', $roles), (string) ($row['last'] ?? '')]);
+            fputcsv($out, [self::csv_cell($code), (int) ($row['started'] ?? 0), (int) ($row['finished'] ?? 0), (int) ($row['downloaded'] ?? 0), $avg, self::csv_cell(implode('; ', $roles)), self::csv_cell((string) ($row['last'] ?? ''))]);
         }
         fclose($out);
         exit;

@@ -40,13 +40,13 @@ final class SVIP_Gaps {
             'data visualization' => 'business-intelligence-with-power-bi',
             'data visualisation' => 'business-intelligence-with-power-bi',
             'data cleaning' => 'data-analysis-with-microsoft-excel',
-            'kpi' => 'data-analysis-with-microsoft-excel',
+            'kpi reporting' => 'data-analysis-with-microsoft-excel',
+            'kpi design' => 'data-analysis-with-microsoft-excel',
             'reporting' => 'data-analysis-with-microsoft-excel',
             'data analysis' => 'data-analysis-with-microsoft-excel',
             'financial' => 'financial-analysis-reporting-with-sql',
             'presentation' => 'power-point-presentation-infographics-mastery',
             'powerpoint' => 'power-point-presentation-infographics-mastery',
-            'communication' => 'power-point-presentation-infographics-mastery',
             'project management' => 'the-project-management-course-beginner-to-project-manager',
             'project planning' => 'the-project-management-course-beginner-to-project-manager',
             'agile' => 'the-project-management-course-beginner-to-project-manager',
@@ -121,10 +121,12 @@ final class SVIP_Gaps {
             ]);
             $bestId = 0;
             $bestScore = 0;
+            $bestSpecific = false;
             $generic = ['sql' => 1, 'excel' => 1, 'data' => 1, 'power' => 1, 'mysql' => 1];
             foreach ($lessons as $lessonId) {
                 $title = strtolower((string) get_the_title($lessonId));
                 $score = 0;
+                $specific = false;
                 foreach ($words as $w) {
                     $stem = rtrim($w, 's');
                     if (str_contains($title, $w) || ($stem !== $w && str_contains($title, $stem))) {
@@ -132,14 +134,18 @@ final class SVIP_Gaps {
                         // "sql joins" lands on a joins lesson, not the
                         // first lesson with MySQL in its title.
                         $score += $generic[$w] ?? strlen($w);
+                        if (!isset($generic[$w]) && strlen($w) >= 4) {
+                            $specific = true;
+                        }
                     }
                 }
                 if ($score > $bestScore) {
                     $bestScore = $score;
                     $bestId = (int) $lessonId;
+                    $bestSpecific = $specific;
                 }
             }
-            if ($bestId > 0 && $bestScore > 0) {
+            if ($bestId > 0 && $bestScore > 0 && $bestSpecific) {
                 $result['lessonTitle'] = html_entity_decode((string) get_the_title($bestId), ENT_QUOTES, 'UTF-8');
                 $result['lessonUrl'] = (string) get_permalink($bestId);
             }

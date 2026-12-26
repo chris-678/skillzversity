@@ -42,7 +42,7 @@ final class SVRB_Jobs {
     /** Field key => [label, keywords, remote-search query]. */
     private static function fields(): array {
         return [
-            'data' => ['Data & Analytics', ['data analyst','data analysis','data analytics','business intelligence','bi analyst','excel','sql','power bi','powerbi','tableau','pivot tables','data cleaning','data reporting','reporting analyst','dashboards','kpi','statistics','pandas','data visualization','data visualisation','google analytics','analytics','machine learning','data scientist','data science','ml engineer','analytics engineer','bi developer','business analyst','data coordinator','data specialist','data associate','excel analyst','data entry','junior data'], 'data analyst'],
+            'data' => ['Data & Analytics', ['data analyst','data analysis','data analytics','business intelligence','bi analyst','sql','power bi','powerbi','tableau','pivot tables','data cleaning','data reporting','reporting analyst','dashboards','kpi','statistics','pandas','data visualization','data visualisation','google analytics','analytics','machine learning','data scientist','data science','ml engineer','analytics engineer','bi developer','business analyst','data coordinator','data specialist','data associate','excel analyst','data entry','junior data'], 'data analyst'],
             'marketing' => ['Digital Marketing', ['digital marketing','seo','google ads','meta ads','facebook ads','social media','email marketing','content marketing','ppc','campaign','advertising','marketing','copywriting','copywriter','content writer','brand'], 'digital marketing'],
             'finance' => ['Finance & Accounting', ['accounting','accountant','financial','finance','bookkeeping','payroll','invoicing','budgeting','forecasting','audit','tax','accounts payable','accounts receivable','fraud','risk analyst','compliance'], 'financial analyst'],
             'hr' => ['Human Resources', ['human resources','hr analyst','recruitment','recruiting','talent acquisition','people operations','hris','onboarding','workforce'], 'human resources'],
@@ -77,23 +77,40 @@ final class SVRB_Jobs {
             }
         }
         $nowYear = (int) gmdate('Y');
-        $spans = [];
-        $allYears = [];
+        $intervals = [];
         foreach ((array) ($resume['experience'] ?? []) as $job) {
             $dates = (string) ($job['dates'] ?? '');
+            if ($dates === '' || SVRB_AI::dates_invalid($dates)) {
+                continue; // impossible dates prove no years
+            }
             if (preg_match_all('/(19|20)\d{2}/', $dates, $mm)) {
-                $ys = array_map('intval', $mm[0]);
-                $allYears = array_merge($allYears, $ys);
+                $ys = array_filter(array_map('intval', $mm[0]), static fn($y) => $y >= 1950 && $y <= $nowYear);
+                if (empty($ys)) {
+                    continue;
+                }
                 $start = min($ys);
                 $end = preg_match('/present|current|now/i', $dates) ? $nowYear : max($ys);
                 if ($end >= $start) {
-                    $spans[] = $end - $start;
+                    $intervals[] = [$start, $end];
                 }
             }
         }
-        if (!empty($allYears) && !empty($spans)) {
-            $span = $nowYear - min($allYears);
-            $years = max($years, min($span, array_sum($spans) + 1));
+        if (!empty($intervals)) {
+            usort($intervals, static fn($a, $b) => $a[0] <=> $b[0]);
+            $merged = [];
+            foreach ($intervals as $iv) {
+                $last = count($merged) - 1;
+                if ($last >= 0 && $iv[0] <= $merged[$last][1]) {
+                    $merged[$last][1] = max($merged[$last][1], $iv[1]);
+                } else {
+                    $merged[] = $iv;
+                }
+            }
+            $spanYears = 0;
+            foreach ($merged as $iv) {
+                $spanYears += $iv[1] - $iv[0];
+            }
+            $years = max($years, (float) $spanYears);
         }
         return min($years, 40.0);
     }
@@ -168,17 +185,47 @@ final class SVRB_Jobs {
 
     /** Build the student profile from a stored translation. */
     public static function profile(array $resume, string $original): array {
-        $text = SVRB_Scoring::resume_text($resume) . "\n" . $original;
+        // Denied clauses never drive field or skill profiling: a shop
+        // helper who says "never used SQL" is not a data profile.
+        $positiveOriginal = SVRB_Scoring::positive_text($original);
+        $text = SVRB_Scoring::resume_text($resume) . "\n" . $positiveOriginal;
         $scores = self::field_scores($text);
         $field = self::best_field($scores);
         $lvl = self::level_for($resume, $original);
-        $skills = array_values(array_filter(array_map('strval', (array) ($resume['skills'] ?? []))));
+        $skills = [];
+        $seenSkill = [];
+        foreach (array_map('strval', (array) ($resume['skills'] ?? [])) as $skill) {
+            $skill = trim($skill);
+            $key = str_replace(' ', '', SVRB_Scoring::normalize($skill));
+            if ($skill === '' || $key === '' || isset($seenSkill[$key])) {
+                continue;
+            }
+            // Only skills the original evidences (and does not deny)
+            // count as proof for job matching. Edited-in keywords do not.
+            if (SVRB_Scoring::negated_only($skill, $original)) {
+                continue;
+            }
+            if (!SVRB_Scoring::matches_text($skill, $original)
+                && !SVRB_Scoring::matches_text($skill, SVRB_Scoring::resume_text(['experience' => $resume['experience'] ?? []]))) {
+                // Keep skills demonstrated by described duties even when
+                // the exact term is absent; drop bare typed keywords.
+                $dutyText = '';
+                foreach ((array) ($resume['experience'] ?? []) as $job) {
+                    $dutyText .= implode(' ', array_map('strval', (array) ($job['bullets'] ?? []))) . ' ';
+                }
+                if (!SVRB_Scoring::matches_text($skill, $dutyText)) {
+                    continue;
+                }
+            }
+            $seenSkill[$key] = true;
+            $skills[] = $skill;
+        }
         $top = [];
         foreach ($skills as $s) {
             $top[SVRB_Scoring::normalize($s)] = $s;
         }
         if ($field !== null) {
-            $tokens = SVRB_Scoring::tokens($text);
+            $tokens = SVRB_Scoring::tokens($positiveOriginal . "\n" . implode(', ', $skills));
             foreach (self::fields()[$field][1] as $kw) {
                 $n = SVRB_Scoring::normalize($kw);
                 if (isset($top[$n])) {
@@ -188,12 +235,13 @@ final class SVRB_Jobs {
                 // ("Excel" adds nothing next to "Microsoft Excel").
                 $covered = false;
                 foreach (array_keys($top) as $existing) {
-                    if (strpos($existing, $n) !== false || strpos($n, $existing) !== false) {
+                    if (str_replace(' ', '', $existing) === str_replace(' ', '', $n)
+                        || strpos($existing, $n) !== false || strpos($n, $existing) !== false) {
                         $covered = true;
                         break;
                     }
                 }
-                if (!$covered && SVRB_Scoring::matches_tokens($kw, $tokens)) {
+                if (!$covered && !SVRB_Scoring::negated_only($kw, $original) && SVRB_Scoring::matches_tokens($kw, $tokens)) {
                     $top[$n] = ucwords($kw);
                 }
                 if (count($top) >= 14) {
@@ -214,32 +262,40 @@ final class SVRB_Jobs {
             'location' => $location,
             'country' => $country,
             'countryName' => $country !== null ? self::country_name($country) : null,
+            'hasDegree' => (bool) preg_match('/\b(b\.?sc|bachelor|degree|diploma|university|college|master|phd|hnd|ond|bts|licence professionnelle)\b/i', $text),
         ];
     }
 
     /** Target level/field of a pasted JD (for the mismatch line). */
     private static function target_of(string $jobTitle, string $jd, array $keywords): array {
         $text = $jobTitle . "\n" . $jd . "\n" . implode(' ', array_map(static fn($k) => (string) ($k['term'] ?? ''), $keywords));
-        $low = strtolower($text);
         $level = 2;
         $levelStated = false;
+        // Seniority is read from the title, plus explicit senior phrases
+        // in the body. "Present findings to managers" does not make a
+        // plain Data Analyst posting senior.
+        $titleLow = ' ' . strtolower($jobTitle) . ' ';
         foreach (self::senior_terms() as $t) {
-            if (strpos($low, $t) !== false) {
+            if (strpos($titleLow, $t) !== false) {
                 $level = 3;
                 $levelStated = true;
                 break;
             }
         }
+        if (!$levelStated && preg_match('/\b(senior|principal|head of|director|chief|vice president|vp)\b/i', $jd)) {
+            $level = 3;
+            $levelStated = true;
+        }
         if (!$levelStated) {
             foreach (self::junior_terms() as $t) {
-                if (strpos($low, $t) !== false) {
+                if (strpos($titleLow, $t) !== false) {
                     $level = 1;
                     $levelStated = true;
                     break;
                 }
             }
         }
-        if (preg_match('/(\d{1,2})\+?\s*(?:years?|yrs?)\b/i', $jd, $m)) {
+        if (preg_match('/(\d{1,2})\+?\s*(?:years?|yrs?)\s+(?:of\s+)?(?:relevant\s+)?experience\b/i', $jd, $m)) {
             $req = (int) $m[1];
             if ($req >= 5) {
                 $level = 3;
@@ -1220,8 +1276,13 @@ final class SVRB_Jobs {
      */
     private static function job_level(string $title, ?int $hint = null): int {
         $t = ' ' . strtolower($title) . ' ';
+        // Academic faculty titles are never junior fits, even when they
+        // contain "assistant" (Assistant Lecturer).
+        if (preg_match('/\b(lecturer|professor|faculty|dean|provost)\b/i', $title)) {
+            return 3;
+        }
         foreach (self::senior_terms() as $term) {
-            if (strpos($t, $term) !== false) {
+            if (preg_match('/\b' . preg_quote(trim($term), '/') . '\b/i', $title)) {
                 return 3;
             }
         }
@@ -1229,7 +1290,7 @@ final class SVRB_Jobs {
             return $hint;
         }
         foreach (self::junior_terms() as $term) {
-            if (strpos($t, $term) !== false) {
+            if (preg_match('/\b' . preg_quote(trim($term), '/') . '\b/i', $title)) {
                 return 1;
             }
         }
@@ -1308,6 +1369,16 @@ final class SVRB_Jobs {
                     continue;
                 }
             }
+            // Intern/trainee roles are not fits for an experienced
+            // profile (a mid-level analyst is not matched downwards).
+            if (($profile['level'] ?? 1) >= 2 && preg_match('/\b(intern|internship|trainee|apprentice)\b/i', $job['title'])) {
+                continue;
+            }
+            // Academic roles need degree evidence on the resume.
+            if (preg_match('/\b(lecturer|professor|faculty|graduate assistant|research assistant|teaching assistant)\b/i', $job['title'])
+                && empty($profile['hasDegree'])) {
+                continue;
+            }
             $passes = ($fieldMatch && count($matchedListed) >= 1)
                 || ($fieldMatch && $jLevel === 1)
                 || count($specificListed) >= 2
@@ -1339,6 +1410,8 @@ final class SVRB_Jobs {
                 $score += 3;
             } elseif ($ageDays <= 14) {
                 $score += 1;
+            } elseif ($ageDays > 21) {
+                $score -= 8; // stale listings sink below fresher fits
             }
             // Eligibility tier replaces the old blanket "remote" boost:
             // remote-ness alone earns nothing; remote + eligible does.

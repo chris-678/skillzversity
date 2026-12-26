@@ -160,3 +160,22 @@
 .svip-try-btn:hover{border-color:#0038ff}
 [data-theme="dark"] .svip-try{color:#A3B0C9}
 [data-theme="dark"] .svip-try-btn{background:#12234D;border-color:#2A3C66;color:#EDF1FA}
+
+/* v1.3.0 QA fixes: contrast, tap targets, regression, own answer */
+.svip-eyebrow{color:#b44a00}
+.svip-btn-primary{background:#c25100;border-color:#c25100;color:#fff}
+.svip-btn-primary:hover{background:#a84300;border-color:#a84300}
+[data-theme="dark"] .svip-eyebrow{color:#ffb066}
+[data-theme="dark"] .svip-btn-primary{background:#c25100;border-color:#c25100;color:#fff}
+.svip-try-btn{min-height:44px;padding:10px 16px}
+.svip-move-down{color:#b3261e}
+[data-theme="dark"] .svip-move-down{color:#ff9d94}
+.svip-own-answer{margin:10px 0;border:1.5px solid #e3e9f4;border-radius:10px;padding:10px 14px;background:#fbfcfe}
+.svip-own-answer summary{cursor:pointer;font-weight:700;color:#0a1f44;min-height:44px;display:flex;align-items:center}
+.svip-own-answer p{white-space:pre-wrap;line-height:1.6;color:#33415c}
+[data-theme="dark"] .svip-own-answer{background:#0D1C3E;border-color:#1B2A4E}
+[data-theme="dark"] .svip-own-answer summary{color:#EDF1FA}
+[data-theme="dark"] .svip-own-answer p{color:#D5DDEF}
+.svip-saved-btns{display:flex;gap:8px;flex-wrap:wrap}
+.svip-app button:focus-visible,.svip-app a:focus-visible,.svip-modal button:focus-visible,.svip-modal a:focus-visible{outline:3px solid #0038ff;outline-offset:2px}
+.svip-app h2:focus{outline:none}

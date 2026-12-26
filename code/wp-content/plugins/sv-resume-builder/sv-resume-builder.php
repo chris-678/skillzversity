@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: SV Resume Builder
- * Description: Skillzversity AI Resume Builder — honest AI resume translation, ATS scoring and gap-to-course report. Guests can try it free, with or without an existing resume; download requires a free account. Logged-in students: free and unlimited.
- * Version: 1.4.1
+ * Description: Skillzversity AI Resume Builder — honest AI resume translation, ATS scoring and gap-to-course report. Guests can try it free, with or without an existing resume. Logged-in students: free and unlimited.
+ * Version: 1.5.0
  * Author: Skillzversity
  * Text Domain: sv-resume-builder
  * Requires at least: 6.0
@@ -18,13 +18,15 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-const VERSION = '1.4.1';
+const VERSION = '1.5.0';
 const NONCE = 'svrb_nonce';
 const PAGE_SLUG = 'tools/resume-builder';
 const GUEST_DAILY_LIMIT = 3;          // translations per guest IP per day (cost guard; Chris 2026-12-21)
 const GUEST_GLOBAL_DAILY_LIMIT = 300; // site-wide guest safety cap per day
 const GUEST_TTL = 7200;               // guest result kept 2 hours so login can claim it, then auto-deleted
 const GUEST_COOKIE = 'svrb_guest_token';
+const GUEST_COOKIE_LIST = 'svrb_guest_tokens';
+const DEVICE_COOKIE = 'svrb_device';
 
 require_once __DIR__ . '/includes/class-svrb-scoring.php';
 require_once __DIR__ . '/includes/class-svrb-catalogue.php';
@@ -46,6 +48,12 @@ final class Plugin {
         add_action('wp_login', [self::class, 'claim_on_login'], 10, 2);
         add_action('user_register', [self::class, 'claim_on_register']);
         add_filter('sv_seo_title', [self::class, 'seo_title'], 20);
+        add_filter('sv_seo_description', [self::class, 'seo_description'], 20);
+        add_filter('sv_guard_security_headers', [self::class, 'security_headers'], 20);
+        add_action('register_form', [self::class, 'claim_form_field']);
+        add_action('login_form', [self::class, 'claim_form_field']);
+        add_action('svrb_cleanup_guest_storage', [self::class, 'cleanup_guest_storage_cron']);
+        add_action('init', [self::class, 'schedule_cleanup'], 20);
         add_action('wp_head', [self::class, 'og_image_dims'], 5);
         add_filter('login_message', [self::class, 'login_message']);
         add_filter('sv_dashboard_sections', [self::class, 'dashboard_section'], 40, 2);
@@ -58,7 +66,10 @@ final class Plugin {
         add_action('wp_ajax_svrb_update', [self::class, 'ajax_update']);
         add_action('wp_ajax_nopriv_svrb_update', [self::class, 'ajax_update']);
         add_action('wp_ajax_svrb_delete', [self::class, 'ajax_delete']);
+        add_action('wp_ajax_nopriv_svrb_delete', [self::class, 'ajax_delete']);
         add_action('wp_ajax_svrb_delete_all', [self::class, 'ajax_delete_all']);
+        add_action('wp_ajax_nopriv_svrb_delete_all', [self::class, 'ajax_delete_all']);
+        add_action('wp_ajax_nopriv_svrb_get_state', [self::class, 'ajax_get_state']);
         add_action('wp_ajax_svrb_jobs', [self::class, 'ajax_jobs']);
         add_action('wp_ajax_nopriv_svrb_jobs', [self::class, 'ajax_jobs']);
         add_action('wp_ajax_svrb_partner_event', [self::class, 'ajax_partner_event']);
@@ -111,60 +122,177 @@ final class Plugin {
         return 'unknown';
     }
 
-    /** Hashed-IP daily counter key; raw IPs are never stored. Options (not
-     * transients) so an object-cache flush cannot reset limits or lose a
-     * guest result inside its 2-hour window. */
+    /** Daily counter keys. Raw IPs/devices/fingerprints are never stored,
+     * only salted hashes. Options (not transients) so an object-cache
+     * flush cannot reset limits or lose a guest result in its window. */
+    private static function counter_key(string $kind, string $identity): string {
+        return 'svrb_gday_' . current_time('Ymd') . '_' . $kind . '_' . hash('sha256', $identity . '|' . wp_salt());
+    }
+
     private static function guest_counter_key(): string {
-        return 'svrb_gday_' . current_time('Ymd') . '_' . hash('sha256', self::guest_ip() . '|' . wp_salt());
+        return self::counter_key('ip', self::guest_ip());
     }
 
     private static function guest_global_key(): string {
         return 'svrb_gday_' . current_time('Ymd') . '_global';
     }
 
-
-    public static function guest_usage(): array {
-        $used = (int) get_option(self::guest_counter_key(), 0);
-        $limit = (int) apply_filters('svrb_guest_daily_limit', GUEST_DAILY_LIMIT);
-        return ['used' => $used, 'limit' => $limit, 'remaining' => max(0, $limit - $used)];
+    /** Device identity: client token (localStorage) or device cookie. */
+    private static function guest_device(): string {
+        // phpcs:disable WordPress.Security.NonceVerification.Missing -- identity token, nonce checked by callers.
+        $device = isset($_POST['guestDevice']) ? sanitize_text_field(wp_unslash((string) $_POST['guestDevice'])) : '';
+        if (!preg_match('/^[a-f0-9]{32}$/', $device) && isset($_COOKIE[DEVICE_COOKIE])) {
+            $device = sanitize_text_field(wp_unslash((string) $_COOKIE[DEVICE_COOKIE]));
+        }
+        // phpcs:enable
+        return preg_match('/^[a-f0-9]{32}$/', $device) ? $device : '';
     }
 
-    /** Returns true when a guest translation may proceed (and counts it). */
+    /** Coarse browser fingerprint, hashed server-side, never stored raw. */
+    private static function guest_fingerprint(): string {
+        // phpcs:disable WordPress.Security.NonceVerification.Missing -- identity signal, nonce checked by callers.
+        $fp = isset($_POST['guestFp']) ? sanitize_text_field(wp_unslash((string) $_POST['guestFp'])) : '';
+        // phpcs:enable
+        if ($fp === '' || strlen($fp) > 200) {
+            return '';
+        }
+        return hash('sha256', $fp . '|' . (string) ($_SERVER['HTTP_USER_AGENT'] ?? '') . '|' . wp_salt());
+    }
+
+    private static function set_device_cookie(string $device): void {
+        if (headers_sent() || !preg_match('/^[a-f0-9]{32}$/', $device)) {
+            return;
+        }
+        setcookie(DEVICE_COOKIE, $device, [
+            'expires' => time() + 30 * DAY_IN_SECONDS,
+            'path' => defined('COOKIEPATH') && COOKIEPATH ? COOKIEPATH : '/',
+            'secure' => is_ssl(),
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
+    }
+
+    /** Counter value straight from the DB (cache-proof). */
+    private static function counter_value(string $key): int {
+        global $wpdb;
+        $value = $wpdb->get_var($wpdb->prepare(
+            "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s",
+            $key
+        ));
+        return $value === null ? 0 : (int) $value;
+    }
+
+    /** Atomic increment; returns the new value. Parallel requests
+     * cannot both slip under a limit: the excess caller refunds. */
+    private static function counter_increment(string $key): int {
+        global $wpdb;
+        $wpdb->query($wpdb->prepare(
+            "INSERT INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, '1', 'no')
+             ON DUPLICATE KEY UPDATE option_value = option_value + 1",
+            $key
+        ));
+        wp_cache_delete($key, 'options');
+        return self::counter_value($key);
+    }
+
+    private static function counter_decrement(string $key): void {
+        global $wpdb;
+        $wpdb->query($wpdb->prepare(
+            "UPDATE {$wpdb->options} SET option_value = GREATEST(option_value - 1, 0) WHERE option_name = %s",
+            $key
+        ));
+        wp_cache_delete($key, 'options');
+    }
+
+    /**
+     * Guest identity buckets with their daily limits. IP and device
+     * each allow the guest limit; the shared-machine fingerprint
+     * bucket allows double, so a counsellor centre PC is not blocked
+     * while IP rotation plus cookie clearing still hits a ceiling.
+     * @return array<int,array{key:string,limit:int}>
+     */
+    private static function guest_buckets(): array {
+        $limit = (int) apply_filters('svrb_guest_daily_limit', GUEST_DAILY_LIMIT);
+        $buckets = [['key' => self::guest_counter_key(), 'limit' => $limit]];
+        $device = self::guest_device();
+        if ($device !== '') {
+            $buckets[] = ['key' => self::counter_key('dev', $device), 'limit' => $limit];
+        }
+        $fp = self::guest_fingerprint();
+        if ($fp !== '') {
+            $buckets[] = ['key' => self::counter_key('fp', $fp), 'limit' => $limit * 2];
+        }
+        return $buckets;
+    }
+
+    public static function guest_usage(): array {
+        $limit = (int) apply_filters('svrb_guest_daily_limit', GUEST_DAILY_LIMIT);
+        $used = 0;
+        foreach (self::guest_buckets() as $bucket) {
+            // Report usage against the standard limit, scaled for the
+            // double-size fingerprint bucket.
+            $scaled = (int) ceil(self::counter_value($bucket['key']) * $limit / max(1, $bucket['limit']));
+            $used = max($used, $scaled);
+        }
+        return ['used' => min($used, $limit), 'limit' => $limit, 'remaining' => max(0, $limit - $used)];
+    }
+
+    /** Returns true when a guest translation may proceed (and counts it atomically). */
     private static function guest_consume(): bool {
-        $usage = self::guest_usage();
-        if ($usage['remaining'] <= 0) {
+        $globalLimit = (int) apply_filters('svrb_guest_global_daily_limit', GUEST_GLOBAL_DAILY_LIMIT);
+        $counted = [];
+        foreach (self::guest_buckets() as $bucket) {
+            $value = self::counter_increment($bucket['key']);
+            $counted[] = $bucket['key'];
+            if ($value > $bucket['limit']) {
+                foreach ($counted as $key) {
+                    self::counter_decrement($key);
+                }
+                return false;
+            }
+        }
+        if (self::counter_increment(self::guest_global_key()) > $globalLimit) {
+            self::counter_decrement(self::guest_global_key());
+            foreach ($counted as $key) {
+                self::counter_decrement($key);
+            }
             return false;
         }
-        $global = (int) get_option(self::guest_global_key(), 0);
-        if ($global >= (int) apply_filters('svrb_guest_global_daily_limit', GUEST_GLOBAL_DAILY_LIMIT)) {
-            return false;
-        }
-        update_option(self::guest_counter_key(), $usage['used'] + 1, false);
-        update_option(self::guest_global_key(), $global + 1, false);
         self::cleanup_guest_storage();
         return true;
     }
 
     private static function guest_refund(): void {
-        foreach ([self::guest_counter_key(), self::guest_global_key()] as $key) {
-            $count = (int) get_option($key, 0);
-            if ($count > 0) {
-                update_option($key, $count - 1, false);
-            }
+        foreach (self::guest_buckets() as $bucket) {
+            self::counter_decrement($bucket['key']);
         }
+        self::counter_decrement(self::guest_global_key());
+    }
+
+    public static function schedule_cleanup(): void {
+        if (!wp_next_scheduled('svrb_cleanup_guest_storage')) {
+            wp_schedule_event(time() + HOUR_IN_SECONDS, 'hourly', 'svrb_cleanup_guest_storage');
+        }
+    }
+
+    public static function cleanup_guest_storage_cron(): void {
+        self::cleanup_guest_storage();
     }
 
     /** Delete expired guest results and stale daily counters. */
     private static function cleanup_guest_storage(): void {
         global $wpdb;
         $rows = $wpdb->get_results(
-            "SELECT option_name, option_value FROM {$wpdb->options} WHERE option_name LIKE 'svrb_guest_%' OR option_name LIKE 'svrb_gday_%' LIMIT 200",
+            "SELECT option_name, option_value FROM {$wpdb->options}
+             WHERE option_name LIKE 'svrb_guest_%' OR option_name LIKE 'svrb_gday_%'
+                OR option_name LIKE 'svrb_oday_%' OR option_name LIKE 'svrb_pev_%'
+                OR option_name LIKE 'svrb_pstart_%' LIMIT 500",
             ARRAY_A
         );
         $today = current_time('Ymd');
         foreach ((array) $rows as $row) {
             $name = (string) $row['option_name'];
-            if (str_starts_with($name, 'svrb_gday_')) {
+            if (!str_starts_with($name, 'svrb_guest_')) {
                 if (!str_contains($name, '_' . $today . '_')) {
                     delete_option($name);
                 }
@@ -178,13 +306,37 @@ final class Plugin {
     }
 
     private static function guest_token_from_request(): string {
-        // phpcs:disable WordPress.Security.NonceVerification.Missing -- token is the credential; nonce checked by callers where applicable.
+        // phpcs:disable WordPress.Security.NonceVerification.Missing,WordPress.Security.NonceVerification.Recommended -- token is the credential; nonce checked by callers where applicable.
         $token = isset($_POST['guestToken']) ? sanitize_text_field(wp_unslash((string) $_POST['guestToken'])) : '';
+        if ($token === '' && isset($_POST['svrb_claim'])) {
+            $token = sanitize_text_field(wp_unslash((string) $_POST['svrb_claim']));
+        }
+        if ($token === '' && isset($_GET['svrb_claim'])) {
+            $token = sanitize_text_field(wp_unslash((string) $_GET['svrb_claim']));
+        }
         if ($token === '' && isset($_COOKIE[GUEST_COOKIE])) {
             $token = sanitize_text_field(wp_unslash((string) $_COOKIE[GUEST_COOKIE]));
         }
         // phpcs:enable
         return preg_match('/^[a-f0-9]{32}$/', $token) ? $token : '';
+    }
+
+    /** All claimable guest tokens carried by this browser (latest first). */
+    private static function guest_tokens_from_request(): array {
+        $tokens = [];
+        $primary = self::guest_token_from_request();
+        if ($primary !== '') {
+            $tokens[] = $primary;
+        }
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- tokens are credentials.
+        $list = isset($_COOKIE[GUEST_COOKIE_LIST]) ? sanitize_text_field(wp_unslash((string) $_COOKIE[GUEST_COOKIE_LIST])) : '';
+        foreach (explode(',', $list) as $token) {
+            $token = trim($token);
+            if (preg_match('/^[a-f0-9]{32}$/', $token) && !in_array($token, $tokens, true)) {
+                $tokens[] = $token;
+            }
+        }
+        return array_slice($tokens, 0, 3);
     }
 
     private static function guest_data(string $token): ?array {
@@ -218,6 +370,19 @@ final class Plugin {
         if (headers_sent()) {
             return;
         }
+        $existing = [];
+        if (isset($_COOKIE[GUEST_COOKIE_LIST])) {
+            // phpcs:ignore WordPress.Security.NonceVerification.Missing -- own cookie.
+            $existing = array_filter(array_map('trim', explode(',', sanitize_text_field(wp_unslash((string) $_COOKIE[GUEST_COOKIE_LIST])))));
+        }
+        $list = array_slice(array_values(array_unique(array_merge([$token], $existing))), 0, 3);
+        setcookie(GUEST_COOKIE_LIST, implode(',', $list), [
+            'expires' => time() + GUEST_TTL,
+            'path' => defined('COOKIEPATH') && COOKIEPATH ? COOKIEPATH : '/',
+            'secure' => is_ssl(),
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
         setcookie(GUEST_COOKIE, $token, [
             'expires' => time() + GUEST_TTL,
             'path' => defined('COOKIEPATH') && COOKIEPATH ? COOKIEPATH : '/',
@@ -231,6 +396,13 @@ final class Plugin {
         if (headers_sent()) {
             return;
         }
+        setcookie(GUEST_COOKIE_LIST, '', [
+            'expires' => time() - HOUR_IN_SECONDS,
+            'path' => defined('COOKIEPATH') && COOKIEPATH ? COOKIEPATH : '/',
+            'secure' => is_ssl(),
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
         setcookie(GUEST_COOKIE, '', [
             'expires' => time() - HOUR_IN_SECONDS,
             'path' => defined('COOKIEPATH') && COOKIEPATH ? COOKIEPATH : '/',
@@ -256,12 +428,33 @@ final class Plugin {
 
     public static function claim_on_login($userLogin, $user): void {
         if ($user instanceof \WP_User) {
-            self::claim_guest_result((int) $user->ID, self::guest_token_from_request());
+            foreach (self::guest_tokens_from_request() as $token) {
+                self::claim_guest_result((int) $user->ID, $token);
+            }
         }
     }
 
     public static function claim_on_register($uid): void {
-        self::claim_guest_result((int) $uid, self::guest_token_from_request());
+        foreach (self::guest_tokens_from_request() as $token) {
+            self::claim_guest_result((int) $uid, $token);
+        }
+    }
+
+    /** Carry the claim token through register/login forms, so verifying
+     * email in another app or browser does not lose the guest result. */
+    public static function claim_form_field(): void {
+        $token = self::guest_token_from_request();
+        if ($token === '') {
+            // The token may ride inside redirect_to.
+            // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display-only carry-through.
+            $redirect = isset($_REQUEST['redirect_to']) ? sanitize_text_field(wp_unslash((string) $_REQUEST['redirect_to'])) : '';
+            if ($redirect !== '' && preg_match('/[?&]svrb_claim=([a-f0-9]{32})/', $redirect, $m)) {
+                $token = $m[1];
+            }
+        }
+        if ($token !== '') {
+            echo '<input type="hidden" name="svrb_claim" value="' . esc_attr($token) . '" />';
+        }
     }
 
     /** Tool page: claim any pending guest result for a signed-in visitor. */
@@ -271,8 +464,7 @@ final class Plugin {
         }
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- claim token is a random credential; result is deleted on claim.
         $param = isset($_GET['svrb_claim']) ? sanitize_text_field(wp_unslash((string) $_GET['svrb_claim'])) : '';
-        $token = preg_match('/^[a-f0-9]{32}$/', $param) ? $param : self::guest_token_from_request();
-        if ($token !== '') {
+        foreach (self::guest_tokens_from_request() as $token) {
             self::claim_guest_result(get_current_user_id(), $token);
         }
         if ($param !== '') {
@@ -284,6 +476,23 @@ final class Plugin {
     /** Branded share/search title for the tool page (sv-seo filter). */
     public static function seo_title(string $built): string {
         return self::is_tool_page() ? 'AI Resume Builder — Free, Honest ATS Score | Skillzversity Career Tools' : $built;
+    }
+
+    /** Meta/OG description for the tool page; never advertises the download gate. */
+    public static function seo_description(string $built): string {
+        if (!self::is_tool_page()) {
+            return $built;
+        }
+        return 'AI Resume Builder: turn your CV into a global resume with an honest ATS score, a gap report linked to courses, and real jobs that fit you. Free to try, no account needed.';
+    }
+
+    /** Voice answers need microphone on this page only; the site-wide
+     * header (sv-guard) denies it everywhere by default. */
+    public static function security_headers(array $headers): array {
+        if (self::is_tool_page()) {
+            $headers['Permissions-Policy'] = 'camera=(), microphone=(self), geolocation=()';
+        }
+        return $headers;
     }
 
     /** og:image dimensions so share platforms render the large card immediately. */
@@ -337,6 +546,7 @@ final class Plugin {
             'guestDailyLimit' => (int) apply_filters('svrb_guest_daily_limit', GUEST_DAILY_LIMIT),
             // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- public partner tag, aggregate stats only.
             'partner' => isset($_GET['partner']) ? \SVRB_Partner::sanitize_code(sanitize_text_field(wp_unslash((string) $_GET['partner']))) : '',
+            'partnerToken' => isset($_GET['partner']) ? \SVRB_Partner::issue_token(sanitize_text_field(wp_unslash((string) $_GET['partner']))) : '',
         ]);
     }
 
@@ -349,7 +559,7 @@ final class Plugin {
             <p class="svrb-eyebrow"><a href="<?php echo esc_url(home_url('/career-tools/')); ?>">Skillzversity Career Tools</a></p>
             <h2 class="svrb-hero-title">Your experience, translated into the language employers hire in.</h2>
             <p class="svrb-sub">Have a resume? We translate it into the language employers hire in. No resume yet? Answer simple questions and we build one with you. Either way you get an honest ATS score and a gap report linked to the exact course that closes each gap. Nothing invented — ever.</p>
-            <?php if ($guest) : ?><p class="svrb-free-pill">Free to try — no account needed · log in only to download</p><?php else : ?><p class="svrb-free-pill">Free for Skillzversity students — unlimited translations</p><?php endif; ?>
+            <?php if ($guest) : ?><p class="svrb-free-pill">Free to try — no account needed</p><?php else : ?><p class="svrb-free-pill">Free for Skillzversity students — unlimited translations</p><?php endif; ?>
           </header>
 
           <div class="svrb-doors" role="group" aria-label="Choose how to start">
@@ -389,7 +599,7 @@ final class Plugin {
                 <textarea id="svrb-job" rows="7" placeholder="Paste the job posting here to get an ATS score and gap report. Leave blank for format translation and stronger bullets only."></textarea>
                 <p class="svrb-meta">Leave blank and you still get the format translation and stronger bullets.</p>
                 <button type="button" class="svrb-btn svrb-btn-primary svrb-cta" id="svrb-translate">Translate my resume</button>
-                <?php if ($guest) : ?><p class="svrb-meta">Free to try — ATS score, gap report and jobs included. Download after a free login.</p><?php else : ?><p class="svrb-meta">Free for Skillzversity students. ATS score and gap report included.</p><?php endif; ?>
+                <?php if ($guest) : ?><p class="svrb-meta">Free to try — ATS score, gap report and jobs included.</p><?php else : ?><p class="svrb-meta">Free for Skillzversity students. ATS score and gap report included.</p><?php endif; ?>
                 <div class="svrb-alert" id="svrb-error" role="alert" hidden></div>
                 <div class="svrb-notice" id="svrb-notice" role="status" hidden></div>
               </div>
@@ -429,7 +639,7 @@ final class Plugin {
 
           <footer class="svrb-foot">
             <p>Skillzversity · Learn the skills the future pays for.</p>
-            <p class="svrb-roadmap">Coming next: AI Career Agent · Living Resume · Skill Radar</p>
+            <p class="svrb-roadmap">More Career Tools: <a href="<?php echo esc_url(home_url('/tools/interview-practice/')); ?>">AI Interview Practice Studio</a> · <a href="<?php echo esc_url(home_url('/tools/job-tracker/')); ?>">AI Job Match and Tracker</a> · <a href="<?php echo esc_url(home_url('/tools/career-agent/')); ?>">AI Career Agent</a></p>
           </footer>
         </div>
         <?php
@@ -460,9 +670,16 @@ final class Plugin {
      */
     public static function ajax_bootstrap(): void {
         $uid = get_current_user_id();
+        $device = self::guest_device();
+        if ($device === '') {
+            $device = bin2hex(random_bytes(16));
+        }
+        self::set_device_cookie($device);
         if ($uid) {
-            // Claim a pending guest result even if the page came from cache.
-            self::claim_guest_result($uid, self::guest_token_from_request());
+            // Claim pending guest results even if the page came from cache.
+            foreach (self::guest_tokens_from_request() as $token) {
+                self::claim_guest_result($uid, $token);
+            }
             $translations = [];
             foreach (\SVRB_Store::list_for_user($uid) as $row) {
                 $presented = \SVRB_Store::present($row);
@@ -472,6 +689,7 @@ final class Plugin {
             }
             wp_send_json_success([
                 'nonce' => wp_create_nonce(NONCE),
+                'guestDevice' => $device,
                 'isGuest' => false,
                 'usage' => \SVRB_Store::usage($uid),
                 'translations' => $translations,
@@ -482,6 +700,7 @@ final class Plugin {
         $presented = $data !== null ? \SVRB_Store::present(self::guest_row($data)) : null;
         wp_send_json_success([
             'nonce' => wp_create_nonce(NONCE),
+            'guestDevice' => $device,
             'isGuest' => true,
             'guest' => self::guest_usage(),
             'guestToken' => $presented !== null ? $token : '',
@@ -490,7 +709,17 @@ final class Plugin {
     }
 
     public static function ajax_get_state(): void {
-        $uid = self::guard();
+        $uid = self::guard_any();
+        if (!$uid) {
+            $token = self::guest_token_from_request();
+            $data = self::guest_data($token);
+            $presented = $data !== null ? \SVRB_Store::present(self::guest_row($data)) : null;
+            wp_send_json_success([
+                'isGuest' => true,
+                'guest' => self::guest_usage(),
+                'translations' => $presented !== null ? [$presented] : [],
+            ]);
+        }
         $translations = [];
         foreach (\SVRB_Store::list_for_user($uid) as $row) {
             $presented = \SVRB_Store::present($row);
@@ -510,10 +739,21 @@ final class Plugin {
         $resumeText = isset($_POST['resumeText']) ? sanitize_textarea_field(wp_unslash((string) $_POST['resumeText'])) : '';
         $jobDescription = isset($_POST['jobDescription']) ? sanitize_textarea_field(wp_unslash((string) $_POST['jobDescription'])) : '';
         // phpcs:enable
+        $resumeTruncated = mb_strlen($resumeText) > 24000;
+        $jobTruncated = mb_strlen($jobDescription) > 16000;
         $resumeText = mb_substr($resumeText, 0, 24000);
         $jobDescription = mb_substr($jobDescription, 0, 16000);
         if (mb_strlen(trim($resumeText)) < 120) {
             wp_send_json_error(['message' => 'Your resume text is too short to translate. Paste your full resume (at least a few lines of experience).']);
+        }
+        // Nonsense guard: repeated-word filler must not burn a guest
+        // generation or AI cost.
+        $words = preg_split('/\s+/', strtolower(trim($resumeText))) ?: [];
+        if (count($words) > 200) {
+            $unique = count(array_unique($words));
+            if ($unique < 25 || $unique / count($words) < 0.02) {
+                wp_send_json_error(['message' => 'That text does not look like a resume yet. Paste your real resume text, with your jobs, duties and skills, then try again.']);
+            }
         }
         if ($uid && \SVRB_Store::at_limit($uid)) {
             wp_send_json_success(['status' => 'free_limit', 'usage' => \SVRB_Store::usage($uid), 'translation' => null]);
@@ -535,6 +775,12 @@ final class Plugin {
         }
         $derived = \SVRB_Scoring::derive($resumeText, $result['resume'], $result['keywords']);
         $title = $result['jobTitle'] !== '' ? $result['jobTitle'] : (($result['resume']['headline'] ?? '') !== '' ? $result['resume']['headline'] : 'Translated resume');
+        if ($resumeTruncated) {
+            $result['warnings'][] = 'Your resume was longer than 24,000 characters, so only the first part was translated. Shorten it and translate again if your education or recent jobs were at the end.';
+        }
+        if ($jobTruncated) {
+            $result['warnings'][] = 'That job description was longer than 16,000 characters, so only the first part was scored against.';
+        }
         $stored = [
             'resume' => $result['resume'],
             'jobTitle' => $result['jobTitle'],
@@ -544,6 +790,15 @@ final class Plugin {
             'warnings' => $result['warnings'],
         ];
         $jobStored = strlen(trim($jobDescription)) >= 80 ? $jobDescription : '';
+        // Partner "finished" is recorded here, from a real completed
+        // translation, with the server-computed score. Never client-asserted.
+        // phpcs:disable WordPress.Security.NonceVerification.Missing -- nonce checked in guard_any().
+        $partnerCode = isset($_POST['partner']) ? \SVRB_Partner::sanitize_code(sanitize_text_field(wp_unslash((string) $_POST['partner']))) : '';
+        $partnerRole = isset($_POST['partnerRole']) ? sanitize_text_field(wp_unslash((string) $_POST['partnerRole'])) : '';
+        // phpcs:enable
+        if ($partnerCode !== '') {
+            \SVRB_Partner::record_server($partnerCode, 'finished', $partnerRole !== '' ? $partnerRole : (string) $result['jobTitle'], $derived['scoreAfter']);
+        }
         if (!$uid) {
             // Guest: short-lived server record only, claimed into an account at
             // login or auto-deleted after GUEST_TTL. Never in the DB tables.
@@ -623,8 +878,18 @@ final class Plugin {
     }
 
     public static function ajax_delete(): void {
-        $uid = self::guard();
-        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked in guard().
+        $uid = self::guard_any();
+        if (!$uid) {
+            // Guests can delete their own result now, not only by expiry.
+            $token = self::guest_token_from_request();
+            if ($token === '' || self::guest_data($token) === null) {
+                wp_send_json_error(['message' => 'That guest result was not found. It may already be deleted.']);
+            }
+            delete_option('svrb_guest_' . $token);
+            self::clear_guest_cookie();
+            wp_send_json_success(['ok' => true, 'isGuest' => true]);
+        }
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked in guard_any().
         $id = isset($_POST['id']) ? (int) $_POST['id'] : 0;
         \SVRB_Store::delete($id, $uid);
         wp_send_json_success(['ok' => true, 'usage' => \SVRB_Store::usage($uid)]);
@@ -655,7 +920,18 @@ final class Plugin {
     }
 
     public static function ajax_delete_all(): void {
-        $uid = self::guard();
+        $uid = self::guard_any();
+        if (!$uid) {
+            $deleted = 0;
+            foreach (self::guest_tokens_from_request() as $token) {
+                if (self::guest_data($token) !== null) {
+                    delete_option('svrb_guest_' . $token);
+                    $deleted++;
+                }
+            }
+            self::clear_guest_cookie();
+            wp_send_json_success(['ok' => true, 'deleted' => $deleted, 'isGuest' => true]);
+        }
         $deleted = \SVRB_Store::delete_all($uid);
         wp_send_json_success(['ok' => true, 'deleted' => $deleted, 'usage' => \SVRB_Store::usage($uid)]);
     }
@@ -668,10 +944,12 @@ final class Plugin {
         // phpcs:disable WordPress.Security.NonceVerification.Missing -- nonce checked in guard_any().
         $code = isset($_POST['partner']) ? \SVRB_Partner::sanitize_code(sanitize_text_field(wp_unslash((string) $_POST['partner']))) : '';
         $event = isset($_POST['event']) ? sanitize_key((string) $_POST['event']) : '';
-        $role = isset($_POST['role']) ? sanitize_text_field(wp_unslash((string) $_POST['role'])) : '';
-        $ats = isset($_POST['ats']) && $_POST['ats'] !== '' ? (int) $_POST['ats'] : null;
+        $token = isset($_POST['partnerToken']) ? sanitize_text_field(wp_unslash((string) $_POST['partnerToken'])) : '';
         // phpcs:enable
-        wp_send_json_success(['recorded' => \SVRB_Partner::record($code, $event, $role, $ats)]);
+        // Only "started" is client-reported, and only with the signed
+        // token issued on the partner-tagged page load. Finished and
+        // downloaded are recorded server-side from real completions.
+        wp_send_json_success(['recorded' => \SVRB_Partner::record($code, $event, '', null, $token)]);
     }
 
     /** Photo of a paper resume -> text for user review. Image is never stored. */
@@ -695,25 +973,46 @@ final class Plugin {
         if ($info === false || !in_array($info['mime'] ?? '', ['image/jpeg', 'image/png', 'image/webp'], true)) {
             wp_send_json_error(['message' => 'That file does not look like a photo. Please choose a JPG, PNG or WebP photo.']);
         }
-        // Daily OCR guard: guests 3/day per IP + 300/day site-wide (same shape
-        // as guest translations); logged-in students 20/day. Hashed keys only.
+        // Daily OCR guard, same identity buckets as guest translations
+        // (IP + device + fingerprint), counted atomically and refunded
+        // when the provider fails. Logged-in students: 20/day.
+        $ocrCounted = [];
         if ($uid) {
             $key = 'svrb_oday_' . current_time('Ymd') . '_u' . $uid;
-            if ((int) get_option($key, 0) >= 20) {
+            if (self::counter_increment($key) > 20) {
+                self::counter_decrement($key);
                 wp_send_json_error(['message' => 'You have reached today\'s photo-reading limit. Please paste your resume text instead.']);
             }
-            update_option($key, (int) get_option($key, 0) + 1, false);
+            $ocrCounted[] = $key;
         } else {
-            $key = 'svrb_oday_' . current_time('Ymd') . '_' . hash('sha256', self::guest_ip() . '|' . wp_salt());
-            $globalKey = 'svrb_oday_' . current_time('Ymd') . '_global';
-            if ((int) get_option($key, 0) >= GUEST_DAILY_LIMIT || (int) get_option($globalKey, 0) >= GUEST_GLOBAL_DAILY_LIMIT) {
-                wp_send_json_success(['status' => 'guest_limit', 'message' => 'You have used your free guest photo reads for today. Create a free account, or paste your resume text instead.']);
+            $limit = (int) apply_filters('svrb_guest_daily_limit', GUEST_DAILY_LIMIT);
+            $buckets = [['key' => 'svrb_oday_' . current_time('Ymd') . '_ip_' . hash('sha256', self::guest_ip() . '|' . wp_salt()), 'limit' => $limit]];
+            $device = self::guest_device();
+            if ($device !== '') {
+                $buckets[] = ['key' => 'svrb_oday_' . current_time('Ymd') . '_dev_' . hash('sha256', $device . '|' . wp_salt()), 'limit' => $limit];
             }
-            update_option($key, (int) get_option($key, 0) + 1, false);
-            update_option($globalKey, (int) get_option($globalKey, 0) + 1, false);
+            $fp = self::guest_fingerprint();
+            if ($fp !== '') {
+                $buckets[] = ['key' => 'svrb_oday_' . current_time('Ymd') . '_fp_' . hash('sha256', $fp . '|' . wp_salt()), 'limit' => $limit * 2];
+            }
+            $globalKey = 'svrb_oday_' . current_time('Ymd') . '_global';
+            $buckets[] = ['key' => $globalKey, 'limit' => (int) apply_filters('svrb_guest_global_daily_limit', GUEST_GLOBAL_DAILY_LIMIT)];
+            foreach ($buckets as $bucket) {
+                $value = self::counter_increment($bucket['key']);
+                $ocrCounted[] = $bucket['key'];
+                if ($value > $bucket['limit']) {
+                    foreach ($ocrCounted as $countedKey) {
+                        self::counter_decrement($countedKey);
+                    }
+                    wp_send_json_success(['status' => 'guest_limit', 'message' => 'You have used your free guest photo reads for today. Create a free account, or paste your resume text instead.']);
+                }
+            }
         }
         $text = \SVRB_OCR::extract(base64_encode($binary), (string) $info['mime']);
         if (is_wp_error($text)) {
+            foreach ($ocrCounted as $countedKey) {
+                self::counter_decrement($countedKey); // provider failure never burns quota
+            }
             wp_send_json_error(['message' => $text->get_error_message()]);
         }
         wp_send_json_success(['status' => 'ok', 'text' => $text]);
@@ -748,6 +1047,12 @@ final class Plugin {
         }
         if ($data === '') {
             wp_die('Export failed. Please try again, or use Copy text.');
+        }
+        // Partner "downloaded" only from a real completed export.
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked above.
+        $partnerCode = isset($_POST['partner']) ? \SVRB_Partner::sanitize_code(sanitize_text_field(wp_unslash((string) $_POST['partner']))) : '';
+        if ($partnerCode !== '') {
+            \SVRB_Partner::record_server($partnerCode, 'downloaded');
         }
         nocache_headers();
         header('Content-Type: ' . $type);

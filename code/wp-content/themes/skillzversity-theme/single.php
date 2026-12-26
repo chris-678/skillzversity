@@ -50,7 +50,7 @@ while ( have_posts() ) :
 		<section class="section" style="padding-top:var(--s-4)">
 			<div class="wrap-narrow">
 				<?php if ( has_post_thumbnail() ) : ?>
-					<figure class="single-hero-img"><?php the_post_thumbnail( 'sv-hero', array( 'loading' => 'eager', 'alt' => '' ) ); ?></figure>
+					<figure class="single-hero-img"><?php the_post_thumbnail( 'sv-hero', array( 'loading' => 'eager', 'alt' => get_the_title() ) ); ?></figure>
 				<?php endif; ?>
 
 				<div class="prose"><?php the_content(); ?></div>

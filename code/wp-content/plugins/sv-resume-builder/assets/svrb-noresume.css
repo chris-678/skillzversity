@@ -74,3 +74,9 @@
   .svrb-paper,.svrb-paper *{visibility:visible}
   .svrb-paper{position:absolute;left:0;top:0;width:100%;border:0;box-shadow:none;padding:0}
 }
+
+/* QA fixes 2026-12-24: tap targets + hidden guard */
+.svrb-app [hidden]{display:none !important}
+.svrb-nr-details summary{min-height:44px;display:flex;align-items:center;padding:10px 0}
+.svrb-nr-editlinks .svrb-link{min-height:44px}
+.svrb-nr-progress-top .svrb-link{min-height:44px}

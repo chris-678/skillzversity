@@ -17,14 +17,16 @@ code/
       sv-guard/              Registration/login guards
       sv-interview-practice/ Interview Practice Studio (rubric-graded practice, coached retries)
       sv-job-tracker/        Job Match, Application Tracker and Career Agent
+      sv-linkedin-optimizer/ LinkedIn profile optimizer tool
       sv-mailer/             Transactional mailer (direct primary, Brevo fallback; branded email design, per-recipient delivery tracking)
       sv-newsletter/         Newsletter handling
+      sv-portfolio-builder/  Portfolio builder tool with visitor analytics
       sv-resume-builder/     Resume builder tool (ATS scoring, job suggestions; vendored PDF/zip libraries under assets/lib/)
       sv-seo/                SEO tooling
       sv-social-auth/        Google/Facebook social login
     themes/
       skillzversity-theme/   Custom theme incl. WooCommerce email templates (text files; images excluded — see EXCLUDED-BINARIES.md)
-    mu-plugins/              Must-use plugins (forced password reset, legacy redirects, multicurrency, links hub)
+    mu-plugins/              Must-use plugins (forced password reset, legacy redirects, multicurrency, links hub, cookie consent, internal-view exclusion, full-traffic totals)
     advanced-cache.php       Custom anonymous page cache (currency-aware)
     object-cache.php         Custom Memcached object-cache drop-in
   server-scripts/            Direct-mail warmup + reporting scripts (from /root/bin)

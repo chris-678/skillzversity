@@ -130,13 +130,14 @@ final class Sitemap {
 			'tools/interview-practice' => '0.9',
 			'tools/job-tracker' => '0.9',
 			'tools/career-agent' => '0.9',
-			'tools'                => '0.8',
+			'tools/portfolio-builder' => '0.9',
+			'tools/linkedin-profile-optimizer' => '0.9',
 			'about-us'             => '0.8',
 			'instructors'          => '0.7',
 			'contact'              => '0.8',
 			'teach'                => '0.7',
 			'terms-and-conditions' => '0.5',
-			'privacy-policy-2'     => '0.5',
+			'privacy-policy'       => '0.5',
 		);
 		foreach ( $page_priorities as $slug => $priority ) {
 			$page = get_page_by_path( $slug );
@@ -157,6 +158,12 @@ final class Sitemap {
 		}
 		foreach ( $post_ids as $id ) {
 			$add( (string) get_permalink( $id ), (string) get_post_modified_time( 'c', true, $id ), '0.7', (int) $id );
+		}
+
+		foreach ( (array) apply_filters( 'sv_seo_sitemap_extra_urls', array() ) as $extra ) {
+			if ( is_array( $extra ) && ! empty( $extra['loc'] ) ) {
+				$add( (string) $extra['loc'], (string) ( $extra['lastmod'] ?? '' ), (string) ( $extra['priority'] ?? '0.6' ) );
+			}
 		}
 
 		$out = '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">' . "\n";

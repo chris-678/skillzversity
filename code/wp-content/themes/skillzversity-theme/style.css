@@ -1225,3 +1225,43 @@ body.admin-bar .drawer { top: 32px; }
 /* sv-marketplace-sale-brand: Sale badge + sale price in Skillzversity brand blue (2026-12-17) */
 .woocommerce span.onsale{background:var(--sv-blue)!important;color:#fff!important}
 .woocommerce .price ins{color:var(--sv-blue)!important}
+
+
+/* === Career Tools hub QA fixes (2026-12-24) === */
+/* HUB-7: back-to-top stacked clear of the Ask pill and notification bell.
+   Chat pill: bottom 18px, about 52px tall. Bell: bottom 5.5rem.
+   Back-to-top sits above both; on course pages chat/bell sit higher. */
+.back-to-top{bottom:9.25rem;right:1.2rem;z-index:9997}
+body.single-sv_course .back-to-top{bottom:16rem}
+@media(max-width:63.99rem){body.single-sv_course .back-to-top{bottom:16rem}}
+/* HUB-9: currency flag, select and Change button on one baseline */
+.sv-currency-switcher .divisero-switcher{display:flex!important;align-items:center;gap:.4rem;flex-wrap:nowrap}
+.sv-currency-switcher .divisero-switcher__flag{display:inline-block;flex:none;vertical-align:middle}
+.sv-currency-switcher .divisero-switcher__select{min-block-size:2.75rem}
+.sv-currency-switcher .divisero-switcher__go{min-height:2.75rem;flex:none}
+/* HUB-10: 44px minimum tap targets for header controls on phones.
+   Header keeps fitting at 390px: logo shrinks, account name already hidden. */
+@media(max-width:40rem){
+  .icon-btn{width:2.75rem;height:2.75rem}
+  .account-btn{height:2.75rem}
+  .header-actions{gap:.3rem}
+  .brand .brand-lockup-img{height:26px!important;max-height:26px!important;max-width:118px!important}
+  .sv-currency-switcher select{min-width:3.9rem}
+}
+@media(max-width:22.5rem){
+  .icon-btn{width:2.75rem;height:2.75rem}
+  .brand .brand-lockup-img{height:22px!important;max-height:22px!important;max-width:96px!important}
+}
+/* HUB-8: category pills collapsed on phones, toggle reveals them;
+   on wider screens pills show as before and the toggle hides. */
+.filter-toggle{display:none}
+@media(max-width:40rem){
+  .filter-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:2.75rem;padding:.6rem 1rem;border-radius:var(--r-pill);background:var(--surface-2);color:var(--ink);border:1px solid var(--line);font:inherit;font-weight:700;cursor:pointer}
+  .filter-pills{display:none}
+  .filter-pills.open{display:flex}
+  .filter-bar{gap:.7rem;padding:var(--s-2)}
+  .pill{min-height:2.75rem;display:inline-flex;align-items:center}
+}
+/* Feedback modal follows dark mode (suspected item) */
+[data-theme="dark"] .sv-fb-card{background:#0A1633;color:#EDF1FA}
+[data-theme="dark"] .sv-fb-card input,[data-theme="dark"] .sv-fb-card textarea,[data-theme="dark"] .sv-fb-card select{background:#0E1E42;color:#EDF1FA;border-color:#1B2A4E}

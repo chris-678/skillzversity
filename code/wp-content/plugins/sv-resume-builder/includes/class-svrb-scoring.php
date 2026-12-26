@@ -23,8 +23,8 @@ final class SVRB_Scoring {
             'sql' => ['mysql', 'postgresql', 'postgres', 'sql server', 't-sql', 'tsql'],
             'data cleaning' => ['cleaning data', 'data cleansing', 'cleaned data'],
             'data analysis' => ['analysing data', 'analyzing data', 'data analytics'],
-            'communication' => ['communication skills', 'communicating'],
-            'attention to detail' => ['detail-oriented', 'detail oriented', 'attention-to-detail'],
+            'communication' => ['communication skills', 'communicating', 'answered customer questions', 'answering phones'],
+            'attention to detail' => ['detail-oriented', 'detail oriented', 'attention-to-detail', 'souci du detail', 'rigueur'],
             'kpi reporting' => ['kpi reports', 'kpi dashboards', 'reporting kpis'],
             'google analytics' => ['ga4', 'google analytics 4'],
             'google tag manager' => ['gtm', 'tag manager'],
@@ -41,6 +41,25 @@ final class SVRB_Scoring {
             'python' => ['python programming'],
             'tableau' => ['tableau desktop'],
             'reporting' => ['reports', 'report'],
+            'customer service' => ['service client', 'service a la clientele', 'relation client', 'served customers', 'helped customers', 'answering customer questions', 'answered customer questions'],
+            'cash handling' => ['manipulation especes', 'encaissement', 'tenue de caisse', 'handled cash', 'cash register', 'handling cash'],
+            'point of sale' => ['point de vente', 'caisse enregistreuse', 'pos system', 'pos', 'cash register or pos', 'used a cash register'],
+            'data entry' => ['saisie de donnees', 'saisie'],
+            'accounting' => ['comptabilite'],
+            'sales' => ['vente', 'ventes'],
+            'inventory' => ['inventaire', 'gestion des stocks', 'stocks', 'counted inventory', 'inventory counts', 'stocked shelves'],
+            'merchandising' => ['merchandisage', 'presentation des produits'],
+            'reception' => ['accueil'],
+            'scheduling' => ['planification', 'gestion des horaires'],
+            'filing' => ['classement', 'archivage'],
+            'english' => ['anglais'],
+            'french' => ['francais'],
+            'spanish' => ['espagnol'],
+            'microsoft office' => ['bureautique', 'suite microsoft office'],
+            'teamwork' => ['travail en equipe', 'esprit d equipe'],
+            'time management' => ['gestion du temps'],
+            'organization' => ['organisation', 'sens de l organisation'],
+            'problem solving' => ['resolution de problemes'],
         ];
     }
 
@@ -201,6 +220,179 @@ final class SVRB_Scoring {
         return false;
     }
 
+
+    // ------------------------------------------------------ negation
+    // A skill the person explicitly denies ("I have never used SQL,
+    // Power BI or Python") must never be credited as proven. Matching
+    // is segment-aware: text is split on sentence punctuation and
+    // contrast words, and an occurrence inside a negation scope does
+    // not count. A later positive occurrence still counts.
+
+    /** @return string[][] token lists, one per clause segment */
+    public static function segments(string $text): array {
+        $parts = preg_split('/[.!?;\n\r]+|\bbut\b|\bhowever\b|\balthough\b|\bmais\b|\bcependant\b/i', $text) ?: [];
+        $out = [];
+        foreach ($parts as $part) {
+            $toks = self::tokens($part);
+            if (!empty($toks)) {
+                $out[] = $toks;
+            }
+        }
+        return $out;
+    }
+
+    private static function negation_cues(): array {
+        return ['never','no','not','none','neither','nor','havent','hasnt','hadnt','didnt','dont','doesnt','cannot','cant','couldnt','unable','unfamiliar','inexperienced','lack','lacks','lacking','without','jamais','aucun','aucune','pas','non'];
+    }
+
+    /** Is the occurrence starting at $start in this segment negated? */
+    private static function occurrence_negated(array $seg, int $start, int $len): bool {
+        $cues = self::negation_cues();
+        // Cue after the term: "SQL: none", "Python - no experience".
+        for ($i = $start + $len; $i < min(count($seg), $start + $len + 2); $i++) {
+            if (in_array($seg[$i], ['none','nil','never'], true)) {
+                return true;
+            }
+        }
+        for ($c = max(0, $start - 9); $c < $start; $c++) {
+            $cue = $seg[$c];
+            // "don't / haven't" normalize to "don t" / "haven t".
+            $isCue = in_array($cue, $cues, true)
+                || (in_array($cue, ['don','haven','hasn','didn','doesn','can','couldn','isn','aren','wasn'], true)
+                    && ($seg[$c + 1] ?? '') === 't');
+            if (!$isCue) {
+                continue;
+            }
+            // "not only X but also Y" is positive.
+            if ($cue === 'not' && ($seg[$c + 1] ?? '') === 'only') {
+                continue;
+            }
+            // "without" only negates what directly follows it
+            // ("without supervision, using Excel" stays positive).
+            if ($cue === 'without') {
+                $after = $seg[$c + 1] ?? '';
+                $allow = in_array($after, ['experience','knowledge','training','any','formal'], true) ? 4 : 1;
+                if ($start - $c > $allow) {
+                    continue;
+                }
+            }
+            // A new clause subject between cue and term ends the scope:
+            // "I do not have a degree, I use Excel daily."
+            $scopeEnds = false;
+            for ($i = $c + 1; $i < $start; $i++) {
+                if (in_array($seg[$i], ['i','we','he','she','they'], true) && $i > $c + 1) {
+                    $scopeEnds = true;
+                    break;
+                }
+            }
+            if (!$scopeEnds) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** @return array{positive:bool, negated:bool} occurrence verdicts for a term in text */
+    public static function match_verdict(string $term, string $text): array {
+        $positive = false;
+        $negated = false;
+        $forms = self::term_forms($term);
+        foreach (self::segments($text) as $seg) {
+            foreach ($forms as $f) {
+                $ft = $f['tokens'];
+                $tn = count($ft);
+                $hn = count($seg);
+                if ($tn === 0 || $tn > $hn) {
+                    continue;
+                }
+                for ($i = 0; $i <= $hn - $tn; $i++) {
+                    $ok = true;
+                    for ($j = 0; $j < $tn; $j++) {
+                        if (!self::token_eq($ft[$j], $seg[$i + $j])) {
+                            $ok = false;
+                            break;
+                        }
+                    }
+                    if (!$ok) {
+                        continue;
+                    }
+                    if (self::occurrence_negated($seg, $i, $tn)) {
+                        $negated = true;
+                    } else {
+                        $positive = true;
+                    }
+                }
+                // Compact joined spelling (powerbi = power bi), with the
+                // same negation check on the joined span.
+                $compact = str_replace(' ', '', $f['form']);
+                if ($compact !== '' && $tn > 1) {
+                    for ($i = 0; $i < $hn; $i++) {
+                        $joined = '';
+                        for ($j = $i; $j < min($hn, $i + 4); $j++) {
+                            $joined .= $seg[$j];
+                            if ($joined === $compact) {
+                                if (self::occurrence_negated($seg, $i, $j - $i + 1)) {
+                                    $negated = true;
+                                } else {
+                                    $positive = true;
+                                }
+                            }
+                            if (strlen($joined) > strlen($compact)) {
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return ['positive' => $positive, 'negated' => $negated];
+    }
+
+    /** Negation-aware match against raw text. */
+    public static function matches_text(string $term, string $text): bool {
+        return self::match_verdict($term, $text)['positive'];
+    }
+
+    /** True when the term appears only inside a denial. */
+    public static function negated_only(string $term, string $text): bool {
+        $v = self::match_verdict($term, $text);
+        return $v['negated'] && !$v['positive'];
+    }
+
+    /** Text with denied clauses removed (for field/skill profiling). */
+    public static function positive_text(string $text): string {
+        $kept = [];
+        $cues = self::negation_cues();
+        foreach (preg_split('/(?<=[.!?;])\s+|\n+/', $text) ?: [] as $sentence) {
+            $toks = self::tokens($sentence);
+            $hasCue = false;
+            foreach ($toks as $i => $t) {
+                if (in_array($t, $cues, true) && $t !== 'without') {
+                    // Only drop the clause when a denial verb follows,
+                    // so "No. of customers served: 60" survives.
+                    $next = array_slice($toks, $i + 1, 4);
+                    if (array_intersect($next, ['used','use','using','experience','knowledge','familiar','have','has','had','skills','skill','worked','training','background','exposure','idea','clue'])) {
+                        $hasCue = true;
+                        break;
+                    }
+                    if (in_array($t, ['never','none','unfamiliar','inexperienced','jamais','aucun','aucune'], true)) {
+                        $hasCue = true;
+                        break;
+                    }
+                }
+            }
+            if (!$hasCue) {
+                $kept[] = $sentence;
+            } else {
+                // Keep any positive contrast clause after "but".
+                if (preg_match('/\bbut\b(.+)$/i', $sentence, $m)) {
+                    $kept[] = trim($m[1]);
+                }
+            }
+        }
+        return implode("\n", $kept);
+    }
+
     /**
      * Dedupe keywords by normalized term, drop <2 chars, must beats nice, cap 24.
      * @param array $keywords list of ['term'=>string,'importance'=>'must'|'nice']
@@ -217,10 +409,20 @@ final class SVRB_Scoring {
             if (in_array($norm, self::stopwords(), true)) {
                 continue;
             }
-            if (!isset($byNorm[$norm])) {
-                $byNorm[$norm] = ['term' => $term, 'importance' => $imp];
+            // Collapse alias/joined-spelling duplicates (Power BI =
+            // Powerbi, SQL = sql) so one skill is never double-counted.
+            $key = $norm;
+            foreach (array_keys($byNorm) as $existing) {
+                if (str_replace(' ', '', $existing) === str_replace(' ', '', $norm)
+                    || in_array($existing, array_map(static fn($f) => self::normalize($f), self::forms_for($term)), true)) {
+                    $key = $existing;
+                    break;
+                }
+            }
+            if (!isset($byNorm[$key])) {
+                $byNorm[$key] = ['term' => $term, 'importance' => $imp];
             } elseif ($imp === 'must') {
-                $byNorm[$norm]['importance'] = 'must';
+                $byNorm[$key]['importance'] = 'must';
             }
         }
         return array_slice(array_values($byNorm), 0, 24);
@@ -230,12 +432,11 @@ final class SVRB_Scoring {
      * Score text against keywords.
      * @return array{score:?int, matched:array, missing:array}
      */
-    public static function score(string $text, array $keywords): array {
+    public static function score(string $text, array $keywords, ?string $evidenceText = null): array {
         $keywords = self::dedupe_keywords($keywords);
         if (empty($keywords)) {
             return ['score' => null, 'matched' => [], 'missing' => []];
         }
-        $hay = self::tokens($text);
         $totalW = 0;
         $matchedW = 0;
         $matched = [];
@@ -243,7 +444,13 @@ final class SVRB_Scoring {
         foreach ($keywords as $kw) {
             $w = ($kw['importance'] === 'must') ? 2 : 1;
             $totalW += $w;
-            if (self::matches_tokens($kw['term'], $hay)) {
+            // Negation-aware: a denied skill never counts. When an
+            // evidence text (the original resume) is given, a keyword
+            // only counts if the original evidences it too, so typing
+            // keywords into an edit cannot inflate the score.
+            $inText = self::matches_text($kw['term'], $text);
+            $evidenced = $evidenceText === null || self::matches_text($kw['term'], $evidenceText);
+            if ($inText && $evidenced) {
                 $matchedW += $w;
                 $matched[] = $kw;
             } else {
@@ -255,8 +462,8 @@ final class SVRB_Scoring {
     }
 
     /** Gaps = keywords absent from current resume text, must-first. */
-    public static function gaps(string $resumeText, array $keywords): array {
-        $res = self::score($resumeText, $keywords);
+    public static function gaps(string $resumeText, array $keywords, ?string $evidenceText = null): array {
+        $res = self::score($resumeText, $keywords, $evidenceText);
         $missing = $res['missing'];
         usort($missing, static function ($a, $b) {
             $wa = ($a['importance'] === 'must') ? 0 : 1;
@@ -302,17 +509,28 @@ final class SVRB_Scoring {
         $keywords = self::dedupe_keywords($keywords);
         $before = self::score($originalText, $keywords);
         $afterText = self::resume_text($resume);
-        $after = self::score($afterText, $keywords);
+        // After-score is evidence-gated on the original: edits that add
+        // unevidenced keywords are shown, but never scored as proven.
+        $after = self::score($afterText, $keywords, $originalText);
         $chips = [];
         $matchedAfterNorms = [];
         foreach ($after['matched'] as $m) {
             $matchedAfterNorms[self::normalize($m['term'])] = true;
         }
+        $unevidenced = [];
         foreach ($keywords as $kw) {
+            $inResume = self::matches_text($kw['term'], $afterText);
+            $evidenced = self::matches_text($kw['term'], $originalText);
+            if ($inResume && !$evidenced) {
+                $unevidenced[] = $kw['term'];
+            }
             $chips[] = [
                 'term' => $kw['term'],
                 'importance' => $kw['importance'],
                 'matched' => isset($matchedAfterNorms[self::normalize($kw['term'])]),
+                'inResume' => $inResume,
+                'evidenced' => $evidenced,
+                'denied' => self::negated_only($kw['term'], $originalText),
             ];
         }
         return [
@@ -320,7 +538,8 @@ final class SVRB_Scoring {
             'scoreAfter' => $after['score'],
             'keywords' => $keywords,
             'chips' => $chips,
-            'gaps' => self::gaps($afterText, $keywords),
+            'gaps' => self::gaps($afterText, $keywords, $originalText),
+            'unevidenced' => $unevidenced,
         ];
     }
 }

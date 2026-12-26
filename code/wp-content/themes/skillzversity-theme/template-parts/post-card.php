@@ -11,7 +11,7 @@ $sv_read_time   = svtheme_read_time( get_the_ID() );
 <article <?php post_class( 'post-card' ); ?>>
 	<?php if ( has_post_thumbnail() ) : ?>
 		<a class="post-thumb" href="<?php the_permalink(); ?>" aria-hidden="true" tabindex="-1">
-			<?php the_post_thumbnail( 'sv-card', array( 'loading' => 'lazy', 'decoding' => 'async', 'alt' => '' ) ); ?>
+			<?php the_post_thumbnail( 'sv-card', array( 'loading' => 'lazy', 'decoding' => 'async', 'alt' => get_the_title() ) ); ?>
 		</a>
 	<?php else : ?>
 		<a class="post-thumb post-thumb-fallback" href="<?php the_permalink(); ?>" aria-hidden="true" tabindex="-1">

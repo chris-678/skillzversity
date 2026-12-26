@@ -20,8 +20,19 @@
     timerId: null,
     secondsLeft: 0,
     recognition: null,
-    recording: false
+    recording: false,
+    trackPicked: true,
+    resumeSession: null
   };
+
+  function announce(msg) {
+    var el = document.getElementById('svip-announcer');
+    if (el) el.textContent = msg;
+  }
+  function focusHeading() {
+    var h = stage.querySelector('h2');
+    if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: false }); }
+  }
 
   function esc(s) {
     return String(s == null ? '' : s)
@@ -39,7 +50,25 @@
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
       body: body.toString()
-    }).then(function (r) { return r.json(); });
+    }).then(function (r) {
+      return r.text().then(function (text) {
+        try { return JSON.parse(text); } catch (e) {
+          var err = new Error('non-json');
+          err.status = r.status;
+          throw err;
+        }
+      });
+    });
+  }
+
+  function reachMessage(e, fallback) {
+    if (e && e.status === 403) {
+      return 'The site security check blocked that request. If your text contains code or script-like characters, remove them and try again. Your text is still here.';
+    }
+    if (e && e.status) {
+      return 'The studio returned an error (code ' + e.status + '). Your text is still here. Please try again in a moment.';
+    }
+    return fallback;
   }
 
   function stopTimer() {
@@ -55,11 +84,19 @@
 
   var largeBtn = document.getElementById('svip-large-text');
   if (largeBtn) {
+    var appEl = document.getElementById('svip-app');
+    try {
+      if (window.localStorage.getItem('svip_large_text') === '1') {
+        appEl.classList.add('svip-large');
+        largeBtn.setAttribute('aria-pressed', 'true');
+        largeBtn.textContent = 'Normal text';
+      }
+    } catch (e) { /* storage unavailable */ }
     largeBtn.addEventListener('click', function () {
-      var app = document.getElementById('svip-app');
-      var on = app.classList.toggle('svip-large');
+      var on = appEl.classList.toggle('svip-large');
       largeBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
       largeBtn.textContent = on ? 'Normal text' : 'Larger text';
+      try { window.localStorage.setItem('svip_large_text', on ? '1' : '0'); } catch (e) { /* ignore */ }
     });
   }
 
@@ -73,8 +110,8 @@
       '<p class="svip-meta">We grade only what you actually say. We never invent experience or numbers for you. A short or vague answer scores low, and the coach tells you exactly why.</p>';
   }
 
-  function chipsHtml(group, options, active) {
-    var html = '<div class="svip-chips" role="group">';
+  function chipsHtml(group, options, active, label) {
+    var html = '<div class="svip-chips" role="group" aria-label="' + esc(label || group) + '">';
     Object.keys(options).forEach(function (key) {
       html += '<button type="button" class="svip-chipbtn' + (key === active ? ' svip-active' : '') +
         '" data-group="' + group + '" data-value="' + esc(key) + '" aria-pressed="' + (key === active ? 'true' : 'false') + '">' +
@@ -99,7 +136,7 @@
     'virtual-assistant': 'remote assistant va online assistant work from home',
     'finance-accounting': 'accountant bookkeeper bookkeeping payroll audit accounts finance officer',
     'human-resources': 'hr recruiter recruitment hiring people officer talent',
-    'banking-financial-services': 'bank teller loans mortgage banker financial advisor insurance',
+    'banking-financial-services': 'bank teller loan loans loan officer mortgage banker financial advisor insurance',
     'data-entry': 'typing clerk typist data capture',
     'receptionist': 'front desk reception front office',
     'digital-marketing': 'marketing seo ads advertising google ads meta ads email marketing growth',
@@ -143,43 +180,60 @@
     return found ? found.group : '';
   }
 
+  function editDistance(a, b) {
+    var m = a.length, n = b.length;
+    if (Math.abs(m - n) > 1) return 2;
+    var prev = [], cur = [], i, j;
+    for (j = 0; j <= n; j++) prev[j] = j;
+    for (i = 1; i <= m; i++) {
+      cur[0] = i;
+      for (j = 1; j <= n; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      }
+      prev = cur.slice();
+    }
+    return prev[n];
+  }
+
   function searchTracks(term) {
     var tokens = term.toLowerCase().split(/\s+/).filter(Boolean);
     if (!tokens.length) return [];
+    if (tokens.length === 1 && tokens[0].length < 2) return [];
     var scored = [];
     trackCatalogue().forEach(function (t, order) {
       var label = t.label.toLowerCase();
-      var words = (trackSearchWords[t.key] || '').toLowerCase();
+      var labelWords = label.split(/[^a-z0-9]+/).filter(Boolean);
+      var words = (trackSearchWords[t.key] || '').toLowerCase().split(/\s+/).filter(Boolean);
       var group = t.group.toLowerCase();
       var score = 0;
       var allMatch = true;
       tokens.forEach(function (tok) {
         var best = 0;
-        if (label.indexOf(tok) === 0) best = 100;
-        else if (label.split(/[^a-z0-9]+/).some(function (w) { return w.indexOf(tok) === 0; })) best = 90;
-        else if (label.indexOf(tok) !== -1) best = 70;
-        else if (words.split(/\s+/).some(function (w) { return w.indexOf(tok) === 0; })) best = 60;
-        else if (tok.length >= 5 && words.indexOf(tok) !== -1) best = 50;
-        else if (group.indexOf(tok) !== -1) best = 30;
+        if (labelWords.indexOf(tok) !== -1) best = 100;
+        else if (words.indexOf(tok) !== -1) best = 95;
+        else if (tok.length >= 3 && label.indexOf(tok) === 0) best = 90;
+        else if (tok.length >= 3 && labelWords.some(function (w) { return w.indexOf(tok) === 0; })) best = 85;
+        else if (tok.length >= 3 && words.some(function (w) { return w.indexOf(tok) === 0; })) best = 75;
+        else if (tok.length >= 5 && label.indexOf(tok) !== -1) best = 70;
+        else if (tok.length >= 5 && labelWords.concat(words).some(function (w) { return editDistance(tok, w) === 1; })) best = 65;
+        else if (tok.length >= 4 && group.indexOf(tok) !== -1) best = 30;
         if (!best || (tokens.length > 1 && best < 50)) allMatch = false;
         score += best;
       });
       if (allMatch) scored.push({ track: t, score: score, order: order });
     });
-    if (scored.some(function (s) { return s.score >= 50; })) {
-      scored = scored.filter(function (s) { return s.score >= 50; });
+    if (scored.some(function (x) { return x.score >= 50; })) {
+      scored = scored.filter(function (x) { return x.score >= 50; });
     }
-    scored.sort(function (a, b) {
-      return b.score - a.score || a.order - b.order;
-    });
-    return scored.slice(0, 8).map(function (s) { return s.track; });
+    scored.sort(function (a, b) { return b.score - a.score || a.order - b.order; });
+    return scored.slice(0, 8).map(function (x) { return x.track; });
   }
 
   function trackPickerHtml() {
     return '<label class="svip-label" for="svip-track-search">What job are you practising for?</label>' +
       '<div class="svip-combobox">' +
       '<input type="search" id="svip-track-search" class="svip-search" autocomplete="off" ' +
-      'placeholder="Type your job, for example nurse, cashier, data analyst" ' +
+      'placeholder="Type your job, e.g. nurse" ' +
       'role="combobox" aria-expanded="false" aria-controls="svip-track-listbox" ' +
       'aria-autocomplete="list" aria-label="Type your job to see matching roles">' +
       '<ul class="svip-suggestions" id="svip-track-listbox" role="listbox" aria-label="Matching roles" hidden></ul>' +
@@ -196,12 +250,18 @@
   function renderSelectedTrack() {
     var box = document.getElementById('svip-selected-track');
     if (!box) return;
+    if (!state.trackPicked) {
+      box.innerHTML = '<span class="svip-selected-text">Type your job above and tap the matching role.</span>';
+      return;
+    }
     var group = trackGroup(state.track);
     box.innerHTML = '<span class="svip-selected-text">You picked: <strong>' + esc(trackLabel(state.track)) + '</strong>' +
       (group ? ' <span class="svip-selected-group">(' + esc(group) + ')</span>' : '') + '</span>' +
       '<button type="button" class="svip-change-track" id="svip-change-track">Change</button>';
     var change = document.getElementById('svip-change-track');
     change.addEventListener('click', function () {
+      state.trackPicked = false;
+      renderSelectedTrack();
       var input = document.getElementById('svip-track-search');
       if (input) { input.value = ''; input.focus(); }
     });
@@ -209,6 +269,7 @@
 
   function selectTrack(key, fillSearch) {
     state.track = key;
+    state.trackPicked = true;
     renderSelectedTrack();
     var input = document.getElementById('svip-track-search');
     if (input && fillSearch) input.value = trackLabel(key);
@@ -340,18 +401,29 @@
           : (s.status === 'finished' ? 'Finished' : 'In progress');
         return '<div class="svip-saved-item"><div><div class="svip-saved-title">' + esc(s.title) + '</div>' +
           '<div class="svip-saved-meta">' + esc(score) + ' · ' + esc(String(s.createdAt).slice(0, 10)) + '</div></div>' +
-          '<button type="button" class="svip-btn" data-delete-session="' + s.id + '">Delete</button></div>';
+          '<span class="svip-saved-btns"><button type="button" class="svip-btn" data-resume-session="' + s.id + '">' +
+          (s.status === 'finished' ? 'View report' : 'Resume') + '</button>' +
+          '<button type="button" class="svip-btn" data-delete-session="' + s.id + '">Delete</button></span></div>';
       }).join('') +
       '<div class="svip-actions"><button type="button" class="svip-btn" id="svip-delete-all">Delete all my practice data</button></div></section>';
     }
+    var resumeHtml = '';
+    if (state.isGuest && state.resumeSession) {
+      resumeHtml = '<section class="svip-card"><h2>Your practice session is waiting</h2>' +
+        '<p class="svip-meta">' + esc(state.resumeSession.title) + ' · ' + esc(state.resumeSession.levelLabel) +
+        '. Pick up where you left off. Guest sessions auto-delete after 2 hours.</p>' +
+        '<div class="svip-actions"><button type="button" class="svip-btn svip-btn-primary" id="svip-resume-guest">Resume my session</button>' +
+        '<button type="button" class="svip-btn" id="svip-delete-guest">Delete this session</button></div></section>';
+    }
     stage.innerHTML =
       (notice ? '<div class="svip-notice" role="status">' + esc(notice) + '</div>' : '') +
+      resumeHtml +
       '<section class="svip-card">' +
       '<h2>Pick your interview</h2>' +
       trackPickerHtml() +
-      '<span class="svip-label">Your level</span>' + chipsHtml('level', cfg.levels || {}, state.level) +
+      '<span class="svip-label">Your level</span>' + chipsHtml('level', cfg.levels || {}, state.level, 'Your level') +
       '<span class="svip-label">Questions in this session</span>' +
-      chipsHtml('count', { '3': '3 questions', '5': '5 questions', '8': '8 questions' }, String(state.count)) +
+      chipsHtml('count', { '3': '3 questions', '5': '5 questions', '8': '8 questions' }, String(state.count), 'Questions in this session') +
       (state.isGuest ? '<p class="svip-meta">Guest sessions run up to 5 questions. A free account unlocks 8-question sessions.</p>' : '') +
       '<label class="svip-label" for="svip-posting">Practise for a real job posting (optional)</label>' +
       '<textarea id="svip-posting" rows="5" placeholder="Paste the job posting here and we build questions for that exact job. Leave blank to use the question bank for your track."></textarea>' +
@@ -376,8 +448,28 @@
     });
     wireTrackSearch();
     document.getElementById('svip-start').addEventListener('click', startSession);
+    var resumeGuest = document.getElementById('svip-resume-guest');
+    if (resumeGuest) resumeGuest.addEventListener('click', function () { restoreSession(state.resumeSession); });
+    var deleteGuest = document.getElementById('svip-delete-guest');
+    if (deleteGuest) deleteGuest.addEventListener('click', function () {
+      if (!window.confirm('Delete this guest practice session now? This cannot be undone.')) return;
+      post('svip_delete', { guestToken: state.resumeSession.guestToken || '' }).then(function () {
+        state.resumeSession = null;
+        bootstrap();
+      });
+    });
+    stage.querySelectorAll('[data-resume-session]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        btn.disabled = true;
+        post('svip_resume', { id: btn.getAttribute('data-resume-session') }).then(function (res) {
+          if (res.success) restoreSession(res.data.session);
+          else { btn.disabled = false; renderEntry((res.data && res.data.message) || 'That session was not found.'); }
+        }).catch(function (e) { btn.disabled = false; renderEntry(reachMessage(e, 'We could not reach the studio. Please try again.')); });
+      });
+    });
     stage.querySelectorAll('[data-delete-session]').forEach(function (btn) {
       btn.addEventListener('click', function () {
+        if (!window.confirm('Delete this saved practice session? This cannot be undone.')) return;
         post('svip_delete', { id: btn.getAttribute('data-delete-session') }).then(function () { bootstrap(); });
       });
     });
@@ -394,16 +486,46 @@
   function startSession() {
     var btn = document.getElementById('svip-start');
     var err = document.getElementById('svip-entry-error');
+    var input = document.getElementById('svip-track-search');
+    var typed = input ? input.value.trim() : '';
+    var typedNotice = '';
+    // Typed but not tapped: honour what the user typed, never silently
+    // start the previously selected role.
+    if (typed && typed.toLowerCase() !== trackLabel(state.track).toLowerCase()) {
+      var matches = searchTracks(typed);
+      if (!matches.length) {
+        err.textContent = 'No role matches "' + typed + '" yet. Tap a suggestion above, try a shorter word, or pick General Interview.';
+        err.hidden = false;
+        if (input) input.focus();
+        return;
+      }
+      selectTrack(matches[0].key, true);
+      typedNotice = 'Using ' + matches[0].label + ' for "' + typed + '". ';
+    } else if (!state.trackPicked && !typed) {
+      err.textContent = 'Type your job above and tap the matching role first.';
+      err.hidden = false;
+      if (input) input.focus();
+      return;
+    }
+    var postingText = document.getElementById('svip-posting').value || '';
     btn.disabled = true;
-    btn.textContent = 'Building your session…';
+    var startedAt = Date.now();
+    btn.textContent = postingText.trim().length >= 120
+      ? 'Building questions from your posting. This can take up to about 15 seconds…'
+      : 'Building your session…';
+    var tick = setInterval(function () {
+      var secs = Math.round((Date.now() - startedAt) / 1000);
+      if (secs >= 4) btn.textContent = 'Still building… ' + secs + ' seconds. Posting questions take a little longer.';
+    }, 1000);
     err.hidden = true;
     post('svip_start', {
       track: state.track,
       level: state.level,
       count: state.count,
-      posting: document.getElementById('svip-posting').value || '',
+      posting: postingText,
       partner: cfg.partner || ''
     }).then(function (res) {
+      clearInterval(tick);
       if (!res.success) {
         btn.disabled = false;
         btn.textContent = 'Start practising';
@@ -417,16 +539,50 @@
         return;
       }
       state.session = res.data.session;
+      state.resumeSession = res.data.session;
       if (res.data.guest) state.guest = res.data.guest;
       state.qIndex = 0;
       state.mode = 'first';
-      renderQuestion(res.data.notice || '');
-    }).catch(function () {
+      renderQuestion(typedNotice + (res.data.notice || ''));
+    }).catch(function (e) {
+      clearInterval(tick);
       btn.disabled = false;
       btn.textContent = 'Start practising';
-      err.textContent = 'We could not reach the studio. Check your connection and try again.';
+      err.textContent = reachMessage(e, 'We could not reach the studio. Check your connection and try again.');
       err.hidden = false;
     });
+  }
+
+  function draftKey() {
+    if (!state.session) return '';
+    return 'svip_draft_' + (state.session.guestToken || state.session.id) + '_' + state.qIndex + '_' + state.mode;
+  }
+
+  function restoreSession(session) {
+    state.session = session;
+    state.resumeSession = session;
+    state.mode = 'first';
+    state.followUpQuestion = '';
+    if (session.status === 'finished' && session.report) {
+      renderReport(session.report);
+      return;
+    }
+    var attempts = session.attempts || {};
+    var idx = -1;
+    for (var i = 0; i < session.questions.length; i++) {
+      var a = attempts[i] || attempts[String(i)] || {};
+      if (!a.first) { idx = i; break; }
+    }
+    if (idx === -1) {
+      state.qIndex = session.questions.length - 1;
+      var last = attempts[state.qIndex] || attempts[String(state.qIndex)] || {};
+      if (last.retry) renderFeedback(last.retry, 'retry');
+      else if (last.first) renderFeedback(last.first, 'first');
+      else renderQuestion('');
+      return;
+    }
+    state.qIndex = idx;
+    renderQuestion('Welcome back. Your session was saved, so pick up where you left off.');
   }
 
   function attemptsFor(i) {
@@ -449,15 +605,15 @@
     stage.innerHTML =
       (notice ? '<div class="svip-notice" role="status">' + esc(notice) + '</div>' : '') +
       '<section class="svip-card">' +
-      '<div class="svip-progress" aria-hidden="true"><div class="svip-progress-bar" style="width:' + Math.round((state.qIndex / total) * 100) + '%"></div></div>' +
+      '<div class="svip-progress" role="progressbar" aria-label="Session progress" aria-valuemin="0" aria-valuemax="' + total + '" aria-valuenow="' + state.qIndex + '"><div class="svip-progress-bar" style="width:' + Math.round((state.qIndex / total) * 100) + '%"></div></div>' +
       '<div class="svip-qmeta"><span class="svip-tag">' + esc(q.type) + '</span><span class="svip-tag">' + esc(q.topic) + '</span>' +
-      '<span class="svip-timer" id="svip-timer" aria-label="Suggested time left"></span></div>' +
+      '<span class="svip-timer" id="svip-timer" aria-hidden="true"></span></div>' +
       '<p class="svip-meta">' + esc(heading) + ' · ' + esc(s.trackLabel) + ' · ' + esc(s.levelLabel) + '</p>' +
       '<h2 class="svip-question">' + esc(questionText) + '</h2>' +
       '<div class="svip-voice-row">' +
       (window.speechSynthesis ? '<button type="button" class="svip-btn" id="svip-read">🔊 Hear the question</button>' : '') +
       (speechSupported
-        ? '<button type="button" class="svip-btn" id="svip-voice">🎤 Answer by voice</button><span class="svip-meta" id="svip-voice-note">Speak naturally. Your words appear in the box. We never record your voice.</span>'
+        ? '<button type="button" class="svip-btn" id="svip-voice">🎤 Answer by voice</button><span class="svip-meta" id="svip-voice-note">Speak naturally. Your words appear in the box. Your browser speech service turns speech into text; Skillzversity never records or stores your voice.</span>'
         : '<span class="svip-meta">Voice answers need a browser with speech support, like Chrome. Typing works fully here.</span>') +
       '</div>' +
       '<label class="svip-label" for="svip-answer">Your answer</label>' +
@@ -472,11 +628,20 @@
       '</section>';
 
     var answerBox = document.getElementById('svip-answer');
-    answerBox.addEventListener('input', function () {
+    try {
+      var draft = window.localStorage.getItem(draftKey());
+      if (draft) answerBox.value = draft;
+    } catch (e) { /* storage unavailable */ }
+    function paintWords() {
       var words = answerBox.value.trim() ? answerBox.value.trim().split(/\s+/).length : 0;
       document.getElementById('svip-word-count').textContent = words + (words === 1 ? ' word' : ' words');
+    }
+    answerBox.addEventListener('input', function () {
+      paintWords();
+      try { window.localStorage.setItem(draftKey(), answerBox.value); } catch (e) { /* ignore */ }
     });
-    startTimer(q.seconds || 90);
+    paintWords();
+    startTimer(isRetry || isFollow ? 60 : (q.seconds || 90));
 
     var readBtn = document.getElementById('svip-read');
     if (readBtn) {
@@ -500,21 +665,19 @@
 
   function startTimer(seconds) {
     stopTimer();
-    state.secondsLeft = seconds;
+    var deadline = Date.now() + seconds * 1000;
     var el = document.getElementById('svip-timer');
     function paint() {
+      state.secondsLeft = Math.max(0, Math.round((deadline - Date.now()) / 1000));
       if (!el) return;
-      var m = Math.floor(Math.max(0, state.secondsLeft) / 60);
-      var sec = Math.max(0, state.secondsLeft) % 60;
+      var m = Math.floor(state.secondsLeft / 60);
+      var sec = state.secondsLeft % 60;
       el.textContent = '⏱ ' + m + ':' + (sec < 10 ? '0' : '') + sec;
       el.classList.toggle('svip-time-low', state.secondsLeft <= 15);
+      if (state.secondsLeft <= 0) stopTimer();
     }
     paint();
-    state.timerId = setInterval(function () {
-      state.secondsLeft--;
-      paint();
-      if (state.secondsLeft <= 0) stopTimer();
-    }, 1000);
+    state.timerId = setInterval(paint, 500);
   }
 
   function toggleVoice(btn, answerBox) {
@@ -525,7 +688,7 @@
     }
     var Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     var rec = new Recognition();
-    rec.lang = 'en-US';
+    rec.lang = navigator.language || 'en-US';
     rec.interimResults = true;
     rec.continuous = true;
     var baseText = answerBox.value ? answerBox.value.replace(/\s+$/, '') + ' ' : '';
@@ -581,11 +744,12 @@
       if (!state.session.attempts) state.session.attempts = {};
       if (!state.session.attempts[state.qIndex]) state.session.attempts[state.qIndex] = {};
       state.session.attempts[state.qIndex][res.data.kind] = res.data.attempt;
-      renderFeedback(res.data.attempt, res.data.kind);
-    }).catch(function () {
+      try { window.localStorage.removeItem(draftKey()); } catch (e) { /* ignore */ }
+      renderFeedback(res.data.attempt, res.data.kind, res.data.notice || '');
+    }).catch(function (e) {
       btn.disabled = false;
       btn.textContent = 'Grade my answer';
-      err.textContent = 'We could not reach the grader. Your answer is still here. Please try again.';
+      err.textContent = reachMessage(e, 'We could not reach the grader. Your answer is still here. Please try again.');
       err.hidden = false;
     });
   }
@@ -607,7 +771,7 @@
       items.map(function (i) { return '<li>' + esc(i) + '</li>'; }).join('') + '</ul>';
   }
 
-  function renderFeedback(attempt, kind) {
+  function renderFeedback(attempt, kind, notice) {
     stopTimer(); stopVoice();
     var s = state.session;
     var q = s.questions[state.qIndex];
@@ -616,7 +780,7 @@
     var moveHtml = '';
     if (kind === 'retry' && firstTotal !== null) {
       var diff = attempt.total - firstTotal;
-      moveHtml = '<p class="svip-move">Score movement: ' + firstTotal + ' to ' + attempt.total +
+      moveHtml = '<p class="svip-move' + (diff < 0 ? ' svip-move-down' : '') + '">Score movement: ' + firstTotal + ' to ' + attempt.total +
         ' (' + (diff >= 0 ? '+' : '') + diff + ')</p>';
     }
     var isLast = state.qIndex >= s.questions.length - 1;
@@ -633,6 +797,7 @@
     actions += '<button type="button" class="svip-btn" id="svip-finish-now">Finish now</button>';
 
     stage.innerHTML =
+      (notice ? '<div class="svip-notice" role="status">' + esc(notice) + '</div>' : '') +
       '<section class="svip-card">' +
       '<p class="svip-meta">' + esc(kind === 'retry' ? 'Coached retry graded' : kind === 'followup' ? 'Follow-up graded' : 'Answer graded') +
       ' · Question ' + (state.qIndex + 1) + ' of ' + s.questions.length + '</p>' +
@@ -641,6 +806,7 @@
       '<div>' + (attempt.verdict ? '<strong>' + esc(attempt.verdict) + '</strong>' : '') + moveHtml + '</div></div>' +
       barsHtml(attempt.scores || {}) +
       (attempt.feedback ? '<p>' + esc(attempt.feedback) + '</p>' : '') +
+      (attempt.answer ? '<details class="svip-own-answer"><summary>Your answer, as graded</summary><p>' + esc(attempt.answer) + '</p></details>' : '') +
       listHtml('What worked', attempt.strengths) +
       listHtml('Fix these next', attempt.fixes) +
       (attempt.strongOutline && attempt.strongOutline.length
@@ -667,6 +833,8 @@
       if (isLast) { finishSession(); } else { nextQuestion(); }
     });
     document.getElementById('svip-finish-now').addEventListener('click', finishSession);
+    announce('Answer graded. Score ' + attempt.total + ' of 100.');
+    focusHeading();
   }
 
   function nextQuestion() {
@@ -695,8 +863,11 @@
       }
       state.session = res.data.session;
       renderReport(res.data.report);
-    }).catch(function () {
-      renderEntry('We could not reach the studio to finish your session. Please try again.');
+    }).catch(function (e) {
+      var err = document.getElementById('svip-q-error') || document.getElementById('svip-f-error');
+      var msg = reachMessage(e, 'We could not reach the studio to finish your session. Your answers are saved. Please try again.');
+      if (err) { err.textContent = msg; err.hidden = false; }
+      else { renderEntry(msg); }
     });
   }
 
@@ -720,21 +891,53 @@
     return lines.join('\n');
   }
 
+  function claimUrl(base) {
+    try {
+      var url = new URL(base, window.location.origin);
+      var token = state.session && state.session.guestToken;
+      if (token) {
+        var back = window.location.origin + window.location.pathname + '?svip_claim=' + token;
+        url.searchParams.set('redirect_to', back);
+      }
+      return url.toString();
+    } catch (e) { return base; }
+  }
+
   function gateModal(actionLabel) {
+    var previouslyFocused = document.activeElement;
     var backdrop = document.createElement('div');
     backdrop.className = 'svip-modal-backdrop';
     backdrop.innerHTML = '<div class="svip-modal" role="dialog" aria-modal="true" aria-label="Free account needed to ' + esc(actionLabel) + '">' +
       '<button type="button" class="svip-modal-close" aria-label="Close">×</button>' +
       '<h2>Keep this report</h2>' +
-      '<p>Create a free account to ' + esc(actionLabel) + ' your practice report. The session you just finished will be waiting in your account, with unlimited practice.</p>' +
+      '<p>Create a free account to ' + esc(actionLabel) + ' your practice report, with unlimited practice. ' +
+      'Log in on this same browser within 2 hours and this session will be waiting in your account. ' +
+      'After 2 hours guest sessions are deleted for privacy, so do not leave it too long.</p>' +
       '<div class="svip-modal-actions">' +
-      '<a class="svip-btn svip-btn-primary" href="' + esc(cfg.registerUrl) + '">Create free account</a>' +
-      '<a class="svip-btn" href="' + esc(cfg.loginUrl) + '">Log in</a>' +
+      '<a class="svip-btn svip-btn-primary" href="' + esc(claimUrl(cfg.registerUrl)) + '">Create free account</a>' +
+      '<a class="svip-btn" href="' + esc(claimUrl(cfg.loginUrl)) + '">Log in</a>' +
       '</div></div>';
     document.body.appendChild(backdrop);
-    function close() { backdrop.remove(); }
-    backdrop.querySelector('.svip-modal-close').addEventListener('click', close);
+    var closeBtn = backdrop.querySelector('.svip-modal-close');
+    function close() {
+      backdrop.remove();
+      document.removeEventListener('keydown', onKey, true);
+      if (previouslyFocused && previouslyFocused.focus) previouslyFocused.focus();
+    }
+    function onKey(e) {
+      if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+      if (e.key !== 'Tab') return;
+      var focusable = backdrop.querySelectorAll('a[href], button');
+      if (!focusable.length) return;
+      var first = focusable[0];
+      var last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+    document.addEventListener('keydown', onKey, true);
+    closeBtn.addEventListener('click', close);
     backdrop.addEventListener('click', function (e) { if (e.target === backdrop) close(); });
+    closeBtn.focus();
   }
 
   function renderReport(report) {
@@ -743,7 +946,9 @@
     var rowsHtml = report.rows.map(function (row, i) {
       return '<div class="svip-gap"><b>Question ' + (i + 1) + ' — ' + row.firstTotal + ' to ' + row.finalTotal + ' of 100</b>' +
         '<p>' + esc(row.question) + '</p>' +
-        (row.verdict ? '<p>' + esc(row.verdict) + '</p>' : '') + '</div>';
+        (row.verdict ? '<p>' + esc(row.verdict) + '</p>' : '') +
+        (row.answer ? '<details class="svip-own-answer"><summary>Your final answer</summary><p>' + esc(row.answer) + '</p></details>' : '') +
+        '</div>';
     }).join('');
     var gapsHtml = '';
     if (report.gaps.length) {
@@ -769,7 +974,7 @@
       '<p class="svip-meta">Session report · ' + esc(s.trackLabel) + ' · ' + esc(s.levelLabel) + '</p>' +
       '<h2>' + esc(s.title) + '</h2>' +
       '<div class="svip-score-head"><div class="svip-score-big">' + report.avgFinal + '<small> / 100 average</small></div>' +
-      '<div><p class="svip-move">First try average ' + report.avgFirst + ' · after coaching ' + report.avgFinal +
+      '<div><p class="svip-move' + (report.movement < 0 ? ' svip-move-down' : '') + '">First try average ' + report.avgFirst + ' · after coaching ' + report.avgFinal +
       ' (' + (report.movement >= 0 ? '+' : '') + report.movement + ')</p>' +
       '<p class="svip-meta">Answered ' + report.answered + ' of ' + report.totalQuestions + ' questions.</p></div></div>' +
       rowsHtml +
@@ -780,6 +985,7 @@
       '<button type="button" class="svip-btn svip-btn-primary" id="svip-again">Practise again</button>' +
       '<button type="button" class="svip-btn" id="svip-download">Download report</button>' +
       '<button type="button" class="svip-btn" id="svip-copy">Copy report</button>' +
+      (state.isGuest ? '<button type="button" class="svip-btn" id="svip-delete-report">Delete this session</button>' : '') +
       '</div>' +
       '<div class="svip-notice" id="svip-copy-note" role="status" hidden></div>' +
       '<p class="svip-meta">You practised here so you can walk in ready. In the real interview, answer in your own words, with your own true examples.</p>' +
@@ -801,18 +1007,31 @@
     document.getElementById('svip-copy').addEventListener('click', function () {
       if (state.isGuest) { gateModal('copy'); return; }
       var note = document.getElementById('svip-copy-note');
-      var text = reportText(report);
       function done() { note.textContent = 'Report copied. Paste it anywhere you like.'; note.hidden = false; }
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(done).catch(function () {
-          note.textContent = 'Copy did not work in this browser. Use Download report instead.';
-          note.hidden = false;
-        });
-      } else {
-        note.textContent = 'Copy is not available in this browser. Use Download report instead.';
+      function failed() {
+        note.textContent = 'Copy did not work in this browser. Use Download report instead.';
         note.hidden = false;
       }
+      post('svip_copy', { id: s.id }).then(function (res) {
+        if (!res.success || !res.data.text) { failed(); return; }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(res.data.text).then(done).catch(failed);
+        } else { failed(); }
+      }).catch(failed);
     });
+    var delReport = document.getElementById('svip-delete-report');
+    if (delReport) {
+      delReport.addEventListener('click', function () {
+        if (!window.confirm('Delete this guest practice session now? This cannot be undone.')) return;
+        post('svip_delete', { guestToken: s.guestToken || '' }).then(function () {
+          state.session = null;
+          state.resumeSession = null;
+          bootstrap();
+        });
+      });
+    }
+    announce('Session report ready. Average ' + report.avgFinal + ' of 100 after coaching.');
+    focusHeading();
   }
 
   function bootstrap() {
@@ -822,9 +1041,16 @@
         state.isGuest = !!res.data.isGuest;
         state.guest = res.data.guest || null;
         state.saved = res.data.saved || [];
+        state.resumeSession = res.data.activeSession || null;
+        if (state.resumeSession) {
+          restoreSession(state.resumeSession);
+          return;
+        }
       }
       renderEntry('');
-    }).catch(function () { renderEntry(''); });
+    }).catch(function (e) {
+      renderEntry(reachMessage(e, 'We could not reach the studio just now. Refresh the page to try again.'));
+    });
   }
 
   bootstrap();

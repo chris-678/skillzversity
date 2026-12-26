@@ -2,7 +2,7 @@
 
 The GitHub snapshot sync carries UTF-8 text files only (max 2,000 files / 16 MiB). The files below exist in the source locations but are deliberately **not** in this repo. They remain on the Skillzversity server / in the project workspace and are covered by server backups.
 
-## Server code exclusions (6 files, 624.9 KiB)
+## Server code exclusions (8 files, 674.5 KiB)
 
 Theme images (logos, favicon, OG image, screenshot) under `wp-content/` on the live server:
 
@@ -10,7 +10,9 @@ Theme images (logos, favicon, OG image, screenshot) under `wp-content/` on the l
 |---|---|
 | 34.7 KiB | `themes/skillzversity-theme/assets/img/favicon-512.png` |
 | 156.8 KiB | `themes/skillzversity-theme/assets/img/logo-lockup-dark.png` |
+| 24.1 KiB | `themes/skillzversity-theme/assets/img/logo-lockup-dark.webp` |
 | 192.1 KiB | `themes/skillzversity-theme/assets/img/logo-lockup-light.png` |
+| 25.5 KiB | `themes/skillzversity-theme/assets/img/logo-lockup-light.webp` |
 | 102.2 KiB | `themes/skillzversity-theme/assets/img/logo-mark.png` |
 | 65.6 KiB | `themes/skillzversity-theme/assets/img/og-default.jpg` |
 | 73.5 KiB | `themes/skillzversity-theme/screenshot.png` |

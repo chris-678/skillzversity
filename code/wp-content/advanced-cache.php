@@ -16,7 +16,7 @@ function sv_pagecache_eligible() {
 	if ( defined( 'DOING_CRON' ) || defined( 'DOING_AJAX' ) || defined( 'REST_REQUEST' ) || defined( 'WP_CLI' ) ) { return false; }
 	$uri = $_SERVER['REQUEST_URI'] ?? '/';
 	$path = parse_url( $uri, PHP_URL_PATH ) ?: '/';
-	$excluded_prefixes = array( '/wp-admin', '/wp-login.php', '/wp-json', '/login', '/register', '/dashboard', '/settings', '/learn', '/cart', '/checkout', '/my-account', '/izuchrisa', '/teach', '/instructors/apply', '/certificate', '/tools/resume-builder' ); // resume-builder: auth-gated tool; bot OG render must never be page-cached for humans. // /certificate: rate-limited + noindex (A-10), never page-cached.
+	$excluded_prefixes = array( '/wp-admin', '/wp-login.php', '/wp-json', '/login', '/register', '/dashboard', '/settings', '/learn', '/cart', '/checkout', '/my-account', '/izuchrisa', '/teach', '/instructors/apply', '/certificate', '/tools/resume-builder', '/tools/portfolio-builder', '/portfolio/', '/partner-showcase/' ); // portfolio: nonce + publish/unpublish/delete/takedown must take effect at once and views must count (QA 2026-12-25). // resume-builder: auth-gated tool; bot OG render must never be page-cached for humans. // /certificate: rate-limited + noindex (A-10), never page-cached.
 	foreach ( $excluded_prefixes as $p ) { if ( 0 === strpos( $path, $p ) ) { return false; } }
 	// Query args: allow only tracking params (stripped from cache key).
 	$q = array();
@@ -45,11 +45,20 @@ function sv_pagecache_currency() {
 	return 'USD';
 }
 
+
+function sv_pagecache_consent_bucket() {
+	$a = $_COOKIE['sv_consent'] ?? '';
+	$m = $_COOKIE['sv_consent_mkt'] ?? '';
+	$a = ( '1' === $a || '0' === $a ) ? $a : 'n';
+	$m = ( '1' === $m || '0' === $m ) ? $m : 'n';
+	return 'c' . $a . $m;
+}
+
 function sv_pagecache_file() {
 	$path = parse_url( $_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH ) ?: '/';
 	$host = preg_replace( '/[^a-z0-9.\\-]/i', '', $_SERVER['HTTP_HOST'] ?? 'site' );
 	$dir = WP_CONTENT_DIR . '/cache/sv-page/' . $host;
-	return array( $dir, $dir . '/' . md5( $path . '|' . sv_pagecache_currency() ) . '.html' );
+	return array( $dir, $dir . '/' . md5( $path . '|' . sv_pagecache_currency() . '|' . sv_pagecache_consent_bucket() ) . '.html' );
 }
 
 if ( sv_pagecache_eligible() ) {

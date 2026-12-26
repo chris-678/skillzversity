@@ -187,10 +187,17 @@ function svtheme_logo_mark( $class = 'brand-mark' ) {
 
 /** Official logo lockup (Chris's exact brand files — never typeset the wordmark). */
 function svtheme_lockup( $variant = 'light', $class = 'brand-lockup-img' ) {
-	$file = 'dark' === $variant ? 'logo-lockup-dark.png' : 'logo-lockup-light.png';
+	// 520px WebP lockups (about 25KB) replace the 1295-1569px PNGs (160-197KB);
+	// displayed at most 260px wide, so 520px stays sharp on retina screens.
+	$file = 'dark' === $variant ? 'logo-lockup-dark.webp' : 'logo-lockup-light.webp';
 	$src  = get_template_directory_uri() . '/assets/img/' . $file;
+	$auto = 'auto' === $variant;
+	if ( $auto ) {
+		$src = get_template_directory_uri() . '/assets/img/logo-lockup-light.webp';
+	}
 	?>
-<img class="<?php echo esc_attr( $class ); ?>" src="<?php echo esc_url( $src ); ?>" alt="<?php esc_attr_e( 'Skillzversity', 'skillzversity-theme' ); ?>" width="220" height="80" decoding="async">
+<img class="<?php echo esc_attr( $class ); ?>" src="<?php echo esc_url( $src ); ?>"<?php if ( $auto ) : ?> data-logo-auto data-logo-light="<?php echo esc_url( get_template_directory_uri() . '/assets/img/logo-lockup-light.webp' ); ?>" data-logo-dark="<?php echo esc_url( get_template_directory_uri() . '/assets/img/logo-lockup-dark.webp' ); ?>" fetchpriority="high"<?php else : ?> loading="lazy"<?php endif; ?> alt="<?php esc_attr_e( 'Skillzversity', 'skillzversity-theme' ); ?>" width="220" height="80" decoding="async">
+	<?php if ( $auto ) : ?><script>(function(){var i=document.currentScript.previousElementSibling;if(i&&document.documentElement.getAttribute('data-theme')==='dark'){i.src=i.getAttribute('data-logo-dark');}})();</script><?php endif; ?>
 	<?php
 }
 
@@ -203,8 +210,8 @@ function svtheme_brand( $variant = 'auto' ) {
 	<?php elseif ( 'light' === $variant ) : ?>
 		<?php svtheme_lockup( 'light' ); ?>
 	<?php else : ?>
-		<?php svtheme_lockup( 'light', 'brand-lockup-img brand-lockup-img--light' ); ?>
-		<?php svtheme_lockup( 'dark', 'brand-lockup-img brand-lockup-img--dark' ); ?>
+		<?php // One img only: the dark variant loads only for dark-mode visitors. ?>
+		<?php svtheme_lockup( 'auto', 'brand-lockup-img' ); ?>
 	<?php endif; ?>
 </a>
 	<?php
@@ -536,9 +543,9 @@ function svtheme_course_card( $course_id ) {
 	}
 	?>
 <article class="course-card" data-title="<?php echo esc_attr( mb_strtolower( get_the_title( $course_id ) ) ); ?>" data-category="<?php echo esc_attr( implode( ' ', $cat_slugs ) ); ?>">
-	<a class="course-thumb" href="<?php echo esc_url( get_permalink( $course_id ) ); ?>" aria-hidden="true" tabindex="-1">
+	<a class="course-thumb" href="<?php echo esc_url( get_permalink( $course_id ) ); ?>" aria-label="<?php echo esc_attr( sprintf( __( 'View course: %s', 'skillzversity-theme' ), get_the_title( $course_id ) ) ); ?>">
 		<?php if ( has_post_thumbnail( $course_id ) ) : ?>
-			<?php echo get_the_post_thumbnail( $course_id, 'sv-card', array( 'loading' => 'lazy', 'decoding' => 'async', 'alt' => '' ) ); ?>
+			<?php echo get_the_post_thumbnail( $course_id, 'sv-card', array( 'loading' => 'lazy', 'decoding' => 'async', 'alt' => sprintf( __( '%s course cover', 'skillzversity-theme' ), get_the_title( $course_id ) ) ) ); ?>
 		<?php else : ?>
 			<span class="course-thumb-fallback"><?php echo esc_html( svtheme_initials( get_the_title( $course_id ) ) ); ?></span>
 		<?php endif; ?>
@@ -1058,3 +1065,87 @@ add_action('template_redirect', function () {
         exit;
     }
 });
+
+/* ---------------------------------------------------------------
+ * Career Tools hub QA fixes (2026-12-24)
+ * ------------------------------------------------------------- */
+/** Login page title without WordPress branding (HUB-14). */
+add_filter( 'login_title', static function ( $title ) {
+	return str_replace( array( ' — WordPress', ' &#8212; WordPress', ' &mdash; WordPress' ), '', (string) $title );
+} );
+
+/**
+ * Canonical URL hygiene (HUB-4, HUB-12, HUB-13):
+ * - http requests redirect to https (Cloudflare-aware).
+ * - Uppercase paths redirect to the lowercase canonical.
+ * - /tools/ is the parent slug for the tool pages; the hub itself
+ *   lives at /career-tools/, so the bare /tools/ redirects there.
+ * - The old /privacy-policy-2/ redirects to /privacy-policy/.
+ */
+add_action( 'template_redirect', static function () {
+	if ( is_admin() || wp_doing_ajax() || wp_doing_cron() ) {
+		return;
+	}
+	$uri  = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '/'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- path only, sanitised below.
+	$path = (string) parse_url( $uri, PHP_URL_PATH );
+	$query = (string) parse_url( $uri, PHP_URL_QUERY );
+	$suffix = '' !== $query ? '?' . $query : '';
+
+	$proto = '';
+	if ( ! empty( $_SERVER['HTTP_CF_VISITOR'] ) ) {
+		$cf = json_decode( (string) wp_unslash( $_SERVER['HTTP_CF_VISITOR'] ), true ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$proto = isset( $cf['scheme'] ) ? (string) $cf['scheme'] : '';
+	}
+	if ( '' === $proto && ! empty( $_SERVER['HTTP_X_FORWARDED_PROTO'] ) ) {
+		$proto = strtolower( trim( explode( ',', (string) wp_unslash( $_SERVER['HTTP_X_FORWARDED_PROTO'] ) )[0] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+	}
+	$is_https = is_ssl() || 'https' === $proto;
+	$host = isset( $_SERVER['HTTP_HOST'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) ) : 'skillzversity.com';
+
+	$target_path = $path;
+	if ( '/tools/' === $path || '/tools' === $path ) {
+		$target_path = '/career-tools/';
+	} elseif ( '/privacy-policy-2/' === $path || '/privacy-policy-2' === $path ) {
+		$target_path = '/privacy-policy/';
+	} elseif ( preg_match( '/[A-Z]/', $path )
+		&& ! preg_match( '#^/(wp-admin|wp-content|wp-includes|wp-json)/#', $path )
+		&& ! preg_match( '/\.[a-zA-Z0-9]{2,5}$/', $path ) ) {
+		$target_path = strtolower( $path );
+	}
+
+	if ( ! $is_https || $target_path !== $path ) {
+		wp_redirect( 'https://' . $host . $target_path . $suffix, 301 ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- same-host canonical redirect.
+		exit;
+	}
+}, 1 );
+
+/**
+ * Hub and privacy pages carry no cart interaction: drop WooCommerce
+ * storefront assets there (HUB-16). Shop, cart, checkout, course and
+ * tool pages keep everything.
+ */
+add_action( 'wp_print_footer_scripts', static function () {
+	if ( is_page( array( 'career-tools', 'privacy-policy', 'privacy-policy-2' ) ) ) {
+		wp_dequeue_script( 'sourcebuster' );
+		wp_dequeue_script( 'wc-order-attribution' );
+	}
+}, 1 );
+add_action( 'wp_enqueue_scripts', static function () {
+	if ( ! is_page( array( 'career-tools', 'privacy-policy', 'privacy-policy-2' ) ) ) {
+		return;
+	}
+	foreach ( array( 'woocommerce-layout', 'woocommerce-smallscreen', 'woocommerce-general', 'wc-blocks-style' ) as $handle ) {
+		wp_dequeue_style( $handle );
+	}
+	foreach ( array( 'wc-add-to-cart', 'woocommerce', 'jquery-blockui', 'js-cookie', 'sourcebuster', 'wc-sourcebuster', 'wc-order-attribution' ) as $handle ) {
+		wp_dequeue_script( $handle );
+	}
+}, 999 );
+
+/** Hub cards use real headings inside links; wpautop would split them (HUB-11). */
+add_filter( 'the_content', static function ( $content ) {
+	if ( is_page( array( 'career-tools', 'tools' ) ) ) {
+		remove_filter( 'the_content', 'wpautop' );
+	}
+	return $content;
+}, 9 );

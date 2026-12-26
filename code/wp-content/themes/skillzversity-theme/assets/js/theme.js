@@ -123,8 +123,29 @@
 		el.addEventListener('click', function () { setDrawer(false); });
 	});
 	document.addEventListener('keydown', function (e) {
-		if (e.key === 'Escape' && document.body.classList.contains('drawer-open')) {
+		if (!document.body.classList.contains('drawer-open')) { return; }
+		if (e.key === 'Escape') {
 			setDrawer(false);
+			return;
+		}
+		/* Focus trap: keep Tab inside the open drawer. */
+		if (e.key === 'Tab' && drawer) {
+			var focusable = Array.prototype.slice.call(
+				drawer.querySelectorAll('a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])')
+			).filter(function (el) { return el.offsetParent !== null || el === document.activeElement; });
+			if (!focusable.length) { return; }
+			var first = focusable[0];
+			var last = focusable[focusable.length - 1];
+			if (e.shiftKey && document.activeElement === first) {
+				e.preventDefault();
+				last.focus();
+			} else if (!e.shiftKey && document.activeElement === last) {
+				e.preventDefault();
+				first.focus();
+			} else if (!drawer.contains(document.activeElement)) {
+				e.preventDefault();
+				first.focus();
+			}
 		}
 	});
 	if (drawer) {
@@ -381,4 +402,29 @@
 	document.querySelectorAll('.drawer .menu-item-has-children').forEach(function (item) {
 		addToggle(item, 'Toggle submenu');
 	});
+})();
+
+/* ---------- Hub QA fixes (2026-12-24) ---------- */
+(function () {
+	'use strict';
+	/* Chat input: give it a real label, not placeholder only (HUB-15). */
+	function labelChatInput() {
+		document.querySelectorAll('.sv-chat-input, .sv-chat-panel input[type="text"], .sv-chat-panel textarea').forEach(function (input) {
+			if (!input.getAttribute('aria-label') && !input.id) {
+				input.setAttribute('aria-label', 'Ask Skillzversity a question');
+			}
+		});
+	}
+	labelChatInput();
+	setTimeout(labelChatInput, 1500);
+
+	/* Courses category filters: collapsed behind a toggle on phones (HUB-8). */
+	var toggle = document.querySelector('[data-filter-toggle]');
+	var pills = document.getElementById('sv-category-filters');
+	if (toggle && pills) {
+		toggle.addEventListener('click', function () {
+			var open = pills.classList.toggle('open');
+			toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+		});
+	}
 })();
