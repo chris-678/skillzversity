@@ -31,5 +31,5 @@ echo "== Queue =="
 /usr/sbin/exim -bpc
 } > $OUT 2>&1
 # Email summary via Brevo route (sender info@)
-printf "From: Skillzversity Mail Monitor <info@skillzversity.com>\nTo: info@skillzversity.com\nSubject: Direct mail report %s\n\n%s\n" "$DAY" "$(cat $OUT)" | /usr/sbin/sendmail -f info@skillzversity.com info@skillzversity.com
+printf "From: Skillzversity Mail Monitor <info@skillzversity.com>\nTo: postmaster@skillzversity.com\nSubject: Direct mail report %s\n\n%s\n" "$DAY" "$(cat $OUT)" | /usr/sbin/sendmail -f info@skillzversity.com postmaster@skillzversity.com
 echo "report written: $OUT"
