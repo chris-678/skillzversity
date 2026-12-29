@@ -212,6 +212,9 @@ class MainActivity : Activity() {
     private var callTimerView: TextView? = null
     private var callCaptionView: TextView? = null
     private var callFaceView: ImageView? = null
+    private var callSpeaking = false
+    private var listenRetries = 0
+    private var speechSeq = 0
     private var approvalBadge = 0
     private var updateInfo: JSONObject? = null
     private var updateCheckedAt = 0L
@@ -1425,7 +1428,7 @@ class MainActivity : Activity() {
             setPadding(dp(24), dp(48), dp(24), dp(110)) }
         col.addView(tv("Amara", 32f, TEXT, true).apply { gravity = Gravity.CENTER })
         col.addView(tv("Elite Sales and Market Research", 15f, MUTED).apply { gravity = Gravity.CENTER })
-        callStatusView = tv("Tap Talk and speak. I am listening, Chris.", 16f, GREEN).apply {
+        callStatusView = tv("Connecting... just speak, Chris.", 16f, GREEN).apply {
             gravity = Gravity.CENTER; setPadding(0, dp(14), 0, 0) }
         col.addView(callStatusView)
         callTimerView = tv("00:00", 15f, MUTED).apply { gravity = Gravity.CENTER }
@@ -1456,10 +1459,10 @@ class MainActivity : Activity() {
             callMuted = !callMuted
             muteBtn.text = if (callMuted) "Unmute" else "Mute"
             muteBtn.background = bg(if (callMuted) RED else CARD2, 14)
-            if (callMuted) recognizer?.stopListening()
-            setCallStatus(if (callMuted) "Muted" else "Listening... speak now")
+            if (callMuted) recognizer?.stopListening() else if (!callSpeaking) listenOnce()
+            setCallStatus(if (callMuted) "Muted" else "Listening... just speak")
         }
-        val talkBtn = btn("Talk", BLUE) { listenOnce() }
+        val talkBtn = btn("Talk / Interrupt", BLUE) { listenOnce() }
         val endBtn = btn("End call", RED) { endCall() }
         listOf(muteBtn, talkBtn, endBtn).forEach {
             it.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
@@ -1481,13 +1484,17 @@ class MainActivity : Activity() {
         }
         ui.post(tick)
         shell(frame, "call")
+        // Hands-free: she greets briefly, then listening starts by itself.
+        ui.postDelayed({ if (callActive && screen == "call" && !callMuted)
+            speakNatural("Hi Chris, I am here. What are we moving today?") }, 350)
     }
     private fun setCallStatus(s: String) { callStatusView?.text = s }
     private fun caption(who: String, text: String) {
         callCaptionView?.text = "$who: $text"
     }
     private fun endCall() {
-        callActive = false; recognizer?.stopListening(); player?.stop()
+        callActive = false; callSpeaking = false; speechSeq++
+        recognizer?.stopListening(); player?.stop()
         tts?.stop(); showHome()
     }
     private fun listenOnce() {
@@ -1496,7 +1503,9 @@ class MainActivity : Activity() {
             setCallStatus("Voice recognition not available on this phone. Use Chat instead.")
             return
         }
-        player?.stop(); tts?.stop()
+        speechSeq++; callSpeaking = false
+        try { player?.stop() } catch (e: Exception) { }
+        tts?.stop()
         recognizer?.destroy()
         recognizer = SpeechRecognizer.createSpeechRecognizer(this)
         recognizer?.setRecognitionListener(object : RecognitionListener {
@@ -1506,11 +1515,24 @@ class MainActivity : Activity() {
             override fun onBufferReceived(b: ByteArray?) {}
             override fun onEndOfSpeech() { setCallStatus("Thinking...") }
             override fun onError(e: Int) {
-                if (callActive) setCallStatus("Did not catch that. Tap Talk and try again.") }
+                if (!callActive || callMuted || callSpeaking) return
+                // Silence/no-match is normal in a call: keep listening, do not
+                // make Chris tap Talk again. Only surface hard mic errors.
+                if (e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ||
+                    e == SpeechRecognizer.ERROR_AUDIO) {
+                    setCallStatus("Microphone unavailable. Allow microphone permission.")
+                } else if (listenRetries < 40) {
+                    listenRetries++
+                    setCallStatus("Listening... just speak")
+                    ui.postDelayed({ if (callActive && !callMuted && !callSpeaking) listenOnce() }, 350)
+                } else setCallStatus("Still listening... speak when ready")
+            }
             override fun onResults(results: Bundle?) {
                 val texts = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                 val said = texts?.firstOrNull()?.trim().orEmpty()
-                if (said.isEmpty()) { setCallStatus("Did not catch that. Tap Talk again."); return }
+                if (said.isEmpty()) {
+                    ui.postDelayed({ if (callActive && !callMuted) listenOnce() }, 300); return }
+                listenRetries = 0
                 caption("You", said)
                 setCallStatus("Amara is thinking...")
                 sendChat(said, mode = "call") { reply ->
@@ -1529,47 +1551,87 @@ class MainActivity : Activity() {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+            // Give Chris room to think mid-sentence instead of cutting him off.
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2200L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1600L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 6000L)
         }
         try { recognizer?.startListening(intent) }
         catch (e: Exception) { setCallStatus("Microphone unavailable. Allow microphone permission.") }
     }
+    // Chunked voice: split into sentences, fetch/play first chunk fast while
+    // the next chunk downloads, playback at 1.10x for a normal brisk pace.
     private fun speakNatural(text: String) {
+        val seq = ++speechSeq
+        callSpeaking = true
         setCallStatus("Amara is speaking... tap Talk to interrupt")
         callFaceView?.animate()?.scaleX(1.04f)?.scaleY(1.04f)?.setDuration(600)?.withEndAction {
             callFaceView?.animate()?.scaleX(1f)?.scaleY(1f)?.setDuration(600)?.start()
         }?.start()
+        val chunks = text.replace("\n", " ")
+            .split(Regex("(?<=[.!?])\\s+")).map { it.trim() }.filter { it.isNotEmpty() }
+            .ifEmpty { listOf(text) }
         thread {
-            var played = false
-            try {
-                val r = http("POST", "/agents/tts.php?sv_internal=1",
-                    JSONObject().put("text", text.take(900)), wantBytes = true)
-                if (r.code == 200 && r.bytes != null && r.bytes.size > 1000) {
-                    val f = File(cacheDir, "amara_voice.wav")
-                    f.writeBytes(r.bytes)
+            var nextBytes: ByteArray? = fetchTts(chunks[0])
+            for (i in chunks.indices) {
+                if (seq != speechSeq || !callActive) return@thread
+                val bytes = nextBytes
+                // Prefetch the following sentence while this one plays.
+                val prefetch = if (i + 1 < chunks.size) {
+                    var b: ByteArray? = null
+                    val t = thread { b = fetchTts(chunks[i + 1]) }
+                    Pair(t, { b })
+                } else null
+                if (bytes == null || bytes.size <= 1000) {
+                    ui.post { if (seq == speechSeq) fallbackSpeak(chunks[i], seq, last = i == chunks.lastIndex) }
+                    // fallback is fire-and-forget; wait roughly by length
+                    Thread.sleep((chunks[i].length * 55L).coerceIn(1200, 6000))
+                } else {
+                    val f = File(cacheDir, "amara_voice_$i.wav"); f.writeBytes(bytes)
+                    val done = java.util.concurrent.CountDownLatch(1)
                     ui.post {
+                        if (seq != speechSeq) { done.countDown(); return@post }
                         try {
                             player?.release()
                             player = MediaPlayer().apply {
                                 setDataSource(f.absolutePath); prepare()
-                                setOnCompletionListener {
-                                    if (callActive && !callMuted) {
-                                        setCallStatus("Listening... speak now"); listenOnce() }
-                                }
+                                try { playbackParams = playbackParams.setSpeed(1.10f) }
+                                catch (e: Exception) { }
+                                setOnCompletionListener { done.countDown() }
+                                setOnErrorListener { _, _, _ -> done.countDown(); true }
                                 start()
                             }
-                        } catch (e: Exception) { fallbackSpeak(text) }
+                        } catch (e: Exception) { done.countDown() }
                     }
-                    played = true
+                    done.await(30, java.util.concurrent.TimeUnit.SECONDS)
                 }
-            } catch (e: Exception) { }
-            if (!played) ui.post { fallbackSpeak(text) }
+                if (prefetch != null) { prefetch.first.join(20000); nextBytes = prefetch.second() }
+            }
+            ui.post {
+                if (seq == speechSeq && callActive && !callMuted) {
+                    callSpeaking = false
+                    setCallStatus("Listening... just speak"); listenOnce()
+                }
+            }
         }
     }
-    private fun fallbackSpeak(text: String) {
-        setCallStatus("Natural voice unavailable, using phone voice...")
-        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "amara")
-        ui.postDelayed({
-            if (callActive && !callMuted) { setCallStatus("Listening... speak now"); listenOnce() }
-        }, 4000)
+    private fun fetchTts(chunk: String): ByteArray? {
+        return try {
+            val r = http("POST", "/agents/tts.php?sv_internal=1",
+                JSONObject().put("text", chunk.take(600)), wantBytes = true)
+            if (r.code == 200) r.bytes else null
+        } catch (e: Exception) { null }
     }
+    private fun fallbackSpeak(text: String, seq: Int = speechSeq, last: Boolean = true) {
+        if (seq != speechSeq) return
+        tts?.setSpeechRate(1.15f); tts?.setPitch(1.0f)
+        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "amara")
+        if (last) ui.postDelayed({
+            if (seq == speechSeq && callActive && !callMuted) {
+                callSpeaking = false
+                setCallStatus("Listening... just speak"); listenOnce() }
+        }, (text.length * 55L).coerceIn(1500, 7000))
+    }
+
 }

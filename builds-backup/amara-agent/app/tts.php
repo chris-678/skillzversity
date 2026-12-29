@@ -8,15 +8,15 @@ $in=json_decode(file_get_contents("php://input"),true);
 $text=trim((string)($in["text"]??""));
 $text=preg_replace('/[*#_`>]/','',$text);
 if($text===""){http_response_code(400);exit;}
-if(strlen($text)>900)$text=substr($text,0,900);
+if(strlen($text)>600)$text=substr($text,0,600);
 $key=trim(file_get_contents($keyfile));
-$prompt="Say this calmly, collected and confident, like a seasoned sales guru on a phone call. Unhurried pace, assured and warm, low hype, short natural pauses between sentences, gentle authority, never robotic, never rushed: ".$text;
+$prompt="Say this at a normal brisk conversational pace, about 165 words per minute, like a confident sales professional on a live phone call. Calm, warm and assured, brief pauses only, no drawling, no slow dramatic delivery, never robotic: ".$text;
 $payload=json_encode(["contents"=>[["parts"=>[["text"=>$prompt]]]],"generationConfig"=>["responseModalities"=>["AUDIO"],"speechConfig"=>["voiceConfig"=>["prebuiltVoiceConfig"=>["voiceName"=>"Aoede"]]]]]);
 $models=["gemini-3.1-flash-tts-preview","gemini-2.5-flash-preview-tts"];
 $pcm=null;$rate=24000;$last=0;
 foreach($models as $model){
  $ch=curl_init("https://generativelanguage.googleapis.com/v1beta/models/".$model.":generateContent");
- curl_setopt_array($ch,[CURLOPT_RETURNTRANSFER=>1,CURLOPT_POST=>1,CURLOPT_POSTFIELDS=>$payload,CURLOPT_HTTPHEADER=>["Content-Type: application/json","x-goog-api-key: ".$key],CURLOPT_TIMEOUT=>40]);
+ curl_setopt_array($ch,[CURLOPT_RETURNTRANSFER=>1,CURLOPT_POST=>1,CURLOPT_POSTFIELDS=>$payload,CURLOPT_HTTPHEADER=>["Content-Type: application/json","x-goog-api-key: ".$key],CURLOPT_CONNECTTIMEOUT=>5,CURLOPT_TIMEOUT=>25]);
  $out=curl_exec($ch);$last=curl_getinfo($ch,CURLINFO_HTTP_CODE);curl_close($ch);
  $d=json_decode($out,true);
  $part=$d["candidates"][0]["content"]["parts"][0]??null;

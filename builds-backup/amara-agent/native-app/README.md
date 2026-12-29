@@ -125,3 +125,19 @@ morning brief / critical.
 - versionCode 6, same signing key, published to private store.
   Proof renders: renders/07-chat-image.png, proof-excel-flyer.png,
   proof-traffic-chart.png (actual API-generated images).
+
+## v1.3.1 Smooth call (2026-12-29)
+- Chris: call not smooth, she speaks very slowly, "Did not catch that".
+- Root causes: TTS prompt said "unhurried pace" (measured 125 wpm), whole-reply
+  TTS generation before any audio, call replies pulled heavy research, and
+  recognition gave up on first silence/no-match requiring Talk tap each turn.
+- Fix: brisk 165 wpm TTS prompt + 1.10x playback (measured chunk pace about
+  165 wpm effective), sentence-chunked TTS with next-chunk prefetch (first
+  chunk ready 2.6s vs 4.9s whole reply in test), call replies 1-2 sentences
+  max 45 words, lighter MCP in call mode, no public-source fetch on calls.
+- Hands-free: brief greeting then continuous listening auto-starts, silence/
+  no-match auto-restarts listening, longer mid-sentence silence tolerance,
+  Talk/Interrupt barge-in stops her voice and listens, captions toggle kept.
+- versionCode 7, same signing key, published to private store.
+- Honest limit: free-tier Gemini TTS still needs about 2-3s to generate the
+  first sentence; chunking hides the rest, it cannot remove that first wait.
