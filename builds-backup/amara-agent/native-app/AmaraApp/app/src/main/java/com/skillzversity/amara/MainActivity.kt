@@ -15,9 +15,11 @@ import android.content.Context
 import android.content.Intent
 import android.database.Cursor
 import android.os.ParcelFileDescriptor
+import android.provider.MediaStore
 import android.provider.Settings
 import android.net.Uri
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
@@ -144,6 +146,20 @@ class UpdateReceiver : BroadcastReceiver() {
     } catch (e: Exception) { null }
 }
 
+class ImageProvider : ContentProvider() {
+    override fun onCreate() = true
+    override fun query(u: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?): Cursor? = null
+    override fun getType(u: Uri) = if ((u.lastPathSegment ?: "").endsWith(".jpg")) "image/jpeg" else "image/png"
+    override fun insert(u: Uri, v: ContentValues?) = null
+    override fun delete(u: Uri, s: String?, a: Array<out String>?) = 0
+    override fun update(u: Uri, v: ContentValues?, s: String?, a: Array<out String>?) = 0
+    override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
+        val name = File(uri.lastPathSegment ?: "").name
+        return ParcelFileDescriptor.open(File(context!!.cacheDir, "images/$name"),
+            ParcelFileDescriptor.MODE_READ_ONLY)
+    }
+}
+
 fun scheduleUpdateChecks(context: Context) {
     try {
         val am = context.getSystemService(AlarmManager::class.java)
@@ -179,7 +195,7 @@ class MainActivity : Activity() {
     private var analytics: JSONObject? = null
     private var feed: JSONObject? = null
     private var panel: JSONObject? = null
-    private data class ChatMsg(val who: String, val text: String, val at: Long = System.currentTimeMillis())
+    private data class ChatMsg(val who: String, val text: String, val at: Long = System.currentTimeMillis(), val imageB64: String? = null, val imageName: String? = null)
     private val chatLog = mutableListOf<ChatMsg>()
     private var chatTyping = false
     private var chatDraft = ""
@@ -240,8 +256,8 @@ class MainActivity : Activity() {
         val conn = URL(BASE + path).openConnection() as HttpURLConnection
         conn.requestMethod = method
         conn.instanceFollowRedirects = false
-        conn.connectTimeout = 20000; conn.readTimeout = 60000
-        conn.setRequestProperty("User-Agent", "AmaraNative/1.2.2 Android")
+        conn.connectTimeout = 20000; conn.readTimeout = 240000
+        conn.setRequestProperty("User-Agent", "AmaraNative/1.3.0 Android")
         cookie?.let { conn.setRequestProperty("Cookie", it) }
         if (json != null) {
             conn.doOutput = true
@@ -883,7 +899,24 @@ class MainActivity : Activity() {
                 setPadding(dp(13), dp(9), dp(13), dp(6))
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT) }
-            bubble.addView(tv(m.text, 15f, TEXT).apply {
+            if (m.imageB64 != null) {
+                try {
+                    val bytes = Base64.decode(m.imageB64, Base64.DEFAULT)
+                    val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                    if (bmp != null) {
+                        val w = maxBubble - dp(26)
+                        val h = (w.toFloat() * bmp.height / bmp.width).toInt()
+                            .coerceIn(dp(120), dp(420))
+                        bubble.addView(ImageView(this).apply {
+                            setImageBitmap(bmp); scaleType = ImageView.ScaleType.CENTER_CROP
+                            layoutParams = LinearLayout.LayoutParams(w, h)
+                                .apply { setMargins(0, 0, 0, dp(8)) }
+                            setOnClickListener { showImageViewer(m) }
+                        })
+                    }
+                } catch (e: Exception) { }
+            }
+            if (m.text.isNotBlank()) bubble.addView(tv(m.text, 15f, TEXT).apply {
                 maxWidth = maxBubble; setLineSpacing(0f, 1.22f) })
             bubble.addView(tv(timeLabel(m.at) + if (mine) "  ✓✓" else "", 10f,
                 if (mine) Color.parseColor("#BFDBFE") else MUTED).apply {
@@ -921,7 +954,9 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL; setPadding(dp(12), dp(6), dp(12), dp(2)) }
         listOf("Today's report" to "Give me today's report",
                "Market research" to "Do elite market research: compare our Excel and Power BI pricing and positioning, use live pipeline numbers, cite sources, and propose one experiment",
-               "Hot leads" to "Show me hot leads").forEach { (label, q) ->
+               "Hot leads" to "Show me hot leads",
+               "Excel flyer" to "Make me a flyer for the Excel course",
+               "Traffic chart" to "Send me a chart of our traffic").forEach { (label, q) ->
             chips.addView(tv(label, 13f, Color.parseColor("#BFDBFE"), true).apply {
                 background = bg(Color.parseColor("#12294A"), 16)
                 setPadding(dp(14), dp(8), dp(14), dp(8))
@@ -942,7 +977,12 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER; background = bg(Color.parseColor("#12294A"), 22)
             layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
             setOnClickListener {
-                toast("Attach: send Amara a message describing the file or screenshot, or use Chat in the Agents web app for image review.")
+                try {
+                    val pick = Intent(Intent.ACTION_GET_CONTENT).apply {
+                        type = "image/*"; addCategory(Intent.CATEGORY_OPENABLE) }
+                    @Suppress("DEPRECATION") startActivityForResult(
+                        Intent.createChooser(pick, "Send image to Amara"), 43)
+                } catch (e: Exception) { toast("No image picker available on this phone.") }
             } })
         val input = EditText(this).apply {
             hint = "Message Amara"; setTextColor(TEXT); setHintTextColor(MUTED)
@@ -1004,6 +1044,32 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 43 && resultCode == RESULT_OK) {
+            val uri = data?.data
+            if (uri != null && !chatTyping) {
+                thread {
+                    try {
+                        val bmp = contentResolver.openInputStream(uri)?.use {
+                            BitmapFactory.decodeStream(it) } ?: throw Exception("unreadable")
+                        val scale = minOf(1f, 1280f / maxOf(bmp.width, bmp.height))
+                        val scaled = if (scale < 1f) Bitmap.createScaledBitmap(bmp,
+                            (bmp.width * scale).toInt(), (bmp.height * scale).toInt(), true) else bmp
+                        val baos = ByteArrayOutputStream()
+                        scaled.compress(Bitmap.CompressFormat.JPEG, 85, baos)
+                        val b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
+                        ui.post {
+                            val t = chatDraft.trim().ifBlank {
+                                "Review this image for Skillzversity sales: headline, price clarity, proof, call to action, errors, fix." }
+                            chatDraft = ""
+                            sendChat(t, imageB64 = b64, imageMime = "image/jpeg",
+                                imageName = "chris-image.jpg")
+                        }
+                    } catch (e: Exception) {
+                        ui.post { toast("That image could not be read. Try a JPG or PNG.") }
+                    }
+                }
+            }
+        }
         if (requestCode == 42 && resultCode == RESULT_OK) {
             val said = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
                 ?.firstOrNull()?.trim().orEmpty()
@@ -1014,24 +1080,82 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun sendChat(text: String, mode: String = "chat", cb: ((String) -> Unit)? = null) {
-        chatLog.add(ChatMsg("you", text))
+    private fun sendChat(text: String, mode: String = "chat", imageB64: String? = null, imageMime: String = "image/jpeg", imageName: String? = null, cb: ((String) -> Unit)? = null) {
+        chatLog.add(ChatMsg("you", text, imageB64 = imageB64, imageName = imageName))
         if (mode == "chat") { chatTyping = true; showChat() }
         val hist = JSONArray()
         chatLog.dropLast(1).takeLast(8).forEach {
             hist.put(JSONObject().put("who", it.who).put("text", it.text)) }
-        api("/agents/chat.php?sv_internal=1",
-            JSONObject().put("message", text).put("history", hist).put("mode", mode)) { code, obj ->
+        val payload = JSONObject().put("message", text).put("history", hist).put("mode", mode)
+        if (imageB64 != null) payload.put("image",
+            JSONObject().put("mime", imageMime).put("data", imageB64))
+        api("/agents/chat.php?sv_internal=1", payload) { code, obj ->
             val reply = obj?.optString("reply")?.takeIf { it.isNotBlank() }
                 ?: obj?.optString("error")?.takeIf { it.isNotBlank() }
                 ?: "I could not reach my brain just now (code $code). Try again in a moment."
-            chatLog.add(ChatMsg("agent", reply))
+            val img = obj?.optJSONObject("image")
+            chatLog.add(ChatMsg("agent", reply,
+                imageB64 = img?.optString("data")?.takeIf { it.isNotBlank() },
+                imageName = img?.optString("filename")?.takeIf { it.isNotBlank() }))
             if (mode == "chat") {
                 chatTyping = false
                 if (screen == "chat") showChat()
             }
             cb?.invoke(reply)
         }
+    }
+
+    // ---------- Image viewer: tap image, save, share ----------
+    private fun showImageViewer(m: ChatMsg) {
+        val b64 = m.imageB64 ?: return
+        val bytes = try { Base64.decode(b64, Base64.DEFAULT) } catch (e: Exception) { return }
+        val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return
+        val name = m.imageName ?: "amara-image.png"
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.BLACK)
+            setPadding(dp(14), dp(14), dp(14), dp(80)) }
+        page.addView(tv("‹ Back to chat", 16f, TEXT, true).apply {
+            setPadding(0, dp(6), 0, dp(10)); setOnClickListener { showChat() } })
+        page.addView(ImageView(this).apply {
+            setImageBitmap(bmp); scaleType = ImageView.ScaleType.FIT_CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) })
+        if (m.text.isNotBlank()) page.addView(tv(m.text.take(220), 13f, MUTED).apply {
+            setPadding(0, dp(10), 0, dp(10)) })
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        row.addView(btn("Save image", ORANGE) {
+            try {
+                val mime = if (name.endsWith(".jpg")) "image/jpeg" else "image/png"
+                val values = ContentValues().apply {
+                    put(MediaStore.Images.Media.DISPLAY_NAME, name)
+                    put(MediaStore.Images.Media.MIME_TYPE, mime)
+                    if (Build.VERSION.SDK_INT >= 29)
+                        put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Skillzversity")
+                }
+                val uri = contentResolver.insert(
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                    ?: throw Exception("no uri")
+                contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                toast("Saved to Pictures/Skillzversity")
+            } catch (e: Exception) { toast("Save failed. Use Share instead.") }
+        }.apply { layoutParams = LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(0, 0, dp(8), 0) } })
+        row.addView(btn("Share", BLUE) {
+            try {
+                val dir = File(cacheDir, "images").apply { mkdirs() }
+                val f = File(dir, name); f.writeBytes(bytes)
+                val uri = Uri.parse("content://com.skillzversity.amara.imageprovider/$name")
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = if (name.endsWith(".jpg")) "image/jpeg" else "image/png"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    putExtra(Intent.EXTRA_TEXT, m.text.take(300))
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                startActivity(Intent.createChooser(send, "Share image"))
+            } catch (e: Exception) { toast("Share failed on this phone.") }
+        }.apply { layoutParams = LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f) })
+        page.addView(row)
+        shell(page, "chat")
     }
 
     // ---------- Approvals: swipe-free one-thumb cards ----------

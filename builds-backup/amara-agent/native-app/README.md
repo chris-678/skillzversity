@@ -26,7 +26,7 @@ morning brief / critical.
 - Main Skillzversity site untouched: no server files changed by this build.
 
 ## Install on Chris's Android phone (direct install, no Play Store, US$0)
-1. Download `Amara-v1.0.0.apk` to the phone (link/file from the supervising assistant).
+1. Download `Amara-v1.0.0.apk` to the phone (link/file from Muse).
 2. Tap the file. Android will ask to allow installs from that app (Files/Chrome):
    allow it once — this is normal for direct installs outside Play Store.
 3. Tap Install, then Open. Amara's face appears on the home screen/app drawer.
@@ -104,3 +104,24 @@ morning brief / critical.
   is via Store app tap; feed notice added so current app shows it on Home.
   Every update after v1.2.1 is automatic-download + one-tap install.
 - Render: renders/06-update-banner.png (design render, no emulator).
+
+## v1.3.0 Images in chat + brain resilience (2026-12-29)
+- Chris screenshot: market-research prompt hit "Brain call failed (503)" and
+  report replies showed raw markdown (###, **). Fixed server chat.php:
+  primary model retries once, then fallback models (gemini-3.1-flash-lite,
+  gemini-2.5-flash-lite, gemini-flash-lite-latest, gemini-2.5-flash),
+  timeout 45s to 75s, graceful reply if all fail, plain-text system rule
+  plus server markdown stripper (no literal asterisks or hash headings).
+- Amara sends images: ask for a flyer, chart, poster or visual in chat.
+  Charts use live MCP numbers; flyers are branded navy/blue/orange with
+  exact course names/prices, generated server-side (GD) so text is exact.
+  Generic visuals try Gemini image first, GD flyer fallback (free-tier
+  image quota returned 429 in testing). Image returns in chat JSON and
+  renders as an image bubble; tap to view full screen, Save to
+  Pictures/Skillzversity, or Share.
+- Chris sends images: attach (+) opens the real image picker, image is
+  downscaled to 1280px JPEG and sent to chat.php vision; user bubble
+  shows the image. Chips added: Excel flyer, Traffic chart.
+- versionCode 6, same signing key, published to private store.
+  Proof renders: renders/07-chat-image.png, proof-excel-flyer.png,
+  proof-traffic-chart.png (actual API-generated images).
