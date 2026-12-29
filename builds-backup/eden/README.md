@@ -57,3 +57,31 @@ AI mentor who guides learning, resume, portfolio, job search and interview prep.
   "Admin preview" for admins only and is hidden for students (API mode null).
   Verified 390px phone render light/dark, admin/student, in
   verification-2026-12-29/ (screenshots local, not pushed as binaries).
+
+## v3 Career Studio + dashboard card, 2026-12-29 (Chris voice direction)
+- Eden herself takes up every career task. She never refers the student to a
+  separate tool as the way to get it done. Tap Resume / Portfolio / Job search
+  / Interview / LinkedIn with Eden (chat chips, Career Studio, or dashboard
+  card) and Eden leads a conversational intake: warm specific acknowledgement,
+  one focused question at a time, preview of what she will build from, then
+  Build it with Eden produces the result inside Eden, saved to
+  sv_eden_career, downloadable as text. Nothing published, sent or submitted
+  without the student explicit tap. Never auto-apply.
+- All Career Tools embedded in Eden as her workspace (same plugins, same
+  data, same entitlements): Resume Builder, Portfolio Builder, Job Tracker,
+  Career Agent, Interview Practice, LinkedIn Optimizer, one at a time via
+  /eden/?tool=resume|portfolio|jobs|agent|interview|linkedin#career.
+  Deep link ?start=resume etc auto-starts Eden intake.
+- Eden knows the student real career summary (saved resumes, portfolio
+  status, jobs tracked, interview sessions, LinkedIn reports, Eden results)
+  and real course progress / skill evidence in chat and generation.
+- Student dashboard card (mu-plugin sv-eden-dashboard.php, pilot/admin
+  gated): Eden greeting by name, proactive opening from real progress,
+  today next step, Talk / Voice / career entry buttons, lifted above
+  My courses. Non-pilot students see no card and Eden returns 403.
+- Pictorial proof: verification-2026-12-29/dashboard-phone-light.png,
+  dashboard-phone-dark.png, dashboard-desktop.png (synthetic pilot student,
+  real dashboard layout and data, since cleaned up).
+- NOT built yet, Chris said explore after this build: automatic very warm
+  welcome message from Eden when a student signs up (channel, timing,
+  opt-in to be chosen with Chris). No signup welcome sending is active.

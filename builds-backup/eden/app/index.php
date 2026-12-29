@@ -11,10 +11,16 @@ $pilot=get_user_meta($uid,"sv_eden_pilot",true)==="1";
 if(($cfg["pilot_only"]??true)&&!current_user_can("manage_options")&&!$pilot){
  http_response_code(403);echo "Eden is in opt-in pilot. Students get Eden after Chris approves expansion.";exit;}
 $nonce=wp_create_nonce("sv_eden");
+require_once __DIR__."/eden-career.php";
+$career_tools=eden_career_tools();
+$tool=sanitize_key($_GET["tool"]??"resume");
+if(!isset($career_tools[$tool]))$tool="resume";
+eden_career_enqueue($tool);
 ?>
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Eden, your Skillzversity mentor</title>
+<?php wp_print_styles(); ?>
 <style>
 :root{--bg:#071633;--card:#ffffff;--ink:#10204a;--muted:#52638c;--line:#d7e1ff;--soft:#eef3ff;--blue:#0B3DFF;--orange:#FF7A00;--top-bg:#ffffff;--top-ink:#10204a;--top-line:#b9c9f5}
 body.dark{--bg:#050b1d;--card:#0d1d42;--ink:#f2f6ff;--muted:#b9c7ea;--line:#2a3f74;--soft:#13295c;--top-bg:#13295c;--top-ink:#f2f6ff;--top-line:#7f9be0}
@@ -48,7 +54,14 @@ label{font-size:13px;color:var(--muted);display:block;margin:10px 0 5px}
 .top .ghost{background:var(--top-bg);color:var(--top-ink);border:1px solid var(--top-line);font-weight:600}
 .top a{text-decoration:none}
 .state{font-weight:700;text-transform:capitalize}
-@media(max-width:480px){h1{font-size:28px}.msg{max-width:94%}.primary{flex:1}}
+.career-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.career-tabs a{text-decoration:none}
+.career-tab{border:1px solid var(--line);background:var(--soft);color:var(--ink);padding:10px 15px;font-size:14px;min-height:44px;font-weight:600}
+.career-tab.active{background:linear-gradient(135deg,#0B3DFF,#0730b8);color:#fff;border-color:#0730b8}
+.workspace{background:#fff;color:#10204a;border:1px solid var(--line);border-radius:16px;padding:10px;margin-top:12px;overflow-x:auto}
+body.dark .workspace{background:#f7f9ff}
+.result{white-space:pre-wrap;background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:14px;line-height:1.6;font-size:14px;max-height:60vh;overflow:auto}
+@media(max-width:480px){h1{font-size:28px}.msg{max-width:94%}.primary{flex:1}.workspace{padding:4px}}
 </style></head><body><div class="wrap">
 <div class="top"><button class="ghost" id="theme" aria-label="Toggle light and dark theme">Light / dark</button>
 <span><button class="ghost" id="resume">Resume</button> <a href="https://skillzversity.com/my-learning/"><button class="ghost" aria-label="Close Eden and return to learning">Close</button></a></span></div>
@@ -75,9 +88,37 @@ label{font-size:13px;color:var(--muted);display:block;margin:10px 0 5px}
 <button class="chip" data-ask="What is my plan?">What is my plan?</button>
 <button class="chip" data-ask="Teach me pivot tables, which lesson?">Pivot tables</button>
 </div>
+<div class="chips" role="group" aria-label="Career tasks with Eden">
+<button class="chip" data-career="resume">Build my resume with Eden</button>
+<button class="chip" data-career="portfolio">Build my portfolio with Eden</button>
+<button class="chip" data-career="jobs">Job search with Eden</button>
+<button class="chip" data-career="interview">Interview prep with Eden</button>
+<button class="chip" data-career="linkedin">Improve my LinkedIn with Eden</button>
+</div>
 <div class="row"><input id="in" placeholder="Ask Eden…" autocomplete="off" aria-label="Message Eden">
 <button class="secondary" id="voice">Talk</button><button class="primary" id="send">Send</button></div>
 <p class="muted">Plain text, no asterisks. Eden never invents jobs, salaries, completion or outcomes. Practice feedback is not formal grading.</p></section>
+
+<section class="card" id="career" aria-labelledby="careerH"><h2 id="careerH">Career Studio, with Eden</h2>
+<p class="muted">I take up every career task myself, right here with you. Tap a task and I will lead: I ask the questions, we build it together, and your result stays here for your review. Nothing is published, sent or submitted without your explicit tap. You never apply through me, you review and submit every application yourself.</p>
+<p class="muted" id="careerSummary">Loading your career progress with me…</p>
+<div class="chips" role="group" aria-label="Start a career task with Eden">
+<button class="chip" data-career="resume">Resume with Eden</button>
+<button class="chip" data-career="portfolio">Portfolio with Eden</button>
+<button class="chip" data-career="jobs">Job search with Eden</button>
+<button class="chip" data-career="interview">Interview with Eden</button>
+<button class="chip" data-career="linkedin">LinkedIn with Eden</button>
+</div>
+<div id="careerResult"></div>
+<h2 style="margin-top:20px">My workspace with you: <?php echo esc_html($career_tools[$tool]["label"]); ?></h2>
+<p class="muted"><?php echo esc_html($career_tools[$tool]["eden_line"]); ?> This is the full working tool, inside Eden, using your same saved data.</p>
+<nav class="career-tabs" aria-label="Career workspace">
+<?php foreach($career_tools as $k=>$ct): ?>
+<a href="?tool=<?php echo esc_attr($k); ?>#career"><button type="button" class="career-tab<?php echo $k===$tool?" active":""; ?>"<?php echo $k===$tool?" aria-current=\"page\"":""; ?>><?php echo esc_html($ct["label"]); ?></button></a>
+<?php endforeach; ?>
+</nav>
+<div class="workspace"><?php echo do_shortcode($career_tools[$tool]["shortcode"]); ?></div>
+</section>
 
 <section class="card" aria-labelledby="practiceH"><h2 id="practiceH">Practice and skill evidence</h2>
 <p class="muted">Course completion and demonstrated competence are separate. Watching lessons keeps skill evidence unchecked until you attempt a task.</p>
@@ -119,7 +160,7 @@ label{font-size:13px;color:var(--muted);display:block;margin:10px 0 5px}
 </div>
 <script>
 const NONCE=<?php echo json_encode($nonce);?>, UID=<?php echo (int)$uid;?>;
-const $=id=>document.getElementById(id);let hist=[],tasks=[];
+const $=id=>document.getElementById(id);let hist=[],tasks=[],careerTool=null,careerReady=false;
 if(localStorage.getItem('eden-theme')==='dark')document.body.classList.add('dark');
 $('theme').onclick=()=>{document.body.classList.toggle('dark');localStorage.setItem('eden-theme',document.body.classList.contains('dark')?'dark':'light');};
 async function api(action,body){const r=await fetch('api.php?action='+action,{method:body?'POST':'GET',
@@ -138,11 +179,56 @@ async function load(){const d=await api('status');if(!d.ok){$('stats').innerHTML
  $('recap').textContent=d.weekly_recap;
  $('followups').innerHTML=d.followups_due.length?'<p class="muted">Follow-up due: '+d.followups_due.map(f=>esc(f.skill)).join(', ')+'. Try a fresh task above, answer not shown in advance.</p>':'';
  $('sims').innerHTML=d.simulations.map(s=>'<div class="tile"><b>'+esc(s.subject)+'</b>'+esc(s.brief)+'<br><span class="muted">'+esc(s.follow_up)+'</span></div>').join('');
- $('journey').innerHTML=d.journey.map(j=>'<div class="tile"><b>'+esc(j.stage)+'</b><a href="'+j.url+'">Open tool</a></div>').join('');
+ $('journey').innerHTML=d.journey.map(j=>'<div class="tile"><b>'+esc(j.stage)+'</b><a href="'+j.url+'">Do it with Eden</a></div>').join('');
+ const c=d.career||{};const bits=[];
+ if(c.resume_saved)bits.push(c.resume_saved+' saved resume version(s)');
+ if(c.portfolio)bits.push('portfolio '+c.portfolio.status+(c.portfolio.url?' at '+c.portfolio.url:''));
+ if(c.jobs_tracked)bits.push(c.jobs_tracked+' job(s) tracked');
+ if(c.interview_sessions)bits.push(c.interview_sessions+' interview practice session(s)');
+ if(c.linkedin_reports)bits.push(c.linkedin_reports+' LinkedIn report(s)');
+ if(c.eden_artifacts)bits.push(c.eden_artifacts+' result(s) built with Eden');
+ $('careerSummary').textContent=bits.length?('Where we stand together: '+bits.join(', ')+'. We build on this, we do not start from zero.'):'Where we stand together: nothing built yet, and that is a fine place to start. Tap a task above and I will lead, one question at a time.';
 }
 function showTask(){const t=tasks.find(x=>x.id===$('task').value);$('taskPrompt').textContent=t?t.prompt:'';}
 $('task').onchange=showTask;
-async function ask(text,mode){if(!text.trim())return;add('you',text);hist.push({who:'you',text});$('in').value='';
+async function startCareer(tool){careerTool=tool;careerReady=false;
+ document.getElementById('chatH').scrollIntoView({behavior:'smooth'});
+ const wait=add('eden','I have got this, let me take it up with you…');
+ try{const d=await api('career_start',{tool});wait.textContent=d.reply||d.error||'Please try again.';
+  hist.push({who:'eden',text:wait.textContent});$('in').focus();}
+ catch(e){wait.textContent='Connection hiccup, nothing is lost. Tap the task again and I will lead.';}}
+async function careerAnswer(text){add('you',text);hist.push({who:'you',text});$('in').value='';
+ const wait=add('eden','Thank you, noting that properly…');
+ try{const d=await api('career_answer',{tool:careerTool,answer:text});
+  wait.textContent=d.reply||d.error||'Please try again.';hist.push({who:'eden',text:wait.textContent});
+  if(d.paused){careerTool=null;}
+  if(d.ready){careerReady=true;
+   const b=document.createElement('button');b.className='primary';b.textContent='Build it with Eden';
+   b.style.marginTop='10px';b.onclick=()=>generateCareer(b);
+   $('careerResult').innerHTML='';$('careerResult').appendChild(b);
+   document.getElementById('career').scrollIntoView({behavior:'smooth'});}
+ }catch(e){wait.textContent='Connection hiccup. Your answers are saved with me, send that again and we continue.';}
+ $('chat').scrollTop=$('chat').scrollHeight;}
+async function generateCareer(btn){btn.disabled=true;btn.textContent='Eden is building it with your answers…';
+ try{const d=await api('career_generate',{tool:careerTool,confirm:true});
+  if(d.ok){add('eden',d.reply);hist.push({who:'eden',text:d.reply});
+   $('careerResult').innerHTML='<h3>'+esc(d.title)+'</h3><div class="result">'+esc(d.result)+'</div>'+
+    '<p><a href="'+esc(d.download)+'"><button type="button" class="secondary">Download your result</button></a></p>'+
+    '<p class="muted">Saved with Eden. Nothing published, sent or submitted. Tell me what to improve and I will revise it with you.</p>';
+   careerTool=null;careerReady=false;load();}
+  else{btn.disabled=false;btn.textContent='Build it with Eden';add('eden',d.reply||d.error||'Please try again.');}
+ }catch(e){btn.disabled=false;btn.textContent='Build it with Eden';
+  add('eden','Connection hiccup, your answers are saved. Tap Build it with Eden again and I will finish.');}}
+document.querySelectorAll('[data-career]').forEach(b=>b.onclick=()=>startCareer(b.dataset.career));
+async function ask(text,mode){if(!text.trim())return;
+ if(careerTool&&!mode){return careerAnswer(text);}
+ const low=text.toLowerCase();
+ if(!mode&&/(build|make|write|improve|fix|help).*(resume|cv)/.test(low))return startCareer('resume');
+ if(!mode&&/(build|make|create).*(portfolio|website)/.test(low))return startCareer('portfolio');
+ if(!mode&&/(find|search|get).*(job|work)|job search/.test(low))return startCareer('jobs');
+ if(!mode&&/interview/.test(low)&&/(prep|pract|help|ready)/.test(low))return startCareer('interview');
+ if(!mode&&/linkedin/.test(low))return startCareer('linkedin');
+ add('you',text);hist.push({who:'you',text});$('in').value='';
  localStorage.setItem('eden-draft-'+UID,'');
  const wait=add('eden','Eden is thinking…');
  try{const d=await api('chat',{message:text,history:hist,mode:mode||''});wait.textContent=d.reply||d.error||'Please try again.';hist.push({who:'eden',text:wait.textContent});}
@@ -178,4 +264,8 @@ $('previewHandoff').onclick=async()=>{const d=await api('handoff_preview',{kind:
 $('confirmHandoff').onclick=async()=>{const d=await api('handoff_confirm',{kind:$('hkind').value,summary:$('hsummary').value,confirm:true});
  $('handoffMsg').textContent=d.ok?d.note+(d.url?' Open: '+d.url:''):(d.error||'Could not confirm.');$('confirmHandoff').disabled=true;};
 load();
-</script></body></html>
+const START=<?php echo json_encode(sanitize_key($_GET["start"]??""));?>;
+if(['resume','portfolio','jobs','interview','linkedin'].includes(START)){setTimeout(()=>startCareer(START),600);}
+</script>
+<?php wp_print_scripts(); ?>
+</body></html>

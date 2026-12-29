@@ -72,3 +72,41 @@ One syntax bug found and fixed before deploy, suite repeated green.
 ## Next, Chris decision
 Judge Eden at https://skillzversity.com/eden/ as a student. Then: open pilot to
 a small opt-in group, embed in dashboard/lesson, welcome email at signup.
+
+## v3 Career Studio + dashboard, 2026-12-29
+
+Ability matrix:
+- Resume: embedded fully (real Resume Builder in Eden: upload/paste/no-resume,
+  ATS, gaps, jobs fit, rewrites, download, voice, OCR per plugin) plus Eden-led
+  conversational intake producing a saved downloadable draft in Eden.
+- Portfolio: embedded fully (real Portfolio Builder: projects, templates,
+  GitHub import, Power BI/Tableau/Looker embeds, certificates, bio, contact,
+  analytics, publish by student tap) plus Eden-led intake draft in Eden.
+  Limitation inherited: zero real portfolio users before this build; first
+  real publish is the true test. Eden never publishes for the student.
+- Jobs + Career Agent: embedded fully (tracker, matching, agent approval
+  queue, never auto-apply) plus Eden-led job-search intake plan in Eden.
+- Interview: embedded fully (tracks, questions, voice practice, rubric
+  feedback) plus Eden-led prep pack and in-chat practice invitation.
+- LinkedIn: embedded fully (guided/paste/OCR/PDF/saved-resume routes per
+  plugin, rubric, rewrites, checklist) plus Eden-led copy-ready draft.
+  Eden never asks for LinkedIn login, student applies changes themselves.
+- Dashboard: real mentor card in real dashboard, pilot/admin gated, feature
+  flag rollback rehearsed (flag off: Eden paused, card gone, homepage 200).
+
+Tests 2026-12-29 (synthetic pilot users, cleaned up after):
+- Embedded panels resume/portfolio/jobs/agent/interview/linkedin all render
+  in Eden with real assets; resume AJAX bootstrap success, unlimited student.
+- Intake conversation quality: resume (6 questions), portfolio (5), jobs (5),
+  interview (4), LinkedIn (4) all led by Eden, specific acknowledgement each
+  answer, preview before build, result produced in Eden, download works,
+  other account download not_found (isolation).
+- Chat career request: Eden takes task up herself, no referral, asks next
+  question, uses real progress and student name.
+- Non-pilot: dashboard card absent, Eden 403. Unauthenticated: login redirect.
+- M01-M16 regression 18 passed. Homepage/courses/tools 200, checkout 302.
+- Dashboard pictorials: phone light, phone dark, desktop in
+  verification-2026-12-29/.
+
+Next exploration (Chris, after this build): automatic warm Eden welcome on
+student signup. Not implemented or activated in v3.
