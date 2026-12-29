@@ -154,14 +154,79 @@ function summarize(string $mailbox, string $folder, array $fetch, string $snippe
     ];
 }
 
+/** Transparent heuristic spam-risk check for compose (Chris 2026-12-28).
+ *  No existing compose scorer on server; placement/verdict jobs measure after
+ *  sending. This estimates risk before sending. Score 0-100, higher = riskier. */
+function spamCheck(string $subject, string $body, string $to): array
+{
+    $score = 0; $reasons = [];
+    $subj = trim($subject); $text = trim($body);
+    $all = mb_strtolower($subj . "\n" . $text);
+    $add = static function (int $pts, string $why) use (&$score, &$reasons): void {
+        $score += $pts; $reasons[] = $why;
+    };
+    if ($subj === "") $add(15, "No subject");
+    if (mb_strlen($subj) > 90) $add(8, "Very long subject");
+    $letters = preg_replace('/[^A-Za-z]/', '', $subj) ?? '';
+    if (strlen($letters) >= 8 && preg_match_all('/[A-Z]/', $letters) / strlen($letters) > 0.6)
+        $add(18, "Subject mostly ALL CAPS");
+    if (substr_count($subj, '!') >= 2) $add(10, "Multiple exclamation marks in subject");
+    if (preg_match('/(\$\$|££|€€|!!!|\?\?\?|\*\*\*)/', $subj . $text))
+        $add(10, "Repeated money/punctuation symbols");
+    $phrases = [
+        'free money' => 20, 'you won' => 20, 'winner' => 14, 'claim now' => 16,
+        'act now' => 14, 'limited time' => 10, 'urgent' => 8, 'click here' => 14,
+        'guaranteed' => 10, 'risk-free' => 12, 'no obligation' => 10,
+        'earn money' => 16, 'make money fast' => 20, 'crypto' => 8,
+        'investment opportunity' => 14, 'double your' => 16, '100% free' => 16,
+        'buy now' => 10, 'order now' => 10, 'special promotion' => 8,
+        'dear friend' => 10, 'dear sir/madam' => 12, 'kindly' => 6,
+        'wire transfer' => 16, 'gift card' => 14, 'password' => 8,
+        'verify your account' => 16, 'account suspended' => 16,
+    ];
+    $hits = [];
+    foreach ($phrases as $phrase => $pts)
+        if (str_contains($all, $phrase)) { $score += $pts; $hits[] = $phrase; }
+    if ($hits) $reasons[] = "Spam phrases: " . implode(", ", array_slice($hits, 0, 4));
+    $links = preg_match_all('#https?://[^\s<]+#i', $text);
+    if ($links >= 5) $add(16, "$links links in body");
+    elseif ($links >= 3) $add(8, "$links links in body");
+    if (preg_match('#https?://(bit\.ly|tinyurl\.com|t\.co|goo\.gl|rb\.gy)/#i', $text))
+        $add(16, "Shortened link (filters distrust these)");
+    $words = preg_split('/\s+/', $text) ?: [];
+    $capsWords = 0;
+    foreach ($words as $w) if (preg_match('/^[A-Z]{4,}$/', trim($w, ".,!?"))) $capsWords++;
+    if ($capsWords >= 4) $add(12, "$capsWords ALL-CAPS words");
+    if (mb_strlen($text) < 40 && $links >= 1) $add(14, "Very short body with a link");
+    if (substr_count($text, '!') >= 5) $add(8, "Many exclamation marks");
+    $recipients = count(array_filter(preg_split('/[,\s]+/', trim($to)) ?: []));
+    if ($recipients >= 10) $add(12, "$recipients recipients");
+    elseif ($recipients >= 5) $add(6, "$recipients recipients");
+    if (!preg_match('/\b(hi|hello|dear|good (morning|afternoon|evening))\b/i', $text)
+        && mb_strlen($text) > 0 && !str_contains($text, '--- '))
+        $add(5, "No greeting/personal opening");
+    $score = max(0, min(100, $score));
+    $verdict = $score >= 50 ? "spam_risk" : ($score >= 25 ? "caution" : "inbox_likely");
+    return ["score" => $score, "verdict" => $verdict, "reasons" => $reasons,
+        "note" => "Heuristic estimate before sending, not a guarantee."];
+}
+
 // ---------- API ----------
 $api = (string) ($_GET["api"] ?? "status");
 try {
     switch ($api) {
         case "status":
+        case "signatures":
+            // Exact per-mailbox signature the server adds at send time, so the
+            // app can show it in compose (Chris 2026-12-28). Single source:
+            // "Warm regards,\n" . Store::signoff($mailbox).
+            $signatures = [];
+            foreach (Store::MAILBOXES as $mb)
+                $signatures[$mb] = "Warm regards,\n" . Store::signoff($mb);
             jsonOut(["ok" => true, "email" => wp_get_current_user()->user_email,
                 "configured" => $store->configuredMailboxes(), "allMailboxes" => Store::MAILBOXES,
-                "defaultFive" => Store::DEFAULT_FIVE, "activeAccount" => $store->getActiveAccount()]);
+                "defaultFive" => Store::DEFAULT_FIVE, "activeAccount" => $store->getActiveAccount(),
+                "signatures" => $signatures]);
         case "mailboxes":
             $configured = $store->configuredMailboxes(); $counts = [];
             foreach ($configured as $mb) {
@@ -265,6 +330,10 @@ try {
                 default: fail("Unknown action");
             }
             $imap->logout(); jsonOut(["ok" => true]);
+        case "spamcheck":
+            $b = bodyJson();
+            jsonOut(spamCheck((string) ($b["subject"] ?? ""), (string) ($b["body"] ?? ""),
+                (string) ($b["to"] ?? "")));
         case "send":
             $b = bodyJson(); $fromMb = (string) ($b["from"] ?? "");
             if (!in_array($fromMb, Store::MAILBOXES, true)) fail("Choose a From mailbox");
@@ -281,12 +350,31 @@ try {
             $subject = trim((string) ($b["subject"] ?? ""));
             if ($subject === "") fail("Add a subject");
             $fromEmail = $fromMb . "@" . Store::DOMAIN;
+            // Signature is shown/editable in compose (Chris 2026-12-28), above
+            // any quoted reply/forward text. App sends signoffIncludedInBody=true
+            // with the signature already in the body: builder must add NONE, so
+            // it appears exactly once, where Chris saw it. Old clients without
+            // the flag keep the server-added default signoff (stripped from the
+            // body first if present, so still never duplicated).
+            $defaultSignoff = "Warm regards,\n" . Store::signoff($fromMb);
+            $bodyText = (string) ($b["body"] ?? "");
+            if (!empty($b["signoffIncludedInBody"])) {
+                $signoff = "";
+            } else {
+                $signoff = trim((string) ($b["signoff"] ?? ""));
+                if ($signoff === "" || mb_strlen($signoff) > 500) $signoff = $defaultSignoff;
+                $bodyText = rtrim($bodyText);
+                foreach (array_unique([$signoff, $defaultSignoff]) as $sig) {
+                    if ($sig !== "" && str_ends_with($bodyText, $sig))
+                        $bodyText = rtrim(substr($bodyText, 0, -strlen($sig)));
+                }
+            }
             $built = MessageBuilder::build([
                 "track" => false, "fromEmail" => $fromEmail,
                 "fromName" => Store::displayName($fromMb),
                 "to" => $to, "cc" => $cc, "bcc" => [],
-                "subject" => $subject, "bodyText" => (string) ($b["body"] ?? ""),
-                "signoff" => "Warm regards,\n" . Store::signoff($fromMb),
+                "subject" => $subject, "bodyText" => $bodyText,
+                "signoff" => $signoff,
                 "inReplyTo" => $b["inReplyTo"] ?? null,
                 "references" => $b["references"] ?? null, "attachments" => [],
             ]);

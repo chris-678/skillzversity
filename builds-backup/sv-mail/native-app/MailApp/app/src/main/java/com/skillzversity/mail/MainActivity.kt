@@ -139,6 +139,12 @@ class MainActivity : Activity() {
     private lateinit var root: FrameLayout
     private var cookie: String? = null
     private var configured: List<String> = emptyList()
+    private var signatures: Map<String, String> = emptyMap()
+    // Exact server signature per mailbox (fetched from api=status "signatures";
+    // fallback mirrors Store::signoff until the fetch lands).
+    private fun signatureFor(mb: String): String =
+        signatures[mb] ?: ("Warm regards,\n" +
+            if (mb == "christian") "Izuchukwu Christian Ogbuju" else "Team Skillzversity")
     private var mailbox = "All"; private var folder = "INBOX"
     private var query = ""; private var relevantOnly = true
     private var messages: List<JSONObject> = emptyList()
@@ -284,6 +290,9 @@ class MainActivity : Activity() {
             val o = JSONObject(r.body)
             val arr = o.optJSONArray("configured") ?: JSONArray()
             configured = (0 until arr.length()).map { arr.optString(it) }
+            o.optJSONObject("signatures")?.let { s ->
+                signatures = s.keys().asSequence().associateWith { s.optString(it) }
+                    .filterValues { it.isNotBlank() } }
             val counts = http("GET", "/mail-app/api.php?api=mailboxes")
             if (counts.code == 200) {
                 val c = JSONObject(counts.body).optJSONObject("counts")
@@ -714,10 +723,37 @@ class MainActivity : Activity() {
             o.optString("text").take(2000), o.optString("messageId"), o.optString("references"))
     }
 
+    // Insert the mailbox signature above quoted text, cursor space above it.
+    private fun bodyWithSignature(body: String, mb: String): String {
+        val sig = signatureFor(mb)
+        if (body.contains(sig)) return body
+        val quote = body.indexOf("\n--- ")
+        return if (quote >= 0) {
+            val head = body.substring(0, quote).trimEnd()
+            val tail = body.substring(quote)
+            (if (head.isBlank()) "\n\n" else head + "\n\n") + sig + "\n" + tail
+        } else if (body.isBlank()) "\n\n" + sig
+        else body.trimEnd() + "\n\n" + sig
+    }
+    private fun swapSignature(body: String, oldMb: String, newMb: String): String {
+        val oldSig = signatureFor(oldMb); val newSig = signatureFor(newMb)
+        if (oldSig == newSig) return bodyWithSignature(body, newMb)
+        if (body.contains(oldSig)) return body.replace(oldSig, newSig)
+        // Edited signature: replace the Warm regards block up to quote/end.
+        val i = body.indexOf("Warm regards,")
+        if (i >= 0) {
+            val q = body.indexOf("\n--- ", i)
+            return if (q >= 0) body.substring(0, i) + newSig + "\n" + body.substring(q)
+                   else body.substring(0, i) + newSig
+        }
+        return bodyWithSignature(body, newMb)
+    }
+
     private fun showCompose(fromMb: String = configured.firstOrNull() ?: "info",
                             to: String = "", subject: String = "", body: String = "",
                             inReplyTo: String? = null, references: String? = null) {
         var from = fromMb
+        val initialBody = bodyWithSignature(body, from)
         val frame = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.WHITE) }
         val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(4), dp(6), dp(4), dp(6)) }
@@ -725,22 +761,80 @@ class MainActivity : Activity() {
         bar.addView(tv("Compose", 18f, TEXT).apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
         bar.addView(iconBtn("📎") { toast("Attachments: coming with web mail for now.") })
         val toF = EditText(this); val ccF = EditText(this); val subjF = EditText(this); val bodyF = EditText(this)
+        // Live spam indicator (server rules, debounced as Chris types).
+        val spamView = tv("Spam check: start typing…", 13f, MUTED).apply {
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = GradientDrawable().apply { setColor(Color.parseColor("#F1F5F9"))
+                cornerRadius = dp(10).toFloat() }
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(10), 0, dp(2)) } }
+        var spamScore = -1; var spamVerdict = ""; var spamReasons = ""
+        var spamSeq = 0
+        fun runSpamCheck(onDone: ((Int) -> Unit)? = null) {
+            val seq = ++spamSeq
+            val payload = JSONObject().put("from", from).put("to", toF.text.toString())
+                .put("subject", subjF.text.toString()).put("body", bodyF.text.toString())
+            thread { try {
+                val r = http("POST", "/mail-app/api.php?api=spamcheck", payload)
+                if (r.code != 200) { onDone?.invoke(-1); return@thread }
+                val o = JSONObject(r.body)
+                val score = o.optInt("score", 0); val verdict = o.optString("verdict")
+                val reasons = o.optJSONArray("reasons")?.let { a ->
+                    (0 until a.length()).joinToString(" · ") { a.optString(it) } } ?: ""
+                ui.post {
+                    if (seq == spamSeq) {
+                        spamScore = score; spamVerdict = verdict; spamReasons = reasons
+                        val (label, bg, fg) = when {
+                            score >= 50 -> Triple("⚠ Spam risk", "#FEE2E2", "#991B1B")
+                            score >= 25 -> Triple("Caution", "#FEF3C7", "#92400E")
+                            else -> Triple("✓ Inbox likely", "#DCFCE7", "#166534") }
+                        spamView.text = "$label · spam score $score/100" +
+                            if (reasons.isNotBlank()) "\n$reasons" else "\nNo spam signals found."
+                        spamView.setTextColor(Color.parseColor(fg))
+                        (spamView.background as GradientDrawable).setColor(Color.parseColor(bg))
+                    }
+                    onDone?.invoke(score)
+                }
+            } catch (e: Exception) { ui.post { onDone?.invoke(-1) } } }
+        }
+        val spamWatcher = object : TextWatcher {
+            override fun afterTextChanged(e: Editable?) {
+                val seq = ++spamSeq
+                ui.postDelayed({ if (seq == spamSeq) runSpamCheck() }, 600)
+            }
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+        }
+        fun doSend() {
+            toast("Sending...")
+            thread { try {
+                val payload = JSONObject().put("from", from).put("to", toF.text.toString())
+                    .put("cc", ccF.text.toString()).put("subject", subjF.text.toString())
+                    .put("body", bodyF.text.toString())
+                    .put("signoffIncludedInBody", true)
+                if (!inReplyTo.isNullOrBlank()) payload.put("inReplyTo", inReplyTo)
+                if (!references.isNullOrBlank()) payload.put("references", references)
+                val r = http("POST", "/mail-app/api.php?api=send", payload)
+                ui.post { if (r.code == 200) { toast("Sent. Copy saved to Sent."); folder = "sent"; bottomTab = "Sent"; loadList() }
+                    else toast("Send failed: " + JSONObject(r.body).optString("error", "unknown")) }
+            } catch (e: Exception) { ui.post { toast("Network error sending.") } } }
+        }
         bar.addView(TextView(this).apply { text = "➤"; textSize = 20f; setTextColor(BLUE)
             gravity = Gravity.CENTER; layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
             setOnClickListener {
                 if (toF.text.toString().isBlank() || subjF.text.toString().isBlank()) {
                     toast("Add a recipient and a subject."); return@setOnClickListener }
-                toast("Sending...")
-                thread { try {
-                    val payload = JSONObject().put("from", from).put("to", toF.text.toString())
-                        .put("cc", ccF.text.toString()).put("subject", subjF.text.toString())
-                        .put("body", bodyF.text.toString())
-                    if (!inReplyTo.isNullOrBlank()) payload.put("inReplyTo", inReplyTo)
-                    if (!references.isNullOrBlank()) payload.put("references", references)
-                    val r = http("POST", "/mail-app/api.php?api=send", payload)
-                    ui.post { if (r.code == 200) { toast("Sent. Copy saved to Sent."); folder = "sent"; bottomTab = "Sent"; loadList() }
-                        else toast("Send failed: " + JSONObject(r.body).optString("error", "unknown")) }
-                } catch (e: Exception) { ui.post { toast("Network error sending.") } } }
+                toast("Checking spam risk…")
+                runSpamCheck { score ->
+                    if (score >= 50) {
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle("⚠ Likely spam ($score/100)")
+                            .setMessage((if (spamReasons.isNotBlank()) spamReasons + "\n\n" else "") +
+                                "This may land in Spam. Edit it, or send anyway?")
+                            .setNegativeButton("Edit") { d, _ -> d.dismiss() }
+                            .setPositiveButton("Send anyway") { _, _ -> doSend() }
+                            .show()
+                    } else doSend()
+                }
             } })
         frame.addView(bar)
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), 0, dp(16), dp(40)) }
@@ -755,24 +849,33 @@ class MainActivity : Activity() {
             col.addView(View(this).apply { setBackgroundColor(BORDERC)
                 layoutParams = LinearLayout.LayoutParams(-1, dp(1)) })
         }
-        // From row: tap cycles mailboxes (Gmail account switcher style)
+        // From row: tap cycles mailboxes; signature swaps to that mailbox.
         val fromRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setOnClickListener { val list = configured.ifEmpty { listOf("info") }
+                val old = from
                 from = list[(list.indexOf(from) + 1) % list.size]
-                showCompose(from, toF.text.toString(), subjF.text.toString(), bodyF.text.toString(), inReplyTo, references) } }
+                showCompose(from, toF.text.toString(), subjF.text.toString(),
+                    swapSignature(bodyF.text.toString(), old, from), inReplyTo, references) } }
         fromRow.addView(tv("From", 15f, MUTED).apply { layoutParams = LinearLayout.LayoutParams(dp(64), -2) })
         fromRow.addView(tv("$from@skillzversity.com  ▾", 16f, TEXT).apply {
             setPadding(0, dp(14), 0, dp(14)); layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
         col.addView(fromRow)
         col.addView(View(this).apply { setBackgroundColor(BORDERC); layoutParams = LinearLayout.LayoutParams(-1, dp(1)) })
         crow("To", toF, "", to); crow("Cc", ccF, "", ""); crow("Subject", subjF, "", subject)
+        col.addView(spamView)
         bodyF.apply { hint = "Compose email"; setHintTextColor(MUTED); setTextColor(TEXT); textSize = 16f
-            background = null; setText(body); gravity = Gravity.TOP; minLines = 12
-            setPadding(0, dp(16), 0, dp(16)); layoutParams = LinearLayout.LayoutParams(-1, -2) }
+            background = null; setText(initialBody); gravity = Gravity.TOP; minLines = 12
+            setPadding(0, dp(16), 0, dp(16)); layoutParams = LinearLayout.LayoutParams(-1, -2)
+            setSelection(0) }
         col.addView(bodyF)
-        col.addView(tv("Sends through your own server, signature added, copy saved to Sent.", 12f, MUTED))
+        col.addView(tv("Signature shown above, edit or delete it freely. Sends through your own server, copy saved to Sent.", 12f, MUTED))
         frame.addView(ScrollView(this).apply { setBackgroundColor(Color.WHITE); addView(col)
             layoutParams = LinearLayout.LayoutParams(-1, 0, 1f) })
         show(frame)
+        subjF.addTextChangedListener(spamWatcher); bodyF.addTextChangedListener(spamWatcher)
+        toF.addTextChangedListener(spamWatcher)
+        runSpamCheck()
+        if (to.isNotBlank()) { bodyF.requestFocus(); bodyF.setSelection(0) }
     }
+
 }
