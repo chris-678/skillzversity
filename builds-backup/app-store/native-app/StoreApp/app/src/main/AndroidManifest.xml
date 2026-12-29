@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.skillzversity.store" android:versionCode="2" android:versionName="1.1.0">
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <queries>
+        <package android:name="com.skillzversity.amara"/>
+        <package android:name="com.skillzversity.store"/>
+        <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
+    </queries>
+    <application android:label="Skillzversity Store" android:icon="@mipmap/ic_launcher"
+        android:theme="@style/AppTheme" android:usesCleartextTraffic="false" android:allowBackup="false">
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="store" android:host="auth"/>
+            </intent-filter>
+        </activity>
+        <provider android:name=".ApkProvider" android:authorities="com.skillzversity.store.apkprovider"
+            android:exported="false" android:grantUriPermissions="true"/>
+    <receiver android:name=".UpdateReceiver" android:exported="false"/>
+    </application>
+</manifest>

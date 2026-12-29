@@ -1,0 +1,307 @@
+1
+00:00:00,000 --> 00:00:02,272
+Welcome to Social Ads Foundations.
+
+2
+00:00:02,322 --> 00:00:07,802
+In this first lesson, you will learn what advertisers really buy on social media.
+
+3
+00:00:07,852 --> 00:00:08,895
+It is not posts.
+
+4
+00:00:08,945 --> 00:00:09,987
+It is not likes.
+
+5
+00:00:10,037 --> 00:00:17,156
+It is a chance to earn attention from the right person, at the right moment, for a clear business result.
+
+6
+00:00:17,206 --> 00:00:25,350
+By the end, you will be able to explain the ad auction in interview language and complete your first portfolio teardown.
+
+7
+00:00:25,400 --> 00:00:28,359
+Think about opening Instagram or Facebook.
+
+8
+00:00:28,409 --> 00:00:37,172
+In a few seconds, you see family photos, a creator you follow, breaking news, and several businesses asking for your money.
+
+9
+00:00:37,222 --> 00:00:41,901
+The platform has limited space, and your attention is limited too.
+
+10
+00:00:41,951 --> 00:00:45,412
+An advertiser does not buy a permanent billboard.
+
+11
+00:00:45,462 --> 00:00:48,564
+They rent a brief chance to stop the scroll.
+
+12
+00:00:48,614 --> 00:00:53,150
+That is why relevance and creative quality matter before budget.
+
+13
+00:00:53,200 --> 00:00:57,183
+When a business runs a social ad, it buys a probability.
+
+14
+00:00:57,233 --> 00:01:01,288
+First, the probability that the right person sees the ad.
+
+15
+00:01:01,338 --> 00:01:07,554
+Second, the probability that they click, message, buy, or take another valuable action.
+
+16
+00:01:07,604 --> 00:01:12,307
+Third, the probability that the action is worth more than it cost.
+
+17
+00:01:12,357 --> 00:01:17,997
+A junior digital marketing associate must think in probabilities, not promises.
+
+18
+00:01:18,047 --> 00:01:21,670
+No honest marketer can guarantee sales from one ad.
+
+19
+00:01:21,720 --> 00:01:26,070
+Every time an ad could be shown, the platform runs an auction.
+
+20
+00:01:26,120 --> 00:01:29,263
+Several advertisers may want the same person.
+
+21
+00:01:29,313 --> 00:01:34,373
+The platform ranks their ads and chooses which one earns that placement.
+
+22
+00:01:34,423 --> 00:01:38,843
+This happens extremely fast, again and again, as people scroll.
+
+23
+00:01:38,893 --> 00:01:41,114
+Your job is not to shout louder.
+
+24
+00:01:41,164 --> 00:01:47,430
+Your job is to help the right ad win the right auction at a cost the business can afford.
+
+25
+00:01:47,480 --> 00:01:50,093
+The first auction input is the bid.
+
+26
+00:01:50,143 --> 00:01:57,319
+In simple terms, it signals how much the advertiser is willing to pay for the result they want.
+
+27
+00:01:57,369 --> 00:01:58,841
+Budget is different.
+
+28
+00:01:58,891 --> 00:02:03,177
+Budget is the spending limit for the day or the campaign.
+
+29
+00:02:03,227 --> 00:02:09,263
+A higher bid can help an ad compete, but money alone does not decide the winner.
+
+30
+00:02:09,313 --> 00:02:16,870
+If it did, the richest business would win every placement, and users would see poor, irrelevant ads.
+
+31
+00:02:16,920 --> 00:02:20,247
+The second input is the predicted action rate.
+
+32
+00:02:20,297 --> 00:02:30,452
+The platform estimates how likely this person is to take the action the advertiser chose, such as clicking, watching, messaging, or buying.
+
+33
+00:02:30,502 --> 00:02:32,067
+The objective matters.
+
+34
+00:02:32,117 --> 00:02:37,060
+An ad optimised for clicks may attract curious people who never buy.
+
+35
+00:02:37,110 --> 00:02:40,951
+An ad optimised for purchases needs stronger signals.
+
+36
+00:02:41,001 --> 00:02:46,310
+Choosing the wrong objective teaches the system to find the wrong people.
+
+37
+00:02:46,360 --> 00:02:48,269
+The third input is quality.
+
+38
+00:02:48,319 --> 00:02:56,393
+The platform considers whether the ad is clear, honest, relevant, and likely to give the user a good experience.
+
+39
+00:02:56,443 --> 00:03:03,720
+A strong image, a truthful promise, and a landing page that matches the ad can improve your position.
+
+40
+00:03:03,770 --> 00:03:06,694
+Clickbait may win a click and lose trust.
+
+41
+00:03:06,744 --> 00:03:13,150
+Low quality can make the same audience more expensive, even when your bid stays the same.
+
+42
+00:03:13,200 --> 00:03:14,945
+Put the inputs together.
+
+43
+00:03:14,995 --> 00:03:20,030
+Total value is shaped by the bid, the predicted action, and quality.
+
+44
+00:03:20,080 --> 00:03:28,481
+That is why a small bakery with a clear offer for nearby customers can beat a large brand with a generic message.
+
+45
+00:03:28,531 --> 00:03:30,949
+The winner is not chosen forever.
+
+46
+00:03:30,999 --> 00:03:35,511
+It is chosen for one person, in one moment, in one placement.
+
+47
+00:03:35,561 --> 00:03:41,270
+Change the person, the creative, or the objective, and the result can change.
+
+48
+00:03:41,320 --> 00:03:46,600
+Imagine two bakeries competing for a person in Toronto on Saturday morning.
+
+49
+00:03:46,650 --> 00:03:51,149
+Bakery A uses a generic stock photo and targets a whole country.
+
+50
+00:03:51,199 --> 00:03:58,184
+Bakery B shows fresh croissants, names the neighbourhood, and offers a clear reason to visit today.
+
+51
+00:03:58,234 --> 00:04:02,235
+Bakery B is more relevant to that person and that moment.
+
+52
+00:04:02,285 --> 00:04:09,058
+It may win the placement with a lower bid because its predicted action and quality are stronger.
+
+53
+00:04:09,108 --> 00:04:11,190
+Relevance is a cost advantage.
+
+54
+00:04:11,240 --> 00:04:13,624
+Here is the common beginner trap.
+
+55
+00:04:13,674 --> 00:04:22,400
+A cheap click feels like success, but cheap clicks can be expensive if nobody buys, books, or becomes a qualified lead.
+
+56
+00:04:22,450 --> 00:04:24,833
+Always ask, click to what result?
+
+57
+00:04:24,883 --> 00:04:28,004
+Then measure what happened after the click.
+
+58
+00:04:28,054 --> 00:04:32,355
+Employers care about business outcomes, not vanity numbers.
+
+59
+00:04:32,405 --> 00:04:40,910
+In later lessons, you will calculate cost per result and return on ad spend, and you will learn when to pause an ad.
+
+60
+00:04:40,960 --> 00:04:42,458
+Now it is your turn.
+
+61
+00:04:42,508 --> 00:04:45,322
+Screenshot one ad from your own feed.
+
+62
+00:04:45,372 --> 00:04:48,806
+Write one paragraph answering four questions.
+
+63
+00:04:48,856 --> 00:04:52,367
+What result does the advertiser probably want?
+
+64
+00:04:52,417 --> 00:04:53,450
+Who is it for?
+
+65
+00:04:53,500 --> 00:04:57,940
+What clues suggest the predicted action is strong or weak?
+
+66
+00:04:57,990 --> 00:05:01,114
+And what quality signals help or hurt it?
+
+67
+00:05:01,164 --> 00:05:03,823
+Do not claim you know their budget.
+
+68
+00:05:03,873 --> 00:05:08,313
+Separate what you can observe from what you are inferring.
+
+69
+00:05:08,363 --> 00:05:10,790
+That discipline is professional.
+
+70
+00:05:10,840 --> 00:05:13,249
+Let us check your understanding.
+
+71
+00:05:13,299 --> 00:05:20,547
+First, what does an advertiser buy: guaranteed sales, or a probability of attention and action?
+
+72
+00:05:20,597 --> 00:05:23,467
+Second, name the three auction inputs.
+
+73
+00:05:23,517 --> 00:05:28,230
+Third, why can a relevant small business beat a bigger budget?
+
+74
+00:05:28,280 --> 00:05:32,610
+If you can answer those clearly, you have the foundation.
+
+75
+00:05:32,660 --> 00:05:35,529
+Save your teardown for your portfolio.
+
+76
+00:05:35,579 --> 00:05:42,674
+In Lesson 1.2, we open Ads Manager and build the campaign, ad set, and ad hierarchy in draft.
+
+77
+00:05:42,724 --> 00:05:43,750
+See you there.

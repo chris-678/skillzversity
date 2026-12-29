@@ -1,0 +1,179 @@
+1
+00:00:00,000 --> 00:00:02,971
+Welcome back to Social Ads Foundations.
+
+2
+00:00:03,021 --> 00:00:07,000
+Lesson one point three is objectives and the funnel.
+
+3
+00:00:07,050 --> 00:00:12,655
+In the last lesson, the campaign level owned one decision: the objective.
+
+4
+00:00:12,705 --> 00:00:22,183
+Today, inside the real Ads Manager demo account, you will choose that objective from a business goal and defend the choice.
+
+5
+00:00:22,233 --> 00:00:24,472
+Every customer travels a funnel.
+
+6
+00:00:24,522 --> 00:00:27,476
+Awareness means people discover you exist.
+
+7
+00:00:27,526 --> 00:00:31,696
+Consideration means they compare, click, and ask questions.
+
+8
+00:00:31,746 --> 00:00:34,843
+Conversion means they buy, book, or enquire.
+
+9
+00:00:34,893 --> 00:00:37,417
+Retention means happy buyers return.
+
+10
+00:00:37,467 --> 00:00:41,637
+Your objective must match the stage you are paying to move.
+
+11
+00:00:41,687 --> 00:00:50,696
+Here are Meta's six campaign objectives on the real screen: Awareness, Traffic, Engagement, Leads, App promotion, and Sales.
+
+12
+00:00:50,746 --> 00:00:53,253
+One campaign carries one objective.
+
+13
+00:00:53,303 --> 00:00:56,905
+Choose Traffic and Meta hunts for likely clickers.
+
+14
+00:00:56,955 --> 00:01:00,120
+Choose Sales and it hunts for likely buyers.
+
+15
+00:01:00,170 --> 00:01:03,407
+The objective is an instruction, not a label.
+
+16
+00:01:03,457 --> 00:01:06,023
+Use three questions every time.
+
+17
+00:01:06,073 --> 00:01:10,496
+What must happen for this campaign to pay for itself?
+
+18
+00:01:10,546 --> 00:01:17,922
+Where does that action happen: on the platform, on a website, in messages, or in a shop?
+
+19
+00:01:17,972 --> 00:01:20,538
+And can we measure it reliably?
+
+20
+00:01:20,588 --> 00:01:24,251
+Three honest answers point to one objective.
+
+21
+00:01:24,301 --> 00:01:26,649
+Now read the screen honestly.
+
+22
+00:01:26,699 --> 00:01:33,432
+This draft estimate is thirty one million to thirty six point five million people.
+
+23
+00:01:33,482 --> 00:01:36,989
+That does not prove a focused local market.
+
+24
+00:01:37,039 --> 00:01:47,410
+If the business goal is orders in one city, a broad Traffic setup is the wrong instruction, however cheap the clicks may look.
+
+25
+00:01:47,460 --> 00:01:55,107
+When settings narrowed, the estimate became twenty one point one million to twenty four point nine million.
+
+26
+00:01:55,157 --> 00:01:55,971
+Still broad.
+
+27
+00:01:56,021 --> 00:02:06,401
+The professional habit is to compare objective, audience, and estimate against the business goal before publishing, not after the budget is gone.
+
+28
+00:02:06,451 --> 00:02:09,331
+The preview is the final truth test.
+
+29
+00:02:09,381 --> 00:02:16,006
+This demo ad shows the Skillzversity Career Tools post as a customer would see it.
+
+30
+00:02:16,056 --> 00:02:20,809
+Objective, audience, and creative must tell the same story.
+
+31
+00:02:20,859 --> 00:02:25,855
+A Sales objective with a vague preview still fails the funnel.
+
+32
+00:02:25,905 --> 00:02:30,524
+The beginner trap is choosing Traffic because clicks look cheap.
+
+33
+00:02:30,574 --> 00:02:37,016
+Meta obeys you and finds clickers, including people who click everything and buy nothing.
+
+34
+00:02:37,066 --> 00:02:41,684
+If the business needs orders, choose Sales and judge by revenue.
+
+35
+00:02:41,734 --> 00:02:44,383
+Expensive buyers beat cheap tourists.
+
+36
+00:02:44,433 --> 00:02:48,598
+In an interview, defend your choice in four sentences.
+
+37
+00:02:48,648 --> 00:02:50,472
+State the business goal.
+
+38
+00:02:50,522 --> 00:02:53,907
+Name the paying action and where it happens.
+
+39
+00:02:53,957 --> 00:02:57,732
+Name the objective and the metric you will judge.
+
+40
+00:02:57,782 --> 00:03:00,621
+Then name what you rejected, and why.
+
+41
+00:03:00,671 --> 00:03:05,226
+That last sentence separates button clicking from thinking.
+
+42
+00:03:05,276 --> 00:03:10,159
+Your practice: pick one real business and draw its funnel map.
+
+43
+00:03:10,209 --> 00:03:18,592
+Three stages, one objective and one honest metric for each stage, plus the objective you rejected and why.
+
+44
+00:03:18,642 --> 00:03:23,126
+Save it for your capstone portfolio, then take the check.
+
+45
+00:03:23,176 --> 00:03:26,070
+Next lesson, the metrics that matter.

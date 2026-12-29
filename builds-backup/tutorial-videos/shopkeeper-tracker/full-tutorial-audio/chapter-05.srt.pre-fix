@@ -1,0 +1,169 @@
+1
+00:00:00,000 --> 00:00:03,087
+What: the products list — the shelf
+display.
+
+2
+00:00:03,087 --> 00:00:06,666
+Design one row; FlutterFlow repeats it per
+product.
+
+3
+00:00:06,666 --> 00:00:11,928
+That is Generate Dynamic Children: one for
+price card, copied every bottle.
+
+4
+00:00:12,528 --> 00:00:16,292
+Add Widget: a TextField, a box the user
+types into.
+
+5
+00:00:16,292 --> 00:00:21,680
+Properties: Hint Text, Search products.
+Add page state searchText, empty.
+
+6
+00:00:21,680 --> 00:00:27,215
+Page state is this screen's notebook; app
+state is the whole shop's memory.
+
+7
+00:00:27,215 --> 00:00:29,798
+Search text belongs to this screen.
+
+8
+00:00:30,398 --> 00:00:36,432
+Below it, a ListView — a scrolling column
+for lists. In the Widget Tree, select it.
+
+9
+00:00:36,432 --> 00:00:41,448
+Properties: Generate Dynamic Children ON;
+source App State, products.
+
+10
+00:00:41,448 --> 00:00:45,883
+Fixed identical rows? The toggle is off,
+or the source wrong.
+
+11
+00:00:46,483 --> 00:00:51,915
+Design one card: a Container — a box that
+groups and styles — Padding twelve,
+
+12
+00:00:51,915 --> 00:00:57,207
+Border Radius twelve. Inside: name over
+category, price, stock, status dot.
+
+13
+00:00:57,207 --> 00:00:58,900
+One card, designed once.
+
+14
+00:00:59,500 --> 00:01:05,950
+Bind the text: Set from Variable ties to —
+screen data the price tag tied to its shelf.
+
+15
+00:01:05,950 --> 00:01:10,399
+Name, category, price (two decimals,
+dollar sign), stockQty.
+
+16
+00:01:10,399 --> 00:01:16,330
+Every card reading "Product Name"? You —
+typed fixed words Chapter 14, trap one.
+
+17
+00:01:16,930 --> 00:01:21,291
+Status colours use a condition — a rule
+checked every time,
+
+18
+00:01:21,291 --> 00:01:27,205
+like glancing at a shelf: plenty, low,
+gone. Dot, Background Color, Conditional.
+
+19
+00:01:27,205 --> 00:01:30,827
+Zero: red. Five or fewer: amber. Otherwise
+green.
+
+20
+00:01:30,827 --> 00:01:34,671
+Zero first, or it matches amber and never
+shows red.
+
+21
+00:01:35,271 --> 00:01:40,390
+Wire search. TextField, Actions: On Text
+Change, Update Page State searchText.
+
+22
+00:01:40,390 --> 00:01:43,146
+ListView filter: name contains searchText.
+
+23
+00:01:43,146 --> 00:01:46,886
+A filter shows the slice you asked for,
+deleting nothing.
+
+24
+00:01:46,886 --> 00:01:49,905
+Lowercase both sides, or "cola" misses
+"Cola."
+
+25
+00:01:50,505 --> 00:01:52,421
+Restock button, plus ten.
+
+26
+00:01:52,421 --> 00:01:57,173
+Actions: On Tap, Update Item at Index —
+this card's own index,
+
+27
+00:01:57,173 --> 00:02:02,692
+its position in the list, so it restocks
+its own product, not the first.
+
+28
+00:02:02,692 --> 00:02:08,210
+stockQty plus ten. Snackbar: Restocked ten
+plus — the app saying "done."
+
+29
+00:02:08,810 --> 00:02:09,539
+Mini test.
+
+30
+00:02:09,539 --> 00:02:15,300
+Six cards: Noodles one fifty, forty, Cola
+green; one seventy-five, twenty-four;
+
+31
+00:02:15,300 --> 00:02:21,425
+Milk Tin three fifty, twelve; Detergent
+nine, six; Body Lotion twelve, three, amber;
+
+32
+00:02:21,425 --> 00:02:24,998
+Pain Relief four, zero, red. Type cola:
+one card.
+
+33
+00:02:24,998 --> 00:02:30,977
+Restock Pain Relief: zero to ten, red to
+green. Restart and the seeded six return.
+
+34
+00:02:31,577 --> 00:02:36,298
+Pause here — your screen should now show
+six cards, working search,
+
+35
+00:02:36,298 --> 00:02:38,624
+and restock adding ten correctly.
+

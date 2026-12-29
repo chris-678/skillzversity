@@ -1,0 +1,6 @@
+file '/home/hatch/workspace/tutorial-videos/shopkeeper-tracker/full-tutorial-audio/work-v2/paras/ch13-p04-s0.wav'
+file '/home/hatch/workspace/tutorial-videos/shopkeeper-tracker/full-tutorial-audio/work-v2/paras/ch13-p04-s1.wav'
+file '/home/hatch/workspace/tutorial-videos/shopkeeper-tracker/full-tutorial-audio/work-v2/paras/ch13-p04-s2.wav'
+file '/home/hatch/workspace/tutorial-videos/shopkeeper-tracker/full-tutorial-audio/work-v2/paras/ch13-p04-s3.wav'
+file '/home/hatch/workspace/tutorial-videos/shopkeeper-tracker/full-tutorial-audio/work-v2/paras/ch13-p04-s4.wav'
+file '/home/hatch/workspace/tutorial-videos/shopkeeper-tracker/full-tutorial-audio/work-v2/paras/ch13-p04-s5.wav'

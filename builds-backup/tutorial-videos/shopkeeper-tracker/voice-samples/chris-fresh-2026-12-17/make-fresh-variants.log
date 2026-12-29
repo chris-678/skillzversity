@@ -1,0 +1,9 @@
+4 chunks
+0 206 Welcome to Skillzversity. In this tutorial, we are building a simple sales and s
+1 215 First, look at the dashboard. It shows today's sales, today's profit, low-stock 
+2 202 The app reduces the stock, updates profit, and saves the sale for you. If a prod
+3 212 When the customer pays, we mark it paid, and the dashboard updates. By the end o
+
+Fetching 9 files:   0%|          | 0/9 [00:00<?, ?it/s]
+Fetching 9 files: 100%|██████████| 9/9 [00:00<00:00, 539.44it/s]
+VARIANT A sample=/home/hatch/workspace/tutorial-videos/shopkeeper-tracker/voice-samples/chris-fresh-2026-12-17/speaker-segment-A-12.90-47.45-norm.wav timestamps=12.90-47.45s

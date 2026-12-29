@@ -1,0 +1,100 @@
+1
+00:00:02,000 --> 00:00:04,130
+Ten thousand rows of sales data.
+
+2
+00:00:04,130 --> 00:00:06,315
+Your boss wants totals by region.
+
+3
+00:00:06,315 --> 00:00:07,080
+Watch this.
+
+4
+00:00:07,430 --> 00:00:09,785
+Step one: click any cell inside
+
+5
+00:00:09,785 --> 00:00:12,140
+your data. Excel now knows your
+
+6
+00:00:12,140 --> 00:00:13,070
+whole table.
+
+7
+00:00:13,420 --> 00:00:15,850
+Step two: go to Insert, choose
+
+8
+00:00:15,850 --> 00:00:18,478
+PivotTable, and click OK. A blank
+
+9
+00:00:18,478 --> 00:00:19,660
+report appears.
+
+10
+00:00:20,010 --> 00:00:22,782
+Step three: drag Region into Rows.
+
+11
+00:00:22,782 --> 00:00:25,217
+Every region now gets its own
+
+12
+00:00:25,217 --> 00:00:25,690
+line.
+
+13
+00:00:26,040 --> 00:00:28,999
+Step four: drag Sales into Values.
+
+14
+00:00:28,999 --> 00:00:31,813
+Instant totals — no formulas, no
+
+15
+00:00:31,813 --> 00:00:33,040
+manual adding.
+
+16
+00:00:33,390 --> 00:00:35,339
+Step five: one click adds a
+
+17
+00:00:35,339 --> 00:00:37,632
+chart. Now your summary tells the
+
+18
+00:00:37,632 --> 00:00:38,950
+story at a glance.
+
+19
+00:00:39,300 --> 00:00:41,828
+Ten thousand rows, summarized in under
+
+20
+00:00:41,828 --> 00:00:43,850
+a minute. That's the power of
+
+21
+00:00:43,850 --> 00:00:46,602
+PivotTables. Learn the full Excel workflow
+
+22
+00:00:46,602 --> 00:00:49,073
+in Data Analysis with Microsoft Excel
+
+23
+00:00:49,073 --> 00:00:51,151
+at Skillzversity — link in the
+
+24
+00:00:51,151 --> 00:00:53,398
+description. And ask Atlas in our
+
+25
+00:00:53,398 --> 00:00:55,420
+Telegram for the exact lesson.
+

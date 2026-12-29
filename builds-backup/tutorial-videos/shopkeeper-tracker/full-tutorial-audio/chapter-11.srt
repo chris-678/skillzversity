@@ -1,0 +1,126 @@
+1
+00:00:00,000 --> 00:00:01,615
+What: the profit view.
+
+2
+00:00:01,615 --> 00:00:03,229
+Sales say money moved;
+
+3
+00:00:03,229 --> 00:00:07,853
+profit says money earned — a busy shop a
+versus profitable one.
+
+4
+00:00:07,853 --> 00:00:13,577
+This page turns Chapter 7's calculations
+into decisions: what to stock deeper,
+
+5
+00:00:13,577 --> 00:00:15,926
+which category carries the shop.
+
+6
+00:00:16,526 --> 00:00:18,737
+Bind Profit Today and This Week.
+
+7
+00:00:18,737 --> 00:00:23,918
+Best-Selling Product: bestSellerQty above
+zero shows name and units — Cola,
+
+8
+00:00:23,918 --> 00:00:29,307
+three units sold. At zero: No sales yet.
+Conditional Visibility swaps the two.
+
+9
+00:00:29,307 --> 00:00:33,797
+Promotion needs strictly greater; a tie
+keeps the earlier leader.
+
+10
+00:00:34,397 --> 00:00:40,608
+Sales by category — five bars, no chart A
+library. bar is a number wearing a shape.
+
+11
+00:00:40,608 --> 00:00:42,853
+Build one; copy it four times.
+
+12
+00:00:42,853 --> 00:00:47,942
+Track: three hundred wide, fourteen high,
+light grey, corners seven.
+
+13
+00:00:47,942 --> 00:00:53,555
+Critical: Child Alignment centre-left, X —
+minus one it pins the fill left,
+
+14
+00:00:53,555 --> 00:00:59,018
+free to be narrower. Skip it and every at
+fill screams full zero dollars.
+
+15
+00:00:59,018 --> 00:01:02,311
+We shipped that bug; Chapter 14 revisits
+it.
+
+16
+00:01:02,311 --> 00:01:08,223
+Fill: teal, width equals category total at
+times fifteen, capped three hundred.
+
+17
+00:01:08,223 --> 00:01:11,216
+Household nine: one hundred thirty-five.
+
+18
+00:01:11,816 --> 00:01:17,048
+Duplicate four times; bind each fill and
+total to its own category.
+
+19
+00:01:17,048 --> 00:01:23,530
+One wrong binding and two categories each
+mirror other forever. Check each by name.
+
+20
+00:01:23,530 --> 00:01:26,419
+All five zero: No category sales yet.
+
+21
+00:01:27,019 --> 00:01:27,689
+Mini test.
+
+22
+00:01:27,689 --> 00:01:32,182
+After cash, transfer, and settled credit:
+Profit seven twenty-five;
+
+23
+00:01:32,182 --> 00:01:36,875
+Cola best seller; Food seven, Drinks five
+twenty-five, Household nine;
+
+24
+00:01:36,875 --> 00:01:39,758
+Personal Care and Health zero, tracks
+grey.
+
+25
+00:01:39,758 --> 00:01:44,719
+Delete the Milk Tin sale: profit five Food
+twenty-five, zero, bar drained.
+
+26
+00:01:44,719 --> 00:01:47,401
+The page followed every event untouched.
+
+27
+00:01:48,001 --> 00:01:54,598
+Pause here — your screen should now show a
+profit, best seller, and five live bars.
+

@@ -1,0 +1,163 @@
+1
+00:00:00,000 --> 00:00:02,921
+Welcome back to Social Ads Foundations.
+
+2
+00:00:02,971 --> 00:00:06,883
+Lesson one point two is campaigns, ad sets, and ads.
+
+3
+00:00:06,933 --> 00:00:13,358
+This time we are inside the real Meta Ads Manager, in the Skillzversity Demo account.
+
+4
+00:00:13,408 --> 00:00:24,328
+By the end, you will name the decision each level owns, follow a draft from objective to preview, and discard it without publishing or spending.
+
+5
+00:00:24,378 --> 00:00:27,067
+Here is the demo account dashboard.
+
+6
+00:00:27,117 --> 00:00:34,265
+Near the top are the three tabs that teach the whole hierarchy: Campaigns, Ad sets, and Ads.
+
+7
+00:00:34,315 --> 00:00:38,881
+The account is empty, so there is no client data on screen.
+
+8
+00:00:38,931 --> 00:00:42,090
+The green Create button starts the build.
+
+9
+00:00:42,140 --> 00:00:48,271
+Remember the order, because every setting belongs to one of these three levels.
+
+10
+00:00:48,321 --> 00:00:53,479
+Clicking Create asks the campaign question first: choose a campaign objective.
+
+11
+00:00:53,529 --> 00:00:57,685
+Awareness, Traffic, Engagement, Leads, App promotion, or Sales.
+
+12
+00:00:57,735 --> 00:01:04,095
+One campaign carries one objective, because that choice tells Meta which result to optimise for.
+
+13
+00:01:04,145 --> 00:01:10,037
+In this draft, Traffic was selected, so the system would look for people likely to click.
+
+14
+00:01:10,087 --> 00:01:16,587
+At campaign level, Meta shows the draft status and a campaign score with recommendations.
+
+15
+00:01:16,637 --> 00:01:20,193
+Treat the score as advice, not as proof of sales.
+
+16
+00:01:20,243 --> 00:01:25,272
+The campaign still owns only the objective and the overall structure.
+
+17
+00:01:25,322 --> 00:01:30,497
+Audience targeting and the creative itself live at the next two levels.
+
+18
+00:01:30,547 --> 00:01:35,824
+The ad set is where audience, budget, placements, and schedule belong.
+
+19
+00:01:35,874 --> 00:01:43,435
+Watch the estimated audience size on the right: thirty one million to thirty six point five million.
+
+20
+00:01:43,485 --> 00:01:45,718
+That is a very broad audience.
+
+21
+00:01:45,768 --> 00:01:52,263
+The narration must match the screen, so we do not call this a Toronto bakery audience.
+
+22
+00:01:52,313 --> 00:02:01,249
+As the draft settings changed, the estimate moved to twenty one point one million to twenty four point nine million.
+
+23
+00:02:01,299 --> 00:02:06,671
+That movement is the lesson: ad set choices change who can see the ad.
+
+24
+00:02:06,721 --> 00:02:14,029
+Before spending, read the estimate and ask whether it matches the market you intended to reach.
+
+25
+00:02:14,079 --> 00:02:17,802
+Finally, the ad level is what people actually see.
+
+26
+00:02:17,852 --> 00:02:25,348
+Here is the real preview in the demo draft, using an existing Skillzversity post about Career Tools.
+
+27
+00:02:25,398 --> 00:02:29,498
+Always inspect the preview exactly as a customer would.
+
+28
+00:02:29,548 --> 00:02:36,666
+If the preview is blank, cropped, or confusing, the ad is not ready, whatever the settings say.
+
+29
+00:02:36,716 --> 00:02:40,685
+We built in draft only, so now we discard the draft.
+
+30
+00:02:40,735 --> 00:02:49,109
+The dialog warns that unpublished changes will be discarded, and the account ID is blurred in this recording.
+
+31
+00:02:49,159 --> 00:02:52,587
+Nothing was published and no money was spent.
+
+32
+00:02:52,637 --> 00:02:57,997
+Draft building is how you practise safely before a real budget exists.
+
+33
+00:02:58,047 --> 00:03:03,274
+After discarding, we are back at the Ads tab in the empty demo account.
+
+34
+00:03:03,324 --> 00:03:05,206
+That clean ending matters.
+
+35
+00:03:05,256 --> 00:03:13,233
+A professional can show the build, explain each level, and leave no accidental campaign running behind them.
+
+36
+00:03:13,283 --> 00:03:21,984
+Your practice: open Ads Manager, screenshot the Campaigns, Ad sets, and Ads tabs, and write one decision each level owns.
+
+37
+00:03:22,034 --> 00:03:23,575
+Campaign is objective.
+
+38
+00:03:23,625 --> 00:03:26,685
+Ad set is audience, budget, and placements.
+
+39
+00:03:26,735 --> 00:03:28,927
+Ad is image, words, and button.
+
+40
+00:03:28,977 --> 00:03:33,049
+Save it for your capstone portfolio, then take the check.
+
+41
+00:03:33,099 --> 00:03:35,870
+Next lesson, objectives and the funnel.

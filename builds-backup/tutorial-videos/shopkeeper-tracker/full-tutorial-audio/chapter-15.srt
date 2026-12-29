@@ -1,0 +1,68 @@
+1
+00:00:00,000 --> 00:00:05,290
+Look at what you built: a shop that knows
+its sales, profit, stock, and debts.
+
+2
+00:00:05,290 --> 00:00:05,832
+No code.
+
+3
+00:00:05,832 --> 00:00:11,054
+Your skills: widgets; Properties; pages
+and working back buttons; data types;
+
+4
+00:00:11,054 --> 00:00:16,344
+app state and lists; Generate Dynamic and
+Children; binding; forms validation;
+
+5
+00:00:16,344 --> 00:00:21,362
+actions and chains; conditions, guards,
+conditional colours; calculations;
+
+6
+00:00:21,362 --> 00:00:26,042
+search and filters; empty states; dialogs
+that ask before destroying;
+
+7
+00:00:26,042 --> 00:00:31,060
+Test Mode proof — predict, tap, compare.
+That is the core of app building.
+
+8
+00:00:31,660 --> 00:00:38,467
+One honest boundary: this project keeps in
+data app state — the shop's memory for the session.
+
+9
+00:00:38,467 --> 00:00:44,477
+Restart, and the seeded six return, totals
+at zero. Deliberate: master state first.
+
+10
+00:00:44,477 --> 00:00:49,112
+A real database, remembering across is its
+restarts, own lesson,
+
+11
+00:00:49,112 --> 00:00:54,253
+built directly on everything you just did.
+Nothing here is thrown away.
+
+12
+00:00:54,853 --> 00:00:58,574
+One sale... and you already know today's
+profit.
+
+13
+00:00:58,574 --> 00:01:04,310
+Subscribe for Project 2 — it builds on the
+these exact skills. Build shop.
+
+14
+00:01:04,310 --> 00:01:06,325
+Then build the next thing.
+

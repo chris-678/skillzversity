@@ -1,0 +1,22 @@
+
+Fetching 9 files:   0%|          | 0/9 [00:00<?, ?it/s]
+Fetching 9 files: 100%|██████████| 9/9 [00:00<00:00, 901.91it/s]
+latents ready 4s
+ch1 p1 done elapsed=115s words_done=20 :: Two taps. Two Colas, three dollars fifty. Stock dr
+ch1 p2 done elapsed=271s words_done=59 :: A shopkeeper sells all day. At night, three questi
+ch2 p0 done elapsed=546s words_done=95 :: We are building a Shopkeeper Sales and Stock Track
+The text length exceeds the character limit of 250 for language 'en', this might cause truncated audio: this series teaches flutterflow by building real p...
+ch2 p1 done elapsed=844s words_done=165 :: This series teaches FlutterFlow by building real p
+ch2 p2 done elapsed=1022s words_done=187 :: Every price here is in US dollars, and every numbe
+ch2 p3 done elapsed=1104s words_done=207 :: Pause here, your screen should now show the full w
+ch3 p0 done elapsed=1287s words_done=234 :: What: create a blank project. Why blank: you learn
+The text length exceeds the character limit of 250 for language 'en', this might cause truncated audio: what you'll see: the workspace. top, toolbar. left...
+ch3 p1 done elapsed=1590s words_done=288 :: What you'll see: the workspace. Top, toolbar. Left
+ch3 p2 done elapsed=1882s words_done=326 :: Now add eight empty pages: Dashboard, Products, Pr
+ch3 p3 done elapsed=1967s words_done=341 :: Pause here, your screen should now show eight page
+The text length exceeds the character limit of 250 for language 'en', this might cause truncated audio: what: define three data types, product, sale, and ...
+ch4 p0 done elapsed=2256s words_done=387 :: What: define three data types, Product, Sale, and 
+ch4 p1 done elapsed=2480s words_done=418 :: Product: name, cost and selling price, stock, sold
+The text length exceeds the character limit of 250 for language 'en', this might cause truncated audio: now app state, the app's memory while it runs. thr...
+ch4 p2 done elapsed=2789s words_done=463 :: Now app state, the app's memory while it runs. Thr
+The text length exceeds the character limit of 250 for language 'en', this might cause truncated audio: seed six products. noodles: eighty cents to a doll...

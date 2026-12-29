@@ -1,0 +1,50 @@
+[Script Info]
+Title: Shopkeeper Segment
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Cap,DejaVu Sans,44,&H00FFFFFF,&H000000FF,&H00101830,&H64000000,-1,0,0,0,100,100,0,0,1,3,1,2,120,120,40,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:01.60,0:00:07.68,Cap,,0,0,0,,What: the full test. Building is half the job; proving is the other half.
+Dialogue: 0,0:00:07.68,0:00:11.18,Cap,,0,0,0,,Test Mode runs the app as a user meets it.
+Dialogue: 0,0:00:11.18,0:00:16.93,Cap,,0,0,0,,Eight flows, one fresh session, every we number predicted before tap.
+Dialogue: 0,0:00:16.93,0:00:19.27,Cap,,0,0,0,,A test you predict is proof.
+Dialogue: 0,0:00:19.27,0:00:25.52,Cap,,0,0,0,,Fresh: six seeded products, totals zero, No sales yet today, low stock two.
+Dialogue: 0,0:00:26.12,0:00:32.01,Cap,,0,0,0,,Flow one, products. Search cola: one Save result. empty: refused.
+Dialogue: 0,0:00:32.01,0:00:39.08,Cap,,0,0,0,,Add Test Soap: one twenty, two dollars, to ten. Product saved. Edit two fifty.
+Dialogue: 0,0:00:39.08,0:00:45.87,Cap,,0,0,0,,Restock: twenty. Delete: dialog asks; Six confirm; Product deleted. remain.
+Dialogue: 0,0:00:45.87,0:00:47.32,Cap,,0,0,0,,Flow one passes.
+Dialogue: 0,0:00:47.92,0:00:51.52,Cap,,0,0,0,,Flow two, cash. Three Colas: five twenty-five.
+Dialogue: 0,0:00:51.52,0:00:57.63,Cap,,0,0,0,,Dashboard: five twenty-five, two Stock to twenty-five. twenty-four twenty-one.
+Dialogue: 0,0:00:57.63,0:00:58.88,Cap,,0,0,0,,Flow two passes.
+Dialogue: 0,0:00:59.48,0:01:00.95,Cap,,0,0,0,,Flow three, the guard.
+Dialogue: 0,0:01:00.95,0:01:05.22,Cap,,0,0,0,,Five Body Lotions against three: refused — only three available.
+Dialogue: 0,0:01:05.22,0:01:08.76,Cap,,0,0,0,,Stock still three; totals unmoved. Flow three passes.
+Dialogue: 0,0:01:09.36,0:01:13.24,Cap,,0,0,0,,Flow four, transfer. Two Milk Tins: seven dollars.
+Dialogue: 0,0:01:13.24,0:01:16.97,Cap,,0,0,0,,Dashboard: twelve twenty-five, four twenty-five.
+Dialogue: 0,0:01:16.97,0:01:22.95,Cap,,0,0,0,,History shows the entry with its time. to Stock twelve ten. Flow four passes.
+Dialogue: 0,0:01:23.55,0:01:28.93,Cap,,0,0,0,,Flow five, credit. Detergent, nine for to dollars, Amina. Saved credit book.
+Dialogue: 0,0:01:28.93,0:01:34.16,Cap,,0,0,0,,Outstanding nine; sales unchanged. six to Detergent five; low stock three.
+Dialogue: 0,0:01:34.16,0:01:37.27,Cap,,0,0,0,,The book: Amina owes nine. Flow five passes.
+Dialogue: 0,0:01:37.87,0:01:43.16,Cap,,0,0,0,,Flow six, settle. Mark as Paid. Amina the leaves book; outstanding zero.
+Dialogue: 0,0:01:43.16,0:01:47.05,Cap,,0,0,0,,Dashboard: twenty-one twenty-five, seven twenty-five.
+Dialogue: 0,0:01:47.05,0:01:52.78,Cap,,0,0,0,,Profit: Cola best seller; Household nine, Food seven, Drinks five twenty-five.
+Dialogue: 0,0:01:52.78,0:01:53.95,Cap,,0,0,0,,Flow six passes.
+Dialogue: 0,0:01:54.55,0:01:59.43,Cap,,0,0,0,,Flow seven, history. Today: three entries summing to twenty-one twenty-five.
+Dialogue: 0,0:01:59.43,0:02:03.03,Cap,,0,0,0,,Delete the Milk Tin entry: Sale deleted, stock restored;
+Dialogue: 0,0:02:03.03,0:02:08.03,Cap,,0,0,0,,Milk Tin ten back to twelve; dashboard fourteen twenty-five, five twenty-five.
+Dialogue: 0,0:02:08.03,0:02:09.19,Cap,,0,0,0,,Flow seven passes.
+Dialogue: 0,0:02:09.79,0:02:11.84,Cap,,0,0,0,,Flow eight, warnings and truth.
+Dialogue: 0,0:02:11.84,0:02:16.53,Cap,,0,0,0,,Low Stock: three — Detergent five, Body Lotion three, Pain Relief zero.
+Dialogue: 0,0:02:16.53,0:02:21.43,Cap,,0,0,0,,Restock each: fifteen, thirteen, ten. List empties; count zero, calm dark.
+Dialogue: 0,0:02:21.43,0:02:23.48,Cap,,0,0,0,,Profit final: five twenty-five;
+Dialogue: 0,0:02:23.48,0:02:28.37,Cap,,0,0,0,,Food zero — the deleted Milk Tin took its seven — Drinks five twenty-five,
+Dialogue: 0,0:02:28.37,0:02:29.36,Cap,,0,0,0,,Household nine.
+Dialogue: 0,0:02:29.36,0:02:34.13,Cap,,0,0,0,,Final dashboard: fourteen twenty-five, low five twenty-five, stock zero,
+Dialogue: 0,0:02:34.13,0:02:39.09,Cap,,0,0,0,,outstanding zero. Eight flows, every That number exact. is what done means.
+Dialogue: 0,0:02:39.69,0:02:45.94,Cap,,0,0,0,,Pause here — your screen should now show a working shop, all agreeing to the cent.

@@ -1,0 +1,4 @@
+file '/home/hatch/workspace/tutorial-videos/shopkeeper-tracker/segment-pipeline/work/short1.mp4'
+file '/home/hatch/workspace/tutorial-videos/shopkeeper-tracker/segment-pipeline/work/short2.mp4'
+file '/home/hatch/workspace/tutorial-videos/shopkeeper-tracker/segment-pipeline/work/short3.mp4'
+file '/home/hatch/workspace/tutorial-videos/shopkeeper-tracker/segment-pipeline/work/short4.mp4'

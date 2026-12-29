@@ -1,0 +1,129 @@
+1
+00:00:00,000 --> 00:00:04,706
+What: sales history — the receipt spike,
+searchable by period.
+
+2
+00:00:04,706 --> 00:00:10,701
+The shopkeeper must answer "what did I for
+sell?" any period, and fix mistakes.
+
+3
+00:00:10,701 --> 00:00:14,724
+Every Sale carries its createdAt time from
+Chapter 4;
+
+4
+00:00:14,724 --> 00:00:18,139
+this page is where that field earns its
+keep.
+
+5
+00:00:18,739 --> 00:00:24,711
+Three chips: Today, This Week, All. Page
+state selectedFilter remembers the choice.
+
+6
+00:00:24,711 --> 00:00:26,509
+A filter deletes nothing;
+
+7
+00:00:26,509 --> 00:00:33,776
+it shows the slice you asked for — pulling
+today's receipts off the spike while the rest stay spiked.
+
+8
+00:00:34,376 --> 00:00:38,110
+The list: Generate Dynamic Children from
+sales, reversed.
+
+9
+00:00:38,110 --> 00:00:43,614
+The filter compares each createdAt: Today
+keeps today's date; This Week, seven days;
+
+10
+00:00:43,614 --> 00:00:48,069
+All, everything. Rows show product, time.
+quantity, payment, amount,
+
+11
+00:00:48,069 --> 00:00:53,572
+Dates are the fiddliest beginner topic:
+build one filter, test it, copy the pattern.
+
+12
+00:00:53,572 --> 00:00:57,896
+Today showing yesterday's sale? Compare
+dates, not raw timestamps.
+
+13
+00:00:58,496 --> 00:01:03,289
+The repair tool: a delete icon per row,
+reversing the sale exactly.
+
+14
+00:01:03,289 --> 00:01:05,364
+Remove the sale at its index.
+
+15
+00:01:05,364 --> 00:01:09,656
+Its product: stockQty plus quantity, minus
+soldQty quantity.
+
+16
+00:01:09,656 --> 00:01:15,379
+Subtract total and profit from today and
+week; subtract total from its category.
+
+17
+00:01:15,379 --> 00:01:17,883
+Then: Sale deleted, stock restored.
+
+18
+00:01:17,883 --> 00:01:24,965
+Reverse every sibling the sale touched —
+miss one subtraction and totals drift by exactly one sale,
+
+19
+00:01:24,965 --> 00:01:25,537
+forever.
+
+20
+00:01:26,137 --> 00:01:28,204
+Mini test, our running session.
+
+21
+00:01:28,204 --> 00:01:32,137
+Today: Detergent Credit Paid nine, Milk
+Tin Transfer seven,
+
+22
+00:01:32,137 --> 00:01:36,338
+Cola Cash five twenty-five — summing to
+twenty-one twenty-five,
+
+23
+00:01:36,338 --> 00:01:37,871
+the dashboard's number.
+
+24
+00:01:37,871 --> 00:01:41,604
+Delete the Milk Tin entry: Sale deleted,
+stock restored;
+
+25
+00:01:41,604 --> 00:01:46,805
+Milk Tin ten back to twelve; dashboard
+fourteen twenty-five, five twenty-five.
+
+26
+00:01:46,805 --> 00:01:51,405
+Entries and dashboard agree to the cent —
+that agreement is the test.
+
+27
+00:01:52,005 --> 00:01:58,606
+Pause here — your screen should now show
+period filtering and deletions restoring stock and totals.
+

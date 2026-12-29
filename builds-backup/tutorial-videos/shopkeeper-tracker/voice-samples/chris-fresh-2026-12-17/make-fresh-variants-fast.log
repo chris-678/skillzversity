@@ -1,0 +1,32 @@
+7 chunks
+0 110 Welcome to Skillzversity. In this tutorial, we are building a simple sales and stock track
+1 125 I will explain every step slowly, and I will tell you what each button does before we clic
+2 77 It shows today's sales, today's profit, low-stock warnings, and recent sales.
+3 178 When a customer buys two bottles of cola at one dollar seventy-five each, the total is thr
+4 131 If a product is running low, the app warns you early. If a customer buys on credit, we sav
+5 67 When the customer pays, we mark it paid, and the dashboard updates.
+6 144 By the end of this lesson, you will understand widgets, layout, state, lists, forms, calcu
+
+Fetching 9 files:   0%|          | 0/9 [00:00<?, ?it/s]
+Fetching 9 files: 100%|██████████| 9/9 [00:00<00:00, 1241.94it/s]
+VARIANT A sample=/home/hatch/workspace/tutorial-videos/shopkeeper-tracker/voice-samples/chris-fresh-2026-12-17/speaker-segment-A-12.90-47.45-norm.wav timestamps=12.90-47.45s
+latents A 5.0s
+done A 0 113.5s dur=10.17s
+done A 1 105.6s dur=9.28s
+done A 2 62.1s dur=6.22s
+done A 3 129.2s dur=12.49s
+done A 4 121.6s dur=11.09s
+done A 5 62.2s dur=5.61s
+done A 6 143.4s dur=11.88s
+VARIANT DONE A /home/hatch/workspace/tutorial-videos/shopkeeper-tracker/voice-samples/chris-fresh-2026-12-17/chris-fresh-voice-test-variant-A.mp3
+VARIANT B sample=/home/hatch/workspace/tutorial-videos/shopkeeper-tracker/voice-samples/chris-fresh-2026-12-17/speaker-segment-B-53.43-95.05-norm.wav timestamps=53.43-95.05s
+latents B 4.4s
+done B 0 93.3s dur=8.35s
+done B 1 141.8s dur=12.21s
+done B 2 83.5s dur=7.98s
+done B 3 186.5s dur=16.81s
+done B 4 118.8s dur=11.37s
+done B 5 55.0s dur=5.39s
+done B 6 183.1s dur=16.58s
+VARIANT DONE B /home/hatch/workspace/tutorial-videos/shopkeeper-tracker/voice-samples/chris-fresh-2026-12-17/chris-fresh-voice-test-variant-B.mp3
+ALL VARIANTS DONE

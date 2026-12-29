@@ -1,0 +1,133 @@
+1
+00:00:00,000 --> 00:00:01,682
+What: the credit book.
+
+2
+00:00:01,682 --> 00:00:07,185
+"I will pay tomorrow" is real shop life;
+forgotten credit is lost money.
+
+3
+00:00:07,185 --> 00:00:12,383
+Paper forgets. This page remembers: who,
+what, how much, since when.
+
+4
+00:00:12,983 --> 00:00:15,103
+Header: Total Outstanding Credit,
+
+5
+00:00:15,103 --> 00:00:19,792
+bound to totalOutstanding — the number,
+dashboard's from the same memory,
+
+6
+00:00:19,792 --> 00:00:24,673
+so the screens never disagree. List: from
+Generate Dynamic Children debtors.
+
+7
+00:00:24,673 --> 00:00:27,885
+Rows: customer, Owes with the amount,
+goods taken,
+
+8
+00:00:27,885 --> 00:00:32,060
+date — everything needed to ask for money
+politely and precisely.
+
+9
+00:00:32,660 --> 00:00:38,793
+Empty state: debtors length zero shows —
+No one owes you money right now.
+
+10
+00:00:38,793 --> 00:00:40,474
+Never leave a blank.
+
+11
+00:00:40,474 --> 00:00:46,355
+Each row carries Mark as Paid — now the in
+most careful chain the app.
+
+12
+00:00:46,955 --> 00:00:49,644
+Mark as Paid — ten actions, in order.
+
+13
+00:00:49,644 --> 00:00:55,604
+One: Add to sales from the debtor — total
+equals amount owed, profit carried over,
+
+14
+00:00:55,604 --> 00:01:01,564
+payment Credit Paid, createdAt now. Two to
+five: today and week, sales and profit.
+
+15
+00:01:01,564 --> 00:01:04,399
+Six: totalOutstanding minus the amount.
+
+16
+00:01:04,399 --> 00:01:07,960
+Seven: the five category conditionals; one
+fires.
+
+17
+00:01:07,960 --> 00:01:13,339
+Eight: best-seller re-check via — never to
+productIndex add soldQty again;
+
+18
+00:01:13,339 --> 00:01:19,008
+units were counted on credit day. Nine: at
+remove the debtor this row's index.
+
+19
+00:01:19,008 --> 00:01:24,241
+Ten: Marked as paid. Stock never drops it
+here; dropped when goods left.
+
+20
+00:01:24,841 --> 00:01:29,960
+Mini test. Detergent on credit for Amina,
+nine dollars. Book: Amina owes nine.
+
+21
+00:01:29,960 --> 00:01:35,145
+Outstanding nine; dashboard sales — no has
+unchanged money arrived. Amina pays.
+
+22
+00:01:35,145 --> 00:01:40,396
+Mark as Paid: book empties; dashboard
+twenty-one twenty-five, seven twenty-five;
+
+23
+00:01:40,396 --> 00:01:44,137
+History top Detergent, Credit Paid, nine;
+Household nine.
+
+24
+00:01:44,137 --> 00:01:48,929
+Detergent stock: still five — it fell on
+credit day. Stock falling twice?
+
+25
+00:01:48,929 --> 00:01:53,129
+Your chain touches stock; remove that
+action. Outstanding stuck?
+
+26
+00:01:53,129 --> 00:01:54,573
+Action six is missing.
+
+27
+00:01:55,173 --> 00:02:00,265
+Pause here — your screen should now show
+credit settled, totals correct,
+
+28
+00:02:00,265 --> 00:02:01,326
+the book empty.
+

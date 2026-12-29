@@ -1,0 +1,11 @@
+
+Fetching 9 files:   0%|          | 0/9 [00:00<?, ?it/s]
+Fetching 9 files: 100%|██████████| 9/9 [00:00<00:00, 904.79it/s]
+latents ready 3s
+ch2 p1 done elapsed=327s words_done=61 :: Here are your skills up front. Widgets and layout,
+ch3 p1 done elapsed=548s words_done=107 :: What you'll see: the workspace. Top, toolbar. Left
+ch4 p0 done elapsed=722s words_done=144 :: What: define three data types, Product, Sale, and 
+ch4 p1 done elapsed=949s words_done=175 :: Product: name, cost and selling price, stock, sold
+ch4 p2 done elapsed=1122s words_done=207 :: Now app state, the app's memory while it runs. Thr
+ch4 p3 done elapsed=1376s words_done=250 :: Seed six products. Noodles: eighty cents to a doll
+ch4 p4 done elapsed=1449s words_done=268 :: Pause here, your screen should now show three data

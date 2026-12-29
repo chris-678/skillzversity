@@ -1,0 +1,42 @@
+[Script Info]
+Title: Shopkeeper Segment
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Cap,DejaVu Sans,44,&H00FFFFFF,&H000000FF,&H00101830,&H64000000,-1,0,0,0,100,100,0,0,1,3,1,2,120,120,40,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:01.60,0:00:07.48,Cap,,0,0,0,,Seven traps catch almost every beginner — every one appeared in this build.
+Dialogue: 0,0:00:07.48,0:00:10.85,Cap,,0,0,0,,For each: what it looks like, why, the fix.
+Dialogue: 0,0:00:11.45,0:00:16.66,Cap,,0,0,0,,Trap one: typed text instead of binding — every card reading Product Name.
+Dialogue: 0,0:00:16.66,0:00:20.25,Cap,,0,0,0,,Why: fixed words, not data. Fix: Set from Variable.
+Dialogue: 0,0:00:20.25,0:00:23.41,Cap,,0,0,0,,Words are decoration; binding is information.
+Dialogue: 0,0:00:24.01,0:00:26.74,Cap,,0,0,0,,Trap two: a bar full-width at zero.
+Dialogue: 0,0:00:26.74,0:00:31.88,Cap,,0,0,0,,Why: the track stretches its child; Child Alignment was never set.
+Dialogue: 0,0:00:31.88,0:00:36.39,Cap,,0,0,0,,Fix: centre-left, X minus one — then zero looks like zero.
+Dialogue: 0,0:00:36.99,0:00:42.60,Cap,,0,0,0,,Trap three: missing back buttons. Looks a like: page you cannot leave.
+Dialogue: 0,0:00:42.60,0:00:47.17,Cap,,0,0,0,,Why: Show Default Button ships off, and nobody warns you.
+Dialogue: 0,0:00:47.17,0:00:52.55,Cap,,0,0,0,,Fix: turn it on everywhere, then test the trip home from each page.
+Dialogue: 0,0:00:52.55,0:00:55.59,Cap,,0,0,0,,We found five pages stranded this way.
+Dialogue: 0,0:00:56.19,0:01:01.95,Cap,,0,0,0,,Trap four: the stale best seller. Looks like: profit right, best seller wrong.
+Dialogue: 0,0:01:01.95,0:01:07.41,Cap,,0,0,0,,Why: a sale touches six things — stock, sold count, today, week, category,
+Dialogue: 0,0:01:07.41,0:01:11.40,Cap,,0,0,0,,best seller — and one was skipped. Fix: the checklist.
+Dialogue: 0,0:01:11.40,0:01:14.35,Cap,,0,0,0,,Name every update; find the missing one.
+Dialogue: 0,0:01:14.95,0:01:18.89,Cap,,0,0,0,,Trap five: deleting without asking — one tap, product gone.
+Dialogue: 0,0:01:18.89,0:01:23.96,Cap,,0,0,0,,Why: delete fired directly. Fix: Show only Dialog first, removal on confirm.
+Dialogue: 0,0:01:23.96,0:01:26.03,Cap,,0,0,0,,Destructive actions always ask.
+Dialogue: 0,0:01:26.63,0:01:31.55,Cap,,0,0,0,,Trap six: page stacking — eight Back ghost presses through copies.
+Dialogue: 0,0:01:31.55,0:01:37.44,Cap,,0,0,0,,Why: Save used Navigate To each time. Fix: Navigate Back for finishing actions.
+Dialogue: 0,0:01:37.44,0:01:39.90,Cap,,0,0,0,,Go back to the screen that waits.
+Dialogue: 0,0:01:40.50,0:01:44.88,Cap,,0,0,0,,Trap seven: the warning that cries wolf — orange at zero.
+Dialogue: 0,0:01:44.88,0:01:48.19,Cap,,0,0,0,,Why: the colour was fixed, not conditional.
+Dialogue: 0,0:01:48.19,0:01:51.81,Cap,,0,0,0,,Fix: orange only above zero, calm dark at zero.
+Dialogue: 0,0:01:51.81,0:01:56.43,Cap,,0,0,0,,A warning that never rests teaches users to ignore warnings.
+Dialogue: 0,0:01:57.83,0:02:03.67,Cap,,0,0,0,,Test the refusals, not only the happy the path: oversell, the empty form,
+Dialogue: 0,0:02:03.67,0:02:07.91,Cap,,0,0,0,,the cancelled delete. Apps earn trust at their edges.
+Dialogue: 0,0:02:07.91,0:02:13.02,Cap,,0,0,0,,Predict, tap, compare — that loop is the whole craft of testing,
+Dialogue: 0,0:02:13.02,0:02:15.98,Cap,,0,0,0,,and you have now done it eight times.

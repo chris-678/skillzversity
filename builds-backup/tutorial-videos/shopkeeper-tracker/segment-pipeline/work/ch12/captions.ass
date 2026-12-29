@@ -1,0 +1,40 @@
+[Script Info]
+Title: Shopkeeper Segment
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Cap,DejaVu Sans,44,&H00FFFFFF,&H000000FF,&H00101830,&H64000000,-1,0,0,0,100,100,0,0,1,3,1,2,120,120,40,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:01.60,0:00:03.28,Cap,,0,0,0,,What: the credit book.
+Dialogue: 0,0:00:03.28,0:00:08.79,Cap,,0,0,0,,"I will pay tomorrow" is real shop life; forgotten credit is lost money.
+Dialogue: 0,0:00:08.79,0:00:13.98,Cap,,0,0,0,,Paper forgets. This page remembers: who, what, how much, since when.
+Dialogue: 0,0:00:14.58,0:00:16.70,Cap,,0,0,0,,Header: Total Outstanding Credit,
+Dialogue: 0,0:00:16.70,0:00:21.39,Cap,,0,0,0,,bound to totalOutstanding — the number, dashboard's from the same memory,
+Dialogue: 0,0:00:21.39,0:00:26.27,Cap,,0,0,0,,so the screens never disagree. List: from Generate Dynamic Children debtors.
+Dialogue: 0,0:00:26.27,0:00:29.49,Cap,,0,0,0,,Rows: customer, Owes with the amount, goods taken,
+Dialogue: 0,0:00:29.49,0:00:33.66,Cap,,0,0,0,,date — everything needed to ask for money politely and precisely.
+Dialogue: 0,0:00:34.26,0:00:40.39,Cap,,0,0,0,,Empty state: debtors length zero shows — No one owes you money right now.
+Dialogue: 0,0:00:40.39,0:00:42.07,Cap,,0,0,0,,Never leave a blank.
+Dialogue: 0,0:00:42.07,0:00:47.95,Cap,,0,0,0,,Each row carries Mark as Paid — now the in most careful chain the app.
+Dialogue: 0,0:00:48.55,0:00:51.24,Cap,,0,0,0,,Mark as Paid — ten actions, in order.
+Dialogue: 0,0:00:51.24,0:00:57.20,Cap,,0,0,0,,One: Add to sales from the debtor — total equals amount owed, profit carried over,
+Dialogue: 0,0:00:57.20,0:01:03.16,Cap,,0,0,0,,payment Credit Paid, createdAt now. Two to five: today and week, sales and profit.
+Dialogue: 0,0:01:03.16,0:01:06.00,Cap,,0,0,0,,Six: totalOutstanding minus the amount.
+Dialogue: 0,0:01:06.00,0:01:09.56,Cap,,0,0,0,,Seven: the five category conditionals; one fires.
+Dialogue: 0,0:01:09.56,0:01:14.94,Cap,,0,0,0,,Eight: best-seller re-check via — never to productIndex add soldQty again;
+Dialogue: 0,0:01:14.94,0:01:20.61,Cap,,0,0,0,,units were counted on credit day. Nine: at remove the debtor this row's index.
+Dialogue: 0,0:01:20.61,0:01:25.84,Cap,,0,0,0,,Ten: Marked as paid. Stock never drops it here; dropped when goods left.
+Dialogue: 0,0:01:26.44,0:01:31.56,Cap,,0,0,0,,Mini test. Detergent on credit for Amina, nine dollars. Book: Amina owes nine.
+Dialogue: 0,0:01:31.56,0:01:36.74,Cap,,0,0,0,,Outstanding nine; dashboard sales — no has unchanged money arrived. Amina pays.
+Dialogue: 0,0:01:36.74,0:01:42.00,Cap,,0,0,0,,Mark as Paid: book empties; dashboard twenty-one twenty-five, seven twenty-five;
+Dialogue: 0,0:01:42.00,0:01:45.74,Cap,,0,0,0,,History top Detergent, Credit Paid, nine; Household nine.
+Dialogue: 0,0:01:45.74,0:01:50.53,Cap,,0,0,0,,Detergent stock: still five — it fell on credit day. Stock falling twice?
+Dialogue: 0,0:01:50.53,0:01:54.73,Cap,,0,0,0,,Your chain touches stock; remove that action. Outstanding stuck?
+Dialogue: 0,0:01:54.73,0:01:56.17,Cap,,0,0,0,,Action six is missing.
+Dialogue: 0,0:01:56.77,0:02:01.86,Cap,,0,0,0,,Pause here — your screen should now show credit settled, totals correct,
+Dialogue: 0,0:02:01.86,0:02:02.93,Cap,,0,0,0,,the book empty.

@@ -1,0 +1,39 @@
+[Script Info]
+Title: Shopkeeper Segment
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Cap,DejaVu Sans,44,&H00FFFFFF,&H000000FF,&H00101830,&H64000000,-1,0,0,0,100,100,0,0,1,3,1,2,120,120,40,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:01.60,0:00:06.31,Cap,,0,0,0,,What: sales history — the receipt spike, searchable by period.
+Dialogue: 0,0:00:06.31,0:00:12.30,Cap,,0,0,0,,The shopkeeper must answer "what did I for sell?" any period, and fix mistakes.
+Dialogue: 0,0:00:12.30,0:00:16.32,Cap,,0,0,0,,Every Sale carries its createdAt time from Chapter 4;
+Dialogue: 0,0:00:16.32,0:00:19.74,Cap,,0,0,0,,this page is where that field earns its keep.
+Dialogue: 0,0:00:20.34,0:00:26.31,Cap,,0,0,0,,Three chips: Today, This Week, All. Page state selectedFilter remembers the choice.
+Dialogue: 0,0:00:26.31,0:00:28.11,Cap,,0,0,0,,A filter deletes nothing;
+Dialogue: 0,0:00:28.11,0:00:35.38,Cap,,0,0,0,,it shows the slice you asked for — pulling today's receipts off the spike while the rest stay spiked.
+Dialogue: 0,0:00:35.98,0:00:39.71,Cap,,0,0,0,,The list: Generate Dynamic Children from sales, reversed.
+Dialogue: 0,0:00:39.71,0:00:45.21,Cap,,0,0,0,,The filter compares each createdAt: Today keeps today's date; This Week, seven days;
+Dialogue: 0,0:00:45.21,0:00:49.67,Cap,,0,0,0,,All, everything. Rows show product, time. quantity, payment, amount,
+Dialogue: 0,0:00:49.67,0:00:55.17,Cap,,0,0,0,,Dates are the fiddliest beginner topic: build one filter, test it, copy the pattern.
+Dialogue: 0,0:00:55.17,0:00:59.50,Cap,,0,0,0,,Today showing yesterday's sale? Compare dates, not raw timestamps.
+Dialogue: 0,0:01:00.10,0:01:04.89,Cap,,0,0,0,,The repair tool: a delete icon per row, reversing the sale exactly.
+Dialogue: 0,0:01:04.89,0:01:06.96,Cap,,0,0,0,,Remove the sale at its index.
+Dialogue: 0,0:01:06.96,0:01:11.26,Cap,,0,0,0,,Its product: stockQty plus quantity, minus soldQty quantity.
+Dialogue: 0,0:01:11.26,0:01:16.98,Cap,,0,0,0,,Subtract total and profit from today and week; subtract total from its category.
+Dialogue: 0,0:01:16.98,0:01:19.48,Cap,,0,0,0,,Then: Sale deleted, stock restored.
+Dialogue: 0,0:01:19.48,0:01:26.56,Cap,,0,0,0,,Reverse every sibling the sale touched — miss one subtraction and totals drift by exactly one sale,
+Dialogue: 0,0:01:26.56,0:01:27.14,Cap,,0,0,0,,forever.
+Dialogue: 0,0:01:27.74,0:01:29.80,Cap,,0,0,0,,Mini test, our running session.
+Dialogue: 0,0:01:29.80,0:01:33.74,Cap,,0,0,0,,Today: Detergent Credit Paid nine, Milk Tin Transfer seven,
+Dialogue: 0,0:01:33.74,0:01:37.94,Cap,,0,0,0,,Cola Cash five twenty-five — summing to twenty-one twenty-five,
+Dialogue: 0,0:01:37.94,0:01:39.47,Cap,,0,0,0,,the dashboard's number.
+Dialogue: 0,0:01:39.47,0:01:43.20,Cap,,0,0,0,,Delete the Milk Tin entry: Sale deleted, stock restored;
+Dialogue: 0,0:01:43.20,0:01:48.41,Cap,,0,0,0,,Milk Tin ten back to twelve; dashboard fourteen twenty-five, five twenty-five.
+Dialogue: 0,0:01:48.41,0:01:53.00,Cap,,0,0,0,,Entries and dashboard agree to the cent — that agreement is the test.
+Dialogue: 0,0:01:53.60,0:02:00.21,Cap,,0,0,0,,Pause here — your screen should now show period filtering and deletions restoring stock and totals.

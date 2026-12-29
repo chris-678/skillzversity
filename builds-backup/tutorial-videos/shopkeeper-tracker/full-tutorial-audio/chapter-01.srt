@@ -1,0 +1,46 @@
+1
+00:00:00,000 --> 00:00:06,494
+Watch this. One sale... and the app knows
+already my profit, my stock, everything.
+
+2
+00:00:06,494 --> 00:00:12,988
+No notebook. In this video, you will build
+this exact app in FlutterFlow. No code.
+
+3
+00:00:12,988 --> 00:00:13,701
+Let's go.
+
+4
+00:00:14,301 --> 00:00:16,952
+Two taps. Two Colas, three dollars fifty.
+
+5
+00:00:16,952 --> 00:00:21,414
+Stock drops from twenty-four to Profit
+twenty-two. updates instantly.
+
+6
+00:00:21,414 --> 00:00:23,160
+Nobody wrote anything down.
+
+7
+00:00:24,560 --> 00:00:30,625
+A shopkeeper sells all day. At night, How
+three questions. much did I sell?
+
+8
+00:00:30,625 --> 00:00:36,043
+How much profit? What is about to finish?
+A notebook cannot answer.
+
+9
+00:00:36,043 --> 00:00:42,350
+This app can — and you will build it, by
+click click. Pause whenever you need.
+
+10
+00:00:42,350 --> 00:00:44,938
+Detail first; speed comes later.
+

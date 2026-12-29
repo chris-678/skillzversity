@@ -1,0 +1,243 @@
+1
+00:00:00,000 --> 00:00:02,912
+Welcome back to Social Ads Foundations.
+
+2
+00:00:02,962 --> 00:00:13,771
+In Lesson 1.2, we go inside Meta Ads Manager and demystify the three levels every campaign is built from: the campaign, the ad set, and the ad.
+
+3
+00:00:13,821 --> 00:00:24,630
+By the end, you will build all three in draft, state the decision each level owns, and discard the draft without publishing or spending a cent.
+
+4
+00:00:24,680 --> 00:00:27,687
+Here is the whole lesson on one screen.
+
+5
+00:00:27,737 --> 00:00:32,077
+The campaign decides the objective, the result you want.
+
+6
+00:00:32,127 --> 00:00:38,347
+The ad set decides who sees your ads, where they appear, and how much you spend.
+
+7
+00:00:38,397 --> 00:00:44,461
+The ad decides what people actually see: the image, the words, and the button.
+
+8
+00:00:44,511 --> 00:00:49,870
+Every setting, and every fix, belongs to exactly one of these levels.
+
+9
+00:00:49,920 --> 00:00:55,446
+This is the Ads Manager dashboard for our demo account, Skillzversity Demo.
+
+10
+00:00:55,496 --> 00:01:00,205
+Notice the three tabs near the top: Campaigns, Ad sets, and Ads.
+
+11
+00:01:00,255 --> 00:01:02,361
+Those tabs are the hierarchy.
+
+12
+00:01:02,411 --> 00:01:05,781
+The green Create button starts a new campaign.
+
+13
+00:01:05,831 --> 00:01:12,175
+The table below is where delivery status and results will appear once a campaign runs.
+
+14
+00:01:12,225 --> 00:01:16,190
+Nothing here is live, and no client data is on screen.
+
+15
+00:01:16,240 --> 00:01:22,256
+Clicking Create asks the campaign question first: choose a campaign objective.
+
+16
+00:01:22,306 --> 00:01:27,156
+Awareness, Traffic, Engagement, Leads, App promotion, or Sales.
+
+17
+00:01:27,206 --> 00:01:34,855
+One campaign, one objective, because the objective tells the platform which result to optimise for.
+
+18
+00:01:34,905 --> 00:01:38,744
+For our fictional Toronto bakery, we choose Sales.
+
+19
+00:01:38,794 --> 00:01:46,910
+Choosing Traffic when you want orders is the classic beginner trap: cheap clicks, and almost nobody buys.
+
+20
+00:01:46,960 --> 00:01:55,536
+At campaign level we name the campaign so a teammate can read it in seconds: Toronto Bakery, Sales, Fresh Croissants, Demo.
+
+21
+00:01:55,586 --> 00:01:57,219
+Notice what is not here.
+
+22
+00:01:57,269 --> 00:02:01,566
+There is no audience targeting at this level, and no creative.
+
+23
+00:02:01,616 --> 00:02:09,070
+If you find yourself hunting for targeting inside the campaign, you are on the wrong floor of the building.
+
+24
+00:02:09,120 --> 00:02:11,823
+The ad set is where targeting lives.
+
+25
+00:02:11,873 --> 00:02:21,383
+For this draft we set the location to Toronto plus fifteen miles, in Ontario, and the age range to twenty-five to fifty-four.
+
+26
+00:02:21,433 --> 00:02:26,430
+We have not added any interest targeting, so I will not claim one.
+
+27
+00:02:26,480 --> 00:02:33,925
+Watch the estimated audience size on the right: four point one to four point eight million people.
+
+28
+00:02:33,975 --> 00:02:38,590
+That estimate matches exactly the location and age on screen.
+
+29
+00:02:38,640 --> 00:02:51,499
+Still in the ad set, we set a daily budget of twenty dollars for the draft and leave placements on Advantage plus, so the platform can show the ad across Facebook and Instagram.
+
+30
+00:02:51,549 --> 00:02:57,553
+Remember the rule: budget, audience, placements, and schedule are ad set decisions.
+
+31
+00:02:57,603 --> 00:03:04,190
+One ad set with a real budget learns faster than ten tiny ad sets splitting the same money.
+
+32
+00:03:04,240 --> 00:03:07,685
+Finally, the ad level: what people actually see.
+
+33
+00:03:07,735 --> 00:03:12,199
+Primary text: Fresh croissants baked every morning in Toronto.
+
+34
+00:03:12,249 --> 00:03:14,601
+Visit our fictional bakery today.
+
+35
+00:03:14,651 --> 00:03:17,004
+Headline: Fresh Croissants Daily.
+
+36
+00:03:17,054 --> 00:03:25,668
+And here is the customer-facing preview on the right, exactly as it would appear in the feed, with the Shop now button.
+
+37
+00:03:25,718 --> 00:03:30,910
+If the preview is blank, the ad is not ready, whatever the settings say.
+
+38
+00:03:30,960 --> 00:03:32,897
+This is why employers care.
+
+39
+00:03:32,947 --> 00:03:36,063
+When results disappoint, diagnose by level.
+
+40
+00:03:36,113 --> 00:03:38,197
+Getting clicks but no orders?
+
+41
+00:03:38,247 --> 00:03:40,774
+Check the campaign objective first.
+
+42
+00:03:40,824 --> 00:03:42,688
+The wrong people clicking?
+
+43
+00:03:42,738 --> 00:03:44,528
+That is ad set targeting.
+
+44
+00:03:44,578 --> 00:03:46,295
+Nobody stopping to look?
+
+45
+00:03:46,345 --> 00:03:48,061
+That is the ad creative.
+
+46
+00:03:48,111 --> 00:03:50,196
+Random tweaking burns budget.
+
+47
+00:03:50,246 --> 00:03:53,950
+Level-by-level diagnosis is the professional skill.
+
+48
+00:03:54,000 --> 00:04:03,917
+The most common beginner trap is hunting for audience settings at campaign level, then changing the objective by accident.
+
+49
+00:04:03,967 --> 00:04:07,430
+Say it with me: campaign is objective only.
+
+50
+00:04:07,480 --> 00:04:10,943
+Ad set is audience, budget, and placements.
+
+51
+00:04:10,993 --> 00:04:13,476
+Ad is image, words, and button.
+
+52
+00:04:13,526 --> 00:04:20,910
+If you can say which level owns a setting, you can build and fix campaigns with confidence.
+
+53
+00:04:20,960 --> 00:04:24,797
+We built this as a draft only, so now we discard it.
+
+54
+00:04:24,847 --> 00:04:32,197
+The dialog confirms: any changes in this ad account that have not been published will be discarded.
+
+55
+00:04:32,247 --> 00:04:37,878
+The account ID stays blurred, nothing was published, and no money was spent.
+
+56
+00:04:37,928 --> 00:04:43,110
+Draft building is how you practise safely before a real budget exists.
+
+57
+00:04:43,160 --> 00:04:52,705
+Your practice: open Ads Manager, screenshot the Campaigns, Ad sets, and Ads tabs, and write one decision each level owns.
+
+58
+00:04:52,755 --> 00:04:55,560
+Save it for your capstone portfolio.
+
+59
+00:04:55,610 --> 00:04:58,335
+Then take the three-question check.
+
+60
+00:04:58,385 --> 00:05:04,600
+Next lesson, we choose objectives from a real business goal and map the funnel.
+
+61
+00:05:04,650 --> 00:05:05,710
+See you there.

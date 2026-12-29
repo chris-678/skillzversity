@@ -1,0 +1,15 @@
+00:00 Hook: the 5-second demo
+00:46 What we're building + skills map
+02:15 Project setup
+03:50 Data types & app state
+06:15 Products page
+08:56 Product form
+11:28 Record a sale
+14:23 Dashboard
+16:32 Sales history
+18:32 Low stock
+20:24 Profit view
+22:20 Credit book
+24:22 Final full test run
+27:08 Mistakes beginners make
+29:23 Skills recap + next project

@@ -1,0 +1,192 @@
+1
+00:00:00,000 --> 00:00:03,919
+What: the record-sale screen — the heart
+of the app, the till.
+
+2
+00:00:03,919 --> 00:00:08,533
+Product, quantity, payment, done. No no
+typing prices, mental arithmetic.
+
+3
+00:00:08,533 --> 00:00:12,388
+Everything mistypeable, this screen or
+calculates constrains.
+
+4
+00:00:12,988 --> 00:00:17,085
+The picker: a ListView from products — 5's
+Chapter skill, reused.
+
+5
+00:00:17,085 --> 00:00:21,686
+Rows: name, price, stock. Tapping sets the
+selectedIndex; row highlights.
+
+6
+00:00:21,686 --> 00:00:25,404
+Page state: quantity one, payment Cash,
+customerName empty.
+
+7
+00:00:26,003 --> 00:00:29,785
+Quantity stepper: minus, number, plus — at
+guarded one;
+
+8
+00:00:29,785 --> 00:00:34,942
+selling zero items is not a sale. The live
+total: quantity times sellPrice.
+
+9
+00:00:34,942 --> 00:00:38,862
+Three Colas: five twenty-five, updating
+before your eyes.
+
+10
+00:00:39,462 --> 00:00:45,488
+Payment: three chips — Cash, Transfer, a
+POS. Below them, switch: Sell on credit.
+
+11
+00:00:45,488 --> 00:00:48,911
+Turn it on, and a customer name field
+appears.
+
+12
+00:00:48,911 --> 00:00:54,714
+Cash needs no name; credit is meaningless
+without one. Field showing for Cash?
+
+13
+00:00:54,714 --> 00:00:56,723
+Your condition is inverted.
+
+14
+00:00:57,323 --> 00:01:04,220
+The guard: a check stopping a bad action —
+before it happens "we only have three," before money moves.
+
+15
+00:01:04,220 --> 00:01:08,276
+Complete Sale, first action: quantity than
+greater stockQty?
+
+16
+00:01:08,276 --> 00:01:13,888
+Show Snackbar: Not enough stock — only,
+the stock number bound in, available. Stop.
+
+17
+00:01:13,888 --> 00:01:18,148
+Five Body Lotions against three: refused,
+everything untouched.
+
+18
+00:01:18,748 --> 00:01:23,459
+Cash, Transfer and POS branch — the action
+chain: instructions in order,
+
+19
+00:01:23,459 --> 00:01:25,030
+and order is everything.
+
+20
+00:01:25,030 --> 00:01:28,825
+One: Add to sales — total equals quantity
+times sellPrice;
+
+21
+00:01:28,825 --> 00:01:32,489
+profit equals sellPrice minus costPrice,
+times quantity.
+
+22
+00:01:32,489 --> 00:01:37,004
+Cola: seventy-five cents margin; three two
+Colas, profit twenty-five.
+
+23
+00:01:37,004 --> 00:01:41,388
+Two: update the product at selectedIndex —
+stockQty minus quantity,
+
+24
+00:01:41,388 --> 00:01:45,968
+soldQty plus quantity. Three to six: today
+and week, sales and profit.
+
+25
+00:01:45,968 --> 00:01:48,912
+Seven: five category conditionals; one
+fires.
+
+26
+00:01:48,912 --> 00:01:54,147
+Eight: if soldQty beats bestSellerQty, set
+the best seller. Nine: Sale recorded.
+
+27
+00:01:54,147 --> 00:01:59,578
+Ten: Navigate Back. Forget action eight
+and Chapter 14's stale best seller appears.
+
+28
+00:02:00,178 --> 00:02:05,680
+Credit branch — a different road. Guard is
+the name: credit without one a gift.
+
+29
+00:02:05,680 --> 00:02:10,764
+Add to debtors: customer, product, amount
+quantity, equals total, profit,
+
+30
+00:02:10,764 --> 00:02:14,177
+productIndex equals selectedIndex, now.
+createdAt
+
+31
+00:02:14,177 --> 00:02:18,704
+Update the product's stock and sold count
+— goods left the shelf.
+
+32
+00:02:18,704 --> 00:02:23,230
+But no money totals move; those wait for
+payment day, Chapter 12.
+
+33
+00:02:23,230 --> 00:02:29,011
+Snackbar: Saved to credit book. Goods and
+moving money moving are different events.
+
+34
+00:02:29,611 --> 00:02:34,429
+Mini test. Three Colas, Cash: Sale Cola to
+recorded; twenty-four twenty-one.
+
+35
+00:02:34,429 --> 00:02:38,676
+Five Body Lotions: refused. Two Milk Tins,
+Transfer: seven dollars.
+
+36
+00:02:38,676 --> 00:02:42,797
+Totals: twelve twenty-five, four Stock not
+twenty-five. dropping?
+
+37
+00:02:42,797 --> 00:02:46,030
+Action two used the wrong index; use
+selectedIndex.
+
+38
+00:02:46,630 --> 00:02:51,968
+Pause here — your screen should now show
+sales completing, oversells refused,
+
+39
+00:02:51,968 --> 00:02:54,117
+and credit routing to the book.
+

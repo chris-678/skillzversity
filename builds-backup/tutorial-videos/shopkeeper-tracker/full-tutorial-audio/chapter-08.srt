@@ -1,0 +1,144 @@
+1
+00:00:00,000 --> 00:00:03,167
+What: the dashboard — the notebook's
+replacement.
+
+2
+00:00:03,167 --> 00:00:08,466
+Three questions, three numbers: today's
+sales, today's profit, outstanding credit.
+
+3
+00:00:08,466 --> 00:00:10,664
+Plus a warning and one big button.
+
+4
+00:00:10,664 --> 00:00:15,511
+Everything bound, nothing typed; the move
+numbers the instant a sale lands.
+
+5
+00:00:16,111 --> 00:00:19,022
+Three cards: Today's Sales, Today's
+Profit,
+
+6
+00:00:19,022 --> 00:00:24,572
+Outstanding Credit — bound to
+todaySalesTotal, todayProfitTotal, totalOutstanding,
+
+7
+00:00:24,572 --> 00:00:28,633
+two decimals, dollar sign. A card showing
+zero after a sale?
+
+8
+00:00:28,633 --> 00:00:32,965
+You bound a page-state copy. Bind directly
+to App State, always.
+
+9
+00:00:33,565 --> 00:00:39,298
+The warning: a count of products at or — a
+below threshold filtered count,
+
+10
+00:00:39,298 --> 00:00:43,792
+search's idea reused. Above zero, orange;
+zero, calm dark.
+
+11
+00:00:43,792 --> 00:00:49,138
+Orange pulls the eye; dark at zero says is
+all well without shouting.
+
+12
+00:00:49,138 --> 00:00:53,942
+Before the first sale, Recent Sales shows:
+No sales yet today.
+
+13
+00:00:54,542 --> 00:00:59,126
+Record Sale button: large, one tap away.
+Navigate To RecordSalePage.
+
+14
+00:00:59,126 --> 00:01:03,306
+Allow Back Navigation ON — the sale screen
+gets a back button.
+
+15
+00:01:03,306 --> 00:01:06,744
+Replace Route OFF — the dashboard stays
+underneath.
+
+16
+00:01:06,744 --> 00:01:10,047
+Every navigation button here uses those
+settings.
+
+17
+00:01:10,647 --> 00:01:15,778
+Recent Sales: Generate Dynamic Children —
+from sales, reversed newest first,
+
+18
+00:01:15,778 --> 00:01:19,154
+like the top receipt on a spike — limited
+to five.
+
+19
+00:01:19,154 --> 00:01:21,720
+Rows: name, quantity, payment, amount.
+
+20
+00:01:22,320 --> 00:01:28,346
+Navigation: Products, History, Low Stock,
+Profit, Credit Book — Navigate To each,
+
+21
+00:01:28,346 --> 00:01:29,909
+back on, replace off.
+
+22
+00:01:29,909 --> 00:01:31,248
+Then every AppBar,
+
+23
+00:01:31,248 --> 00:01:36,902
+a screen's top bar: Show Default Button ON
+— that toggle is the back button.
+
+24
+00:01:36,902 --> 00:01:40,473
+We skipped five pages; Stage 6 caught one.
+every
+
+25
+00:01:41,073 --> 00:01:46,274
+Mini test. Fresh: zeros, low stock two in
+orange, No sales yet today.
+
+26
+00:01:46,274 --> 00:01:52,003
+Sell three Colas: five twenty-five, two
+twenty-five, Cola atop Recent Sales.
+
+27
+00:01:52,003 --> 00:01:55,018
+Tap Products, then back: one press home.
+
+28
+00:01:55,018 --> 00:01:58,787
+Two presses means a Replace Route toggle
+is wrong.
+
+29
+00:01:59,387 --> 00:02:06,611
+Pause here — your screen should now show
+live dashboard numbers and every section one tap away,
+
+30
+00:02:06,611 --> 00:02:07,752
+one press back.
+

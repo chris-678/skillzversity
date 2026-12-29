@@ -1,0 +1,47 @@
+[Script Info]
+Title: Shopkeeper Segment
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Cap,DejaVu Sans,44,&H00FFFFFF,&H000000FF,&H00101830,&H64000000,-1,0,0,0,100,100,0,0,1,3,1,2,120,120,40,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:01.60,0:00:04.69,Cap,,0,0,0,,What: the products list — the shelf display.
+Dialogue: 0,0:00:04.69,0:00:08.27,Cap,,0,0,0,,Design one row; FlutterFlow repeats it per product.
+Dialogue: 0,0:00:08.27,0:00:13.53,Cap,,0,0,0,,That is Generate Dynamic Children: one for price card, copied every bottle.
+Dialogue: 0,0:00:14.13,0:00:17.89,Cap,,0,0,0,,Add Widget: a TextField, a box the user types into.
+Dialogue: 0,0:00:17.89,0:00:23.28,Cap,,0,0,0,,Properties: Hint Text, Search products. Add page state searchText, empty.
+Dialogue: 0,0:00:23.28,0:00:28.82,Cap,,0,0,0,,Page state is this screen's notebook; app state is the whole shop's memory.
+Dialogue: 0,0:00:28.82,0:00:31.40,Cap,,0,0,0,,Search text belongs to this screen.
+Dialogue: 0,0:00:32.00,0:00:38.03,Cap,,0,0,0,,Below it, a ListView — a scrolling column for lists. In the Widget Tree, select it.
+Dialogue: 0,0:00:38.03,0:00:43.05,Cap,,0,0,0,,Properties: Generate Dynamic Children ON; source App State, products.
+Dialogue: 0,0:00:43.05,0:00:47.48,Cap,,0,0,0,,Fixed identical rows? The toggle is off, or the source wrong.
+Dialogue: 0,0:00:48.08,0:00:53.52,Cap,,0,0,0,,Design one card: a Container — a box that groups and styles — Padding twelve,
+Dialogue: 0,0:00:53.52,0:00:58.81,Cap,,0,0,0,,Border Radius twelve. Inside: name over category, price, stock, status dot.
+Dialogue: 0,0:00:58.81,0:01:00.50,Cap,,0,0,0,,One card, designed once.
+Dialogue: 0,0:01:01.10,0:01:07.55,Cap,,0,0,0,,Bind the text: Set from Variable ties to — screen data the price tag tied to its shelf.
+Dialogue: 0,0:01:07.55,0:01:12.00,Cap,,0,0,0,,Name, category, price (two decimals, dollar sign), stockQty.
+Dialogue: 0,0:01:12.00,0:01:17.93,Cap,,0,0,0,,Every card reading "Product Name"? You — typed fixed words Chapter 14, trap one.
+Dialogue: 0,0:01:18.53,0:01:22.94,Cap,,0,0,0,,Status colours use a condition — a rule checked every time,
+Dialogue: 0,0:01:22.94,0:01:28.93,Cap,,0,0,0,,like glancing at a shelf: plenty, low, gone. Dot, Background Color, Conditional.
+Dialogue: 0,0:01:28.93,0:01:33.27,Cap,,0,0,0,,Zero: red. At or below its threshold: amber. Above: green.
+Dialogue: 0,0:01:33.27,0:01:37.16,Cap,,0,0,0,,Zero first, or it matches amber and never shows red.
+Dialogue: 0,0:01:37.76,0:01:42.88,Cap,,0,0,0,,Wire search. TextField, Actions: On Text Change, Update Page State searchText.
+Dialogue: 0,0:01:42.88,0:01:45.64,Cap,,0,0,0,,ListView filter: name contains searchText.
+Dialogue: 0,0:01:45.64,0:01:49.38,Cap,,0,0,0,,A filter shows the slice you asked for, deleting nothing.
+Dialogue: 0,0:01:49.38,0:01:52.39,Cap,,0,0,0,,Lowercase both sides, or "cola" misses "Cola."
+Dialogue: 0,0:01:52.99,0:01:54.91,Cap,,0,0,0,,Restock button, plus ten.
+Dialogue: 0,0:01:54.91,0:01:59.66,Cap,,0,0,0,,Actions: On Tap, Update Item at Index — this card's own index,
+Dialogue: 0,0:01:59.66,0:02:05.18,Cap,,0,0,0,,its position in the list, so it restocks its own product, not the first.
+Dialogue: 0,0:02:05.18,0:02:10.70,Cap,,0,0,0,,stockQty plus ten. Snackbar: Restocked ten plus — the app saying "done."
+Dialogue: 0,0:02:11.30,0:02:12.03,Cap,,0,0,0,,Mini test.
+Dialogue: 0,0:02:12.03,0:02:17.79,Cap,,0,0,0,,Six cards: Noodles one fifty, forty, Cola green; one seventy-five, twenty-four;
+Dialogue: 0,0:02:17.79,0:02:23.91,Cap,,0,0,0,,Milk Tin three fifty, twelve; Detergent nine, six; Body Lotion twelve, three, amber;
+Dialogue: 0,0:02:23.91,0:02:27.49,Cap,,0,0,0,,Pain Relief four, zero, red. Type cola: one card.
+Dialogue: 0,0:02:27.49,0:02:33.47,Cap,,0,0,0,,Restock Pain Relief: zero to ten, red to green. Restart and the seeded six return.
+Dialogue: 0,0:02:34.07,0:02:38.79,Cap,,0,0,0,,Pause here — your screen should now show six cards, working search,
+Dialogue: 0,0:02:38.79,0:02:41.11,Cap,,0,0,0,,and restock adding ten correctly.

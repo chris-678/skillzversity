@@ -1,0 +1,144 @@
+1
+00:00:00,000 --> 00:00:05,878
+Seven traps catch almost every beginner —
+every one appeared in this build.
+
+2
+00:00:05,878 --> 00:00:09,248
+For each: what it looks like, why, the
+fix.
+
+3
+00:00:09,848 --> 00:00:15,056
+Trap one: typed text instead of binding —
+every card reading Product Name.
+
+4
+00:00:15,056 --> 00:00:18,645
+Why: fixed words, not data. Fix: Set from
+Variable.
+
+5
+00:00:18,645 --> 00:00:21,812
+Words are decoration; binding is
+information.
+
+6
+00:00:22,412 --> 00:00:25,137
+Trap two: a bar full-width at zero.
+
+7
+00:00:25,137 --> 00:00:30,277
+Why: the track stretches its child; Child
+Alignment was never set.
+
+8
+00:00:30,277 --> 00:00:34,793
+Fix: centre-left, X minus one — then zero
+looks like zero.
+
+9
+00:00:35,393 --> 00:00:41,004
+Trap three: missing back buttons. Looks a
+like: page you cannot leave.
+
+10
+00:00:41,004 --> 00:00:45,574
+Why: Show Default Button ships off, and
+nobody warns you.
+
+11
+00:00:45,574 --> 00:00:50,945
+Fix: turn it on everywhere, then test the
+trip home from each page.
+
+12
+00:00:50,945 --> 00:00:53,991
+We found five pages stranded this way.
+
+13
+00:00:54,591 --> 00:01:00,350
+Trap four: the stale best seller. Looks
+like: profit right, best seller wrong.
+
+14
+00:01:00,350 --> 00:01:05,814
+Why: a sale touches six things — stock,
+sold count, today, week, category,
+
+15
+00:01:05,814 --> 00:01:09,802
+best seller — and one was skipped. Fix:
+the checklist.
+
+16
+00:01:09,802 --> 00:01:12,755
+Name every update; find the missing one.
+
+17
+00:01:13,355 --> 00:01:17,292
+Trap five: deleting without asking — one
+tap, product gone.
+
+18
+00:01:17,292 --> 00:01:22,363
+Why: delete fired directly. Fix: Show only
+Dialog first, removal on confirm.
+
+19
+00:01:22,363 --> 00:01:24,432
+Destructive actions always ask.
+
+20
+00:01:25,032 --> 00:01:29,950
+Trap six: page stacking — eight Back ghost
+presses through copies.
+
+21
+00:01:29,950 --> 00:01:35,837
+Why: Save used Navigate To each time. Fix:
+Navigate Back for finishing actions.
+
+22
+00:01:35,837 --> 00:01:38,296
+Go back to the screen that waits.
+
+23
+00:01:38,896 --> 00:01:43,283
+Trap seven: the warning that cries wolf —
+orange at zero.
+
+24
+00:01:43,283 --> 00:01:46,593
+Why: the colour was fixed, not
+conditional.
+
+25
+00:01:46,593 --> 00:01:50,211
+Fix: orange only above zero, calm dark at
+zero.
+
+26
+00:01:50,211 --> 00:01:54,829
+A warning that never rests teaches users
+to ignore warnings.
+
+27
+00:01:56,229 --> 00:02:02,067
+Test the refusals, not only the happy the
+path: oversell, the empty form,
+
+28
+00:02:02,067 --> 00:02:06,305
+the cancelled delete. Apps earn trust at
+their edges.
+
+29
+00:02:06,305 --> 00:02:11,423
+Predict, tap, compare — that loop is the
+whole craft of testing,
+
+30
+00:02:11,423 --> 00:02:14,382
+and you have now done it eight times.
+

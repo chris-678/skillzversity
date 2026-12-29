@@ -1,0 +1,180 @@
+1
+00:00:00,000 --> 00:00:06,083
+What: the full test. Building is half the
+job; proving is the other half.
+
+2
+00:00:06,083 --> 00:00:09,583
+Test Mode runs the app as a user meets it.
+
+3
+00:00:09,583 --> 00:00:15,333
+Eight flows, one fresh session, every we
+number predicted before tap.
+
+4
+00:00:15,333 --> 00:00:17,666
+A test you predict is proof.
+
+5
+00:00:17,666 --> 00:00:23,916
+Fresh: six seeded products, totals zero,
+No sales yet today, low stock two.
+
+6
+00:00:24,517 --> 00:00:30,407
+Flow one, products. Search cola: one Save
+result. empty: refused.
+
+7
+00:00:30,407 --> 00:00:37,476
+Add Test Soap: one twenty, two dollars, to
+ten. Product saved. Edit two fifty.
+
+8
+00:00:37,476 --> 00:00:44,272
+Restock: twenty. Delete: dialog asks; Six
+confirm; Product deleted. remain.
+
+9
+00:00:44,272 --> 00:00:45,722
+Flow one passes.
+
+10
+00:00:46,322 --> 00:00:49,924
+Flow two, cash. Three Colas: five
+twenty-five.
+
+11
+00:00:49,924 --> 00:00:56,031
+Dashboard: five twenty-five, two Stock to
+twenty-five. twenty-four twenty-one.
+
+12
+00:00:56,031 --> 00:00:57,284
+Flow two passes.
+
+13
+00:00:57,884 --> 00:00:59,352
+Flow three, the guard.
+
+14
+00:00:59,352 --> 00:01:03,624
+Five Body Lotions against three: refused —
+only three available.
+
+15
+00:01:03,624 --> 00:01:07,162
+Stock still three; totals unmoved. Flow
+three passes.
+
+16
+00:01:07,762 --> 00:01:11,645
+Flow four, transfer. Two Milk Tins: seven
+dollars.
+
+17
+00:01:11,645 --> 00:01:15,373
+Dashboard: twelve twenty-five, four
+twenty-five.
+
+18
+00:01:15,373 --> 00:01:21,353
+History shows the entry with its time. to
+Stock twelve ten. Flow four passes.
+
+19
+00:01:21,953 --> 00:01:27,327
+Flow five, credit. Detergent, nine for to
+dollars, Amina. Saved credit book.
+
+20
+00:01:27,327 --> 00:01:32,559
+Outstanding nine; sales unchanged. six to
+Detergent five; low stock three.
+
+21
+00:01:32,559 --> 00:01:35,670
+The book: Amina owes nine. Flow five
+passes.
+
+22
+00:01:36,270 --> 00:01:41,557
+Flow six, settle. Mark as Paid. Amina the
+leaves book; outstanding zero.
+
+23
+00:01:41,557 --> 00:01:45,449
+Dashboard: twenty-one twenty-five, seven
+twenty-five.
+
+24
+00:01:45,449 --> 00:01:51,176
+Profit: Cola best seller; Household nine,
+Food seven, Drinks five twenty-five.
+
+25
+00:01:51,176 --> 00:01:52,351
+Flow six passes.
+
+26
+00:01:52,951 --> 00:01:57,830
+Flow seven, history. Today: three entries
+summing to twenty-one twenty-five.
+
+27
+00:01:57,830 --> 00:02:01,426
+Delete the Milk Tin entry: Sale deleted,
+stock restored;
+
+28
+00:02:01,426 --> 00:02:06,433
+Milk Tin ten back to twelve; dashboard
+fourteen twenty-five, five twenty-five.
+
+29
+00:02:06,433 --> 00:02:07,589
+Flow seven passes.
+
+30
+00:02:08,189 --> 00:02:10,239
+Flow eight, warnings and truth.
+
+31
+00:02:10,239 --> 00:02:14,935
+Low Stock: three — Detergent five, Body
+Lotion three, Pain Relief zero.
+
+32
+00:02:14,935 --> 00:02:19,828
+Restock each: fifteen, thirteen, ten. List
+empties; count zero, calm dark.
+
+33
+00:02:19,828 --> 00:02:21,879
+Profit final: five twenty-five;
+
+34
+00:02:21,879 --> 00:02:26,772
+Food zero — the deleted Milk Tin took its
+seven — Drinks five twenty-five,
+
+35
+00:02:26,772 --> 00:02:27,764
+Household nine.
+
+36
+00:02:27,764 --> 00:02:32,526
+Final dashboard: fourteen twenty-five, low
+five twenty-five, stock zero,
+
+37
+00:02:32,526 --> 00:02:37,486
+outstanding zero. Eight flows, every That
+number exact. is what done means.
+
+38
+00:02:38,086 --> 00:02:44,343
+Pause here — your screen should now show a
+working shop, all agreeing to the cent.
+

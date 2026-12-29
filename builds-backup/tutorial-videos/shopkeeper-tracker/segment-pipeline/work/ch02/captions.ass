@@ -1,0 +1,32 @@
+[Script Info]
+Title: Shopkeeper Segment
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Cap,DejaVu Sans,44,&H00FFFFFF,&H000000FF,&H00101830,&H64000000,-1,0,0,0,100,100,0,0,1,3,1,2,120,120,40,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:01.60,0:00:07.79,Cap,,0,0,0,,We are building a Shopkeeper Sales and one Stock Tracker. Eight screens, job each.
+Dialogue: 0,0:00:07.79,0:00:11.33,Cap,,0,0,0,,The dashboard answers the night-time questions.
+Dialogue: 0,0:00:11.33,0:00:15.70,Cap,,0,0,0,,Products hold what you sell; the form adds and edits them.
+Dialogue: 0,0:00:15.70,0:00:21.21,Cap,,0,0,0,,Record Sale is where money moves; History proves it. Low Stock warns you.
+Dialogue: 0,0:00:21.21,0:00:25.96,Cap,,0,0,0,,Profit tells the truth. The Credit Book remembers who owes you.
+Dialogue: 0,0:00:26.56,0:00:32.38,Cap,,0,0,0,,Your skills up front. Widgets — building a blocks on screen, bricks in wall.
+Dialogue: 0,0:00:32.38,0:00:37.12,Cap,,0,0,0,,The Properties panel, where a brick's and colour words change.
+Dialogue: 0,0:00:37.12,0:00:40.49,Cap,,0,0,0,,Data types — templates describing a product.
+Dialogue: 0,0:00:40.49,0:00:45.47,Cap,,0,0,0,,App state — the app's memory, the memory shopkeeper's of the day.
+Dialogue: 0,0:00:45.47,0:00:48.68,Cap,,0,0,0,,Binding — the price tag tied to its shelf.
+Dialogue: 0,0:00:48.68,0:00:52.43,Cap,,0,0,0,,Forms, actions, conditions, calculations, search.
+Dialogue: 0,0:00:52.43,0:00:55.95,Cap,,0,0,0,,Test Mode — running the app to prove it works.
+Dialogue: 0,0:00:55.95,0:01:00.70,Cap,,0,0,0,,I name each skill as we use it, and recap them all at the end.
+Dialogue: 0,0:01:01.30,0:01:06.92,Cap,,0,0,0,,Every price is in US dollars; every number one this app really calculates.
+Dialogue: 0,0:01:06.92,0:01:07.99,Cap,,0,0,0,,Nothing faked.
+Dialogue: 0,0:01:07.99,0:01:12.93,Cap,,0,0,0,,One honest note: every screen was built by hand — no AI builders,
+Dialogue: 0,0:01:12.93,0:01:16.80,Cap,,0,0,0,,no templates — so you see every click that matters,
+Dialogue: 0,0:01:16.80,0:01:21.66,Cap,,0,0,0,,including mistakes we caught and fixed. Those become Chapter 14.
+Dialogue: 0,0:01:22.26,0:01:26.93,Cap,,0,0,0,,Pause here — your screen should now show the full workspace,
+Dialogue: 0,0:01:26.93,0:01:29.65,Cap,,0,0,0,,and you can name our eight screens.

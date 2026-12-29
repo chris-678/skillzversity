@@ -1,0 +1,148 @@
+1
+00:00:00,000 --> 00:00:05,890
+What: the add-and-edit form — the printed
+stock card every new item gets.
+
+2
+00:00:05,890 --> 00:00:11,053
+One form, two jobs, so it must know which:
+add a page parameter,
+
+3
+00:00:11,053 --> 00:00:16,863
+a value handed to the page as it opens:
+productIndex, default minus one.
+
+4
+00:00:16,863 --> 00:00:20,816
+Minus one: new. Zero or more: edit that
+position.
+
+5
+00:00:21,416 --> 00:00:26,890
+Fields. Name: normal keyboard. Prices: a a
+Decimal keyboard, number pad with point.
+
+6
+00:00:26,890 --> 00:00:31,375
+Opening Stock: Number. Low Stock Number,
+Threshold: pre-filled five.
+
+7
+00:00:31,375 --> 00:00:35,991
+Category: a Dropdown — Food, Drinks, Care,
+Household, Personal Health.
+
+8
+00:00:35,991 --> 00:00:38,497
+Fixed choices can never be misspelled;
+
+9
+00:00:38,497 --> 00:00:42,718
+one lowercase "food" would split Chapter
+11's Food total in two.
+
+10
+00:00:43,318 --> 00:00:45,834
+Page-state variables hold the typing.
+
+11
+00:00:45,834 --> 00:00:50,730
+Editing pre-fills each field from the so
+product, you change one number,
+
+12
+00:00:50,730 --> 00:00:55,694
+not everything. Edit form opening empty?
+The pre-fill binding is missing.
+
+13
+00:00:56,294 --> 00:01:02,343
+Validation: checking input before saving —
+refusing a stock card with no price.
+
+14
+00:01:02,343 --> 00:01:05,559
+Save, Actions: a Conditional Action first.
+
+15
+00:01:05,559 --> 00:01:08,315
+name empty, OR a price zero or less,
+
+16
+00:01:08,315 --> 00:01:16,737
+OR stock below zero: Show Snackbar — name
+Please check: is required and prices and stock must be zero or more.
+
+17
+00:01:16,737 --> 00:01:17,120
+Stop.
+
+18
+00:01:17,720 --> 00:01:20,144
+Validation passed, Save branches.
+
+19
+00:01:20,144 --> 00:01:26,313
+Minus one: Add to App State products, Item
+soldQty zero. Otherwise: Update at Index.
+
+20
+00:01:26,313 --> 00:01:32,262
+Snackbar: Product saved. Then Navigate —
+Back return to the screen you came from.
+
+21
+00:01:32,262 --> 00:01:38,358
+Navigate To pushes a new screen on top;
+push here and users press Back eight times.
+
+22
+00:01:38,358 --> 00:01:40,782
+Chapter 14 revisits that mistake.
+
+23
+00:01:41,382 --> 00:01:48,623
+Delete lives only in edit mode: Visibility
+Conditional — showing or hiding by rule — productIndex zero or more.
+
+24
+00:01:48,623 --> 00:01:53,843
+Action: Show Dialog, a pop-up that blocks
+until answered. Title: Delete product?
+
+25
+00:01:53,843 --> 00:01:58,735
+Message: This will permanently delete this
+product. Only Delete removes it.
+
+26
+00:01:58,735 --> 00:02:03,563
+Cancel does nothing — exactly right. ask
+Destructive actions always first.
+
+27
+00:02:04,163 --> 00:02:09,458
+Mini test — the exact one this build Save
+passed. empty: refused.
+
+28
+00:02:09,458 --> 00:02:15,812
+Add Test Soap: one twenty, two dollars, to
+ten. Product saved. Edit two fifty.
+
+29
+00:02:15,812 --> 00:02:22,247
+Delete: dialog asks. Cancel: it survives.
+Confirm: Product deleted; six remain.
+
+30
+00:02:22,847 --> 00:02:27,721
+Pause here — your screen should now show
+saving, refusal of bad input,
+
+31
+00:02:27,721 --> 00:02:30,784
+pre-filled editing, and delete asking
+first.
+

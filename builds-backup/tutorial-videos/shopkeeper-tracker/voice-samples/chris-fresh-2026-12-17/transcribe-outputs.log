@@ -1,0 +1,41 @@
+Device set to use cpu
+TRANSCRIBING variant-A-stt.wav
+Using custom `forced_decoder_ids` from the (generation) config. This is deprecated in favor of the `task` and `language` flags/config options.
+variant-A-stt.wav  Welcome to SkillsVarsity. In this tutorial, we are building a simple sales and stock tracker for a small shop. I will explain every step slowly, and I will tell you what each button does before we click it. First, look at the dashboard. It shows today's sales, today's profit, low stock warnings, and recent sales. When a customer buys two bottles of COLA at $1.75, Each, the total is $3.50. The app reduces the stock, updates profit, and saves the sale for you. If a product is running low, the app warns you early. If a customer buys on credit, we save the name and amount in the credit box. When the customer pays, we market paid, and the dashboard updates. By the end of this lesson, you will understand widgets, layout, state, lists, forms, calculations, and navigation. Let us build it step by step.
+(0.0, 2.68) Welcome to SkillsVarsity.
+(2.68, 6.76) In this tutorial, we are building a simple sales
+(6.76, 10.2) and stock tracker for a small shop.
+(10.2, 12.68) I will explain every step slowly,
+(12.68, 15.12) and I will tell you what each button does
+(15.12, 16.24) before we click it.
+(17.16, 19.48) First, look at the dashboard.
+(19.48, 21.36) It shows today's sales,
+(21.36, 25.68) today's profit, low stock warnings, and recent sales.
+(25.68, 29.4) When a customer buys two bottles of COLA at $1.75,
+(29.4, 33.0) Each, the total is $3.50.
+(33.0, 36.36) The app reduces the stock, updates profit,
+(36.36, 38.2) and saves the sale for you.
+(38.2, 44.0) If a product is running low, the app warns you early.
+(44.0, 47.6) If a customer buys on credit, we save the name
+(47.6, 49.28) and amount in the credit box.
+(49.28, 52.96) When the customer pays, we market paid,
+(52.96, 54.88) and the dashboard updates.
+(54.88, 58.64) By the end of this lesson, you will understand widgets,
+(58.64, 64.64) layout, state, lists, forms, calculations, and navigation.
+(64.64, 66.64) Let us build it step by step.
+TRANSCRIBING variant-B-stt.wav
+variant-B-stt.wav  Welcome to this university, in this tutorial, we are building a simple sales and stock tracker for a small shop. I will explain every step slowly, and I will tell you what each button does before we click it. First, look at the dashboard. It shows today's sales, today's profit, low stock warnings, and reasons, when a customer provides two bottles of cola at $1.75 each, the total is $3.50. The app reduces the stock, updates profit, and saves the sale for you. If a product is running low, the app warns you early. If a customer buys on credit, we save the name and amount in the credit book. When the customer pays, we market paid, and the dashboard update. By the end of this lesson, you will understand widgets, layout, state, lists, forms, calculations. us. Build it step by step.
+(0.0, 6.0) Welcome to this university, in this tutorial, we are building a simple sales and stock
+(6.0, 8.32) tracker for a small shop.
+(8.32, 15.16) I will explain every step slowly, and I will tell you what each button does before we
+(15.16, 18.24) click it.
+(18.24, 20.72) First, look at the dashboard.
+(20.72, 29.56) It shows today's sales, today's profit, low stock warnings, and reasons, when a customer
+(29.56, 39.32) provides two bottles of cola at $1.75 each, the total is $3.50.
+(39.32, 45.4) The app reduces the stock, updates profit, and saves the sale for you.
+(45.4, 50.92) If a product is running low, the app warns you early.
+(50.92, 56.8) If a customer buys on credit, we save the name and amount in the credit book.
+(56.8, 62.2) When the customer pays, we market paid, and the dashboard update.
+(62.2, 76.12) By the end of this lesson, you will understand widgets, layout, state, lists, forms, calculations.
+(76.12, 80.52) us. Build it step by step.
+STT DONE

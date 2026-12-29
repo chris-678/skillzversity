@@ -1,0 +1,22 @@
+0:03 What you'll build
+0:34 Create your project
+1:07 Tour of the builder
+1:45 Name your app screen
+2:12 The chat area and the bottom row
+3:00 The typing box and send button
+3:50 Give the app a memory
+4:31 Build the AI's message bubble
+5:27 Build your message bubble
+6:06 Make bubbles repeat for every message
+7:14 Make the send button work
+8:11 Teach the app who said what
+9:04 Two bubbles, one list
+9:41 Make it beautiful
+10:59 The "AI is typing" indicator
+11:26 Connect the AI
+13:05 Test the connection (and the error you'll see)
+13:31 Get your free AI key
+14:09 Wire the full send flow
+15:14 The final demo
+16:02 The four mistakes every beginner makes
+16:53 Recap and your next step

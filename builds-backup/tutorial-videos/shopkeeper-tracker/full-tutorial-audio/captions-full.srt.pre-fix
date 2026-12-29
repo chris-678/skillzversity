@@ -1,0 +1,1970 @@
+1
+00:00:00,000 --> 00:00:06,494
+Watch this. One sale... and the app knows
+already my profit, my stock, everything.
+
+2
+00:00:06,494 --> 00:00:12,988
+No notebook. In this video, you will build
+this exact app in FlutterFlow. No code.
+
+3
+00:00:12,988 --> 00:00:13,701
+Let's go.
+
+4
+00:00:14,301 --> 00:00:16,952
+Two taps. Two Colas, three dollars fifty.
+
+5
+00:00:16,952 --> 00:00:21,414
+Stock drops from twenty-four to Profit
+twenty-two. updates instantly.
+
+6
+00:00:21,414 --> 00:00:23,160
+Nobody wrote anything down.
+
+7
+00:00:24,560 --> 00:00:30,625
+A shopkeeper sells all day. At night, How
+three questions. much did I sell?
+
+8
+00:00:30,625 --> 00:00:36,043
+How much profit? What is about to finish?
+A notebook cannot answer.
+
+9
+00:00:36,043 --> 00:00:42,350
+This app can — and you will build it, by
+click click. Pause whenever you need.
+
+10
+00:00:42,350 --> 00:00:44,938
+Detail first; speed comes later.
+
+11
+00:00:46,138 --> 00:00:52,323
+We are building a Shopkeeper Sales and one
+Stock Tracker. Eight screens, job each.
+
+12
+00:00:52,323 --> 00:00:55,868
+The dashboard answers the night-time
+questions.
+
+13
+00:00:55,868 --> 00:01:00,242
+Products hold what you sell; the form adds
+and edits them.
+
+14
+00:01:00,242 --> 00:01:05,748
+Record Sale is where money moves; History
+proves it. Low Stock warns you.
+
+15
+00:01:05,748 --> 00:01:10,500
+Profit tells the truth. The Credit Book
+remembers who owes you.
+
+16
+00:01:11,100 --> 00:01:16,917
+Your skills up front. Widgets — building a
+blocks on screen, bricks in wall.
+
+17
+00:01:16,917 --> 00:01:21,663
+The Properties panel, where a brick's and
+colour words change.
+
+18
+00:01:21,663 --> 00:01:25,031
+Data types — templates describing a
+product.
+
+19
+00:01:25,031 --> 00:01:30,006
+App state — the app's memory, the memory
+shopkeeper's of the day.
+
+20
+00:01:30,006 --> 00:01:33,221
+Binding — the price tag tied to its shelf.
+
+21
+00:01:33,221 --> 00:01:36,971
+Forms, actions, conditions, calculations,
+search.
+
+22
+00:01:36,971 --> 00:01:40,492
+Test Mode — running the app to prove it
+works.
+
+23
+00:01:40,492 --> 00:01:45,238
+I name each skill as we use it, and recap
+them all at the end.
+
+24
+00:01:45,838 --> 00:01:51,461
+Every price is in US dollars; every number
+one this app really calculates.
+
+25
+00:01:51,461 --> 00:01:52,525
+Nothing faked.
+
+26
+00:01:52,525 --> 00:01:57,464
+One honest note: every screen was built by
+hand — no AI builders,
+
+27
+00:01:57,464 --> 00:02:01,339
+no templates — so you see every click that
+matters,
+
+28
+00:02:01,339 --> 00:02:06,202
+including mistakes we caught and fixed.
+Those become Chapter 14.
+
+29
+00:02:06,802 --> 00:02:11,469
+Pause here — your screen should now show
+the full workspace,
+
+30
+00:02:11,469 --> 00:02:14,192
+and you can name our eight screens.
+
+31
+00:02:15,392 --> 00:02:19,141
+What: create a blank project. New Project,
+top right.
+
+32
+00:02:19,141 --> 00:02:24,162
+Name it exactly: Shopkeeper Sales and Why
+Stock Tracker. Create. blank?
+
+33
+00:02:24,162 --> 00:02:28,689
+You learn every part yourself — nothing a
+hides inside template.
+
+34
+00:02:29,289 --> 00:02:35,658
+Tour the workspace. Top: the toolbar, with
+the Test Mode button that runs the app.
+
+35
+00:02:35,658 --> 00:02:40,785
+Left: the panels. Widget Tree shows this
+screen's blocks in order.
+
+36
+00:02:40,785 --> 00:02:45,912
+Add Widget is where new blocks come from.
+Pages lists our screens.
+
+37
+00:02:45,912 --> 00:02:50,805
+App State and Data Types hold memory and —
+templates Chapter 4.
+
+38
+00:02:50,805 --> 00:02:54,378
+Centre: the canvas, your app in a phone
+frame.
+
+39
+00:02:54,378 --> 00:02:59,039
+Right: Properties, and Actions, where taps
+get instructions.
+
+40
+00:02:59,039 --> 00:03:04,321
+Move somewhere new in this video, and I
+show this full screen first.
+
+41
+00:03:04,921 --> 00:03:10,591
+Add eight empty pages: Dashboard, Product
+Products, Form, Record Sale,
+
+42
+00:03:10,591 --> 00:03:13,993
+Sales History, Low Stock, Profit, Debtors.
+
+43
+00:03:13,993 --> 00:03:17,557
+A page is one screen — one room in the
+shop.
+
+44
+00:03:17,557 --> 00:03:22,174
+Empty pages now give us a map; we fill in
+each room turn.
+
+45
+00:03:22,774 --> 00:03:28,088
+Make Dashboard the initial page — the the
+first screen app opens on.
+
+46
+00:03:28,088 --> 00:03:33,636
+App opening on a blank Products screen
+later? Check this setting first.
+
+47
+00:03:33,636 --> 00:03:42,700
+And rename any page differing from mine by
+a space or capital: page names become the addresses our buttons point to.
+
+48
+00:03:43,300 --> 00:03:49,002
+Pause here — your screen should now show
+eight pages, Dashboard set as home.
+
+49
+00:03:50,202 --> 00:03:53,701
+What: three data types — Product, Sale,
+Debtor.
+
+50
+00:03:53,701 --> 00:03:55,636
+A data type is a template,
+
+51
+00:03:55,636 --> 00:04:00,995
+like the printed stock card every new item
+gets: same boxes, every time.
+
+52
+00:04:00,995 --> 00:04:06,578
+Without templates, every screen invents
+its own product, and they disagree.
+
+53
+00:04:07,178 --> 00:04:10,938
+Product first. Fields — one box each:
+name, String, text.
+
+54
+00:04:10,938 --> 00:04:13,511
+costPrice, sellPrice, Double: decimals.
+
+55
+00:04:13,511 --> 00:04:18,458
+stockQty, soldQty, Integer: whole numbers
+— you cannot stock half a bottle.
+
+56
+00:04:18,458 --> 00:04:19,580
+category, String.
+
+57
+00:04:19,580 --> 00:04:24,923
+Swap the types and values refuse to fit,
+then complain later in confusing places.
+
+58
+00:04:25,523 --> 00:04:30,291
+Sale: productName, category, quantity,
+total, profit, payment, customer,
+
+59
+00:04:30,291 --> 00:04:34,000
+createdAt — the moment of sale; history
+filters need it.
+
+60
+00:04:34,000 --> 00:04:39,298
+Debtor: customer, productName, category,
+quantity, amount, profit, productIndex,
+
+61
+00:04:39,298 --> 00:04:39,960
+createdAt.
+
+62
+00:04:39,960 --> 00:04:43,933
+productIndex remembers which product was
+taken, by position,
+
+63
+00:04:43,933 --> 00:04:45,854
+so settling finds it exactly.
+
+64
+00:04:46,454 --> 00:04:51,620
+App state — the app's memory, the mind the
+shopkeeper's during day.
+
+65
+00:04:51,620 --> 00:04:55,938
+Page state, met later, is one screen's
+short-term notes.
+
+66
+00:04:55,938 --> 00:05:02,261
+Add three lists — many items in order, a
+row of bottles: products, sales, debtors.
+
+67
+00:05:02,261 --> 00:05:04,188
+Offered a single Product?
+
+68
+00:05:04,188 --> 00:05:09,046
+Fix the type now; one slot holds one we
+bottle, need the shelf.
+
+69
+00:05:09,646 --> 00:05:13,395
+Then totals, each at zero: today and week
+sales and profit,
+
+70
+00:05:13,395 --> 00:05:17,907
+totalOutstanding — Doubles. empty; zero.
+bestSellerName, bestSellerQty,
+
+71
+00:05:17,907 --> 00:05:19,241
+Five category totals.
+
+72
+00:05:19,241 --> 00:05:21,402
+These are the dashboard's numbers;
+
+73
+00:05:21,402 --> 00:05:24,706
+Chapter 14 shows what happens when one is
+forgotten.
+
+74
+00:05:25,306 --> 00:05:28,475
+Seed six products — the shelves at
+opening.
+
+75
+00:05:28,475 --> 00:05:31,938
+Noodles: zero eighty to one fifty, forty,
+Food.
+
+76
+00:05:31,938 --> 00:05:35,697
+Cola: one to one seventy-five, Drinks.
+twenty-four,
+
+77
+00:05:35,697 --> 00:05:39,308
+Milk Tin: two fifty to three fifty, Food.
+twelve,
+
+78
+00:05:39,308 --> 00:05:42,182
+Detergent: six to nine, six, Household.
+
+79
+00:05:42,182 --> 00:05:45,940
+Body Lotion: eight to twelve, three, Care.
+Personal
+
+80
+00:05:45,940 --> 00:05:50,730
+Pain Relief: two to four, zero, Health —
+out of stock on purpose,
+
+81
+00:05:50,730 --> 00:05:53,236
+so we watch zero handled honestly.
+
+82
+00:05:53,836 --> 00:05:55,574
+Mini test: run Test Mode.
+
+83
+00:05:55,574 --> 00:06:00,719
+The app opens on Dashboard — blank, we not
+correct; built memory, screens.
+
+84
+00:06:00,719 --> 00:06:06,211
+Opens elsewhere? Fix Chapter 3's setting,
+initial-page not this chapter's work.
+
+85
+00:06:06,811 --> 00:06:13,149
+Pause here — your screen should now show
+three data types and six stocked products,
+
+86
+00:06:13,149 --> 00:06:14,295
+totals at zero.
+
+87
+00:06:15,495 --> 00:06:18,582
+What: the products list — the shelf
+display.
+
+88
+00:06:18,582 --> 00:06:22,161
+Design one row; FlutterFlow repeats it per
+product.
+
+89
+00:06:22,161 --> 00:06:27,423
+That is Generate Dynamic Children: one for
+price card, copied every bottle.
+
+90
+00:06:28,023 --> 00:06:31,787
+Add Widget: a TextField, a box the user
+types into.
+
+91
+00:06:31,787 --> 00:06:37,175
+Properties: Hint Text, Search products.
+Add page state searchText, empty.
+
+92
+00:06:37,175 --> 00:06:42,710
+Page state is this screen's notebook; app
+state is the whole shop's memory.
+
+93
+00:06:42,710 --> 00:06:45,293
+Search text belongs to this screen.
+
+94
+00:06:45,893 --> 00:06:51,927
+Below it, a ListView — a scrolling column
+for lists. In the Widget Tree, select it.
+
+95
+00:06:51,927 --> 00:06:56,943
+Properties: Generate Dynamic Children ON;
+source App State, products.
+
+96
+00:06:56,943 --> 00:07:01,378
+Fixed identical rows? The toggle is off,
+or the source wrong.
+
+97
+00:07:01,978 --> 00:07:07,410
+Design one card: a Container — a box that
+groups and styles — Padding twelve,
+
+98
+00:07:07,410 --> 00:07:12,702
+Border Radius twelve. Inside: name over
+category, price, stock, status dot.
+
+99
+00:07:12,702 --> 00:07:14,395
+One card, designed once.
+
+100
+00:07:14,995 --> 00:07:21,445
+Bind the text: Set from Variable ties to —
+screen data the price tag tied to its shelf.
+
+101
+00:07:21,445 --> 00:07:25,894
+Name, category, price (two decimals,
+dollar sign), stockQty.
+
+102
+00:07:25,894 --> 00:07:31,825
+Every card reading "Product Name"? You —
+typed fixed words Chapter 14, trap one.
+
+103
+00:07:32,425 --> 00:07:36,786
+Status colours use a condition — a rule
+checked every time,
+
+104
+00:07:36,786 --> 00:07:42,700
+like glancing at a shelf: plenty, low,
+gone. Dot, Background Color, Conditional.
+
+105
+00:07:42,700 --> 00:07:46,322
+Zero: red. Five or fewer: amber. Otherwise
+green.
+
+106
+00:07:46,322 --> 00:07:50,166
+Zero first, or it matches amber and never
+shows red.
+
+107
+00:07:50,766 --> 00:07:55,885
+Wire search. TextField, Actions: On Text
+Change, Update Page State searchText.
+
+108
+00:07:55,885 --> 00:07:58,641
+ListView filter: name contains searchText.
+
+109
+00:07:58,641 --> 00:08:02,381
+A filter shows the slice you asked for,
+deleting nothing.
+
+110
+00:08:02,381 --> 00:08:05,400
+Lowercase both sides, or "cola" misses
+"Cola."
+
+111
+00:08:06,000 --> 00:08:07,916
+Restock button, plus ten.
+
+112
+00:08:07,916 --> 00:08:12,668
+Actions: On Tap, Update Item at Index —
+this card's own index,
+
+113
+00:08:12,668 --> 00:08:18,187
+its position in the list, so it restocks
+its own product, not the first.
+
+114
+00:08:18,187 --> 00:08:23,705
+stockQty plus ten. Snackbar: Restocked ten
+plus — the app saying "done."
+
+115
+00:08:24,305 --> 00:08:25,034
+Mini test.
+
+116
+00:08:25,034 --> 00:08:30,795
+Six cards: Noodles one fifty, forty, Cola
+green; one seventy-five, twenty-four;
+
+117
+00:08:30,795 --> 00:08:36,920
+Milk Tin three fifty, twelve; Detergent
+nine, six; Body Lotion twelve, three, amber;
+
+118
+00:08:36,920 --> 00:08:40,493
+Pain Relief four, zero, red. Type cola:
+one card.
+
+119
+00:08:40,493 --> 00:08:46,472
+Restock Pain Relief: zero to ten, red to
+green. Restart and the seeded six return.
+
+120
+00:08:47,072 --> 00:08:51,793
+Pause here — your screen should now show
+six cards, working search,
+
+121
+00:08:51,793 --> 00:08:54,119
+and restock adding ten correctly.
+
+122
+00:08:55,319 --> 00:09:01,209
+What: the add-and-edit form — the printed
+stock card every new item gets.
+
+123
+00:09:01,209 --> 00:09:06,372
+One form, two jobs, so it must know which:
+add a page parameter,
+
+124
+00:09:06,372 --> 00:09:12,182
+a value handed to the page as it opens:
+productIndex, default minus one.
+
+125
+00:09:12,182 --> 00:09:16,135
+Minus one: new. Zero or more: edit that
+position.
+
+126
+00:09:16,735 --> 00:09:22,209
+Fields. Name: normal keyboard. Prices: a a
+Decimal keyboard, number pad with point.
+
+127
+00:09:22,209 --> 00:09:26,694
+Opening Stock: Number. Low Stock Number,
+Threshold: pre-filled five.
+
+128
+00:09:26,694 --> 00:09:31,310
+Category: a Dropdown — Food, Drinks, Care,
+Household, Personal Health.
+
+129
+00:09:31,310 --> 00:09:33,816
+Fixed choices can never be misspelled;
+
+130
+00:09:33,816 --> 00:09:38,037
+one lowercase "food" would split Chapter
+11's Food total in two.
+
+131
+00:09:38,637 --> 00:09:41,153
+Page-state variables hold the typing.
+
+132
+00:09:41,153 --> 00:09:46,049
+Editing pre-fills each field from the so
+product, you change one number,
+
+133
+00:09:46,049 --> 00:09:51,013
+not everything. Edit form opening empty?
+The pre-fill binding is missing.
+
+134
+00:09:51,613 --> 00:09:57,662
+Validation: checking input before saving —
+refusing a stock card with no price.
+
+135
+00:09:57,662 --> 00:10:00,878
+Save, Actions: a Conditional Action first.
+
+136
+00:10:00,878 --> 00:10:03,634
+name empty, OR a price zero or less,
+
+137
+00:10:03,634 --> 00:10:12,056
+OR stock below zero: Show Snackbar — name
+Please check: is required and prices and stock must be zero or more.
+
+138
+00:10:12,056 --> 00:10:12,439
+Stop.
+
+139
+00:10:13,039 --> 00:10:15,463
+Validation passed, Save branches.
+
+140
+00:10:15,463 --> 00:10:21,632
+Minus one: Add to App State products, Item
+soldQty zero. Otherwise: Update at Index.
+
+141
+00:10:21,632 --> 00:10:27,581
+Snackbar: Product saved. Then Navigate —
+Back return to the screen you came from.
+
+142
+00:10:27,581 --> 00:10:33,677
+Navigate To pushes a new screen on top;
+push here and users press Back eight times.
+
+143
+00:10:33,677 --> 00:10:36,101
+Chapter 14 revisits that mistake.
+
+144
+00:10:36,701 --> 00:10:43,942
+Delete lives only in edit mode: Visibility
+Conditional — showing or hiding by rule — productIndex zero or more.
+
+145
+00:10:43,942 --> 00:10:49,162
+Action: Show Dialog, a pop-up that blocks
+until answered. Title: Delete product?
+
+146
+00:10:49,162 --> 00:10:54,054
+Message: This will permanently delete this
+product. Only Delete removes it.
+
+147
+00:10:54,054 --> 00:10:58,882
+Cancel does nothing — exactly right. ask
+Destructive actions always first.
+
+148
+00:10:59,482 --> 00:11:04,777
+Mini test — the exact one this build Save
+passed. empty: refused.
+
+149
+00:11:04,777 --> 00:11:11,131
+Add Test Soap: one twenty, two dollars, to
+ten. Product saved. Edit two fifty.
+
+150
+00:11:11,131 --> 00:11:17,566
+Delete: dialog asks. Cancel: it survives.
+Confirm: Product deleted; six remain.
+
+151
+00:11:18,166 --> 00:11:23,040
+Pause here — your screen should now show
+saving, refusal of bad input,
+
+152
+00:11:23,040 --> 00:11:26,103
+pre-filled editing, and delete asking
+first.
+
+153
+00:11:27,303 --> 00:11:31,222
+What: the record-sale screen — the heart
+of the app, the till.
+
+154
+00:11:31,222 --> 00:11:35,836
+Product, quantity, payment, done. No no
+typing prices, mental arithmetic.
+
+155
+00:11:35,836 --> 00:11:39,691
+Everything mistypeable, this screen or
+calculates constrains.
+
+156
+00:11:40,291 --> 00:11:44,388
+The picker: a ListView from products — 5's
+Chapter skill, reused.
+
+157
+00:11:44,388 --> 00:11:48,989
+Rows: name, price, stock. Tapping sets the
+selectedIndex; row highlights.
+
+158
+00:11:48,989 --> 00:11:52,707
+Page state: quantity one, payment Cash,
+customerName empty.
+
+159
+00:11:53,306 --> 00:11:57,088
+Quantity stepper: minus, number, plus — at
+guarded one;
+
+160
+00:11:57,088 --> 00:12:02,245
+selling zero items is not a sale. The live
+total: quantity times sellPrice.
+
+161
+00:12:02,245 --> 00:12:06,165
+Three Colas: five twenty-five, updating
+before your eyes.
+
+162
+00:12:06,765 --> 00:12:09,978
+Payment: three chips — Cash, Transfer,
+Credit.
+
+163
+00:12:09,978 --> 00:12:13,610
+Below, a customer name field, shown only
+for Credit.
+
+164
+00:12:13,610 --> 00:12:19,057
+Cash needs no name; credit is meaningless
+without one. Field showing for Cash?
+
+165
+00:12:19,057 --> 00:12:20,943
+Your condition is inverted.
+
+166
+00:12:21,543 --> 00:12:28,439
+The guard: a check stopping a bad action —
+before it happens "we only have three," before money moves.
+
+167
+00:12:28,439 --> 00:12:32,496
+Complete Sale, first action: quantity than
+greater stockQty?
+
+168
+00:12:32,496 --> 00:12:38,108
+Show Snackbar: Not enough stock — only,
+the stock number bound in, available. Stop.
+
+169
+00:12:38,108 --> 00:12:42,367
+Five Body Lotions against three: refused,
+everything untouched.
+
+170
+00:12:42,967 --> 00:12:47,342
+Cash and Transfer branch — the action in
+chain: instructions order,
+
+171
+00:12:47,342 --> 00:12:48,909
+and order is everything.
+
+172
+00:12:48,909 --> 00:12:52,696
+One: Add to sales — total equals quantity
+times sellPrice;
+
+173
+00:12:52,696 --> 00:12:56,352
+profit equals sellPrice minus costPrice,
+times quantity.
+
+174
+00:12:56,352 --> 00:13:00,858
+Cola: seventy-five cents margin; three two
+Colas, profit twenty-five.
+
+175
+00:13:00,858 --> 00:13:05,232
+Two: update the product at selectedIndex —
+stockQty minus quantity,
+
+176
+00:13:05,232 --> 00:13:09,803
+soldQty plus quantity. Three to six: today
+and week, sales and profit.
+
+177
+00:13:09,803 --> 00:13:12,741
+Seven: five category conditionals; one
+fires.
+
+178
+00:13:12,741 --> 00:13:17,965
+Eight: if soldQty beats bestSellerQty, set
+the best seller. Nine: Sale recorded.
+
+179
+00:13:17,965 --> 00:13:23,384
+Ten: Navigate Back. Forget action eight
+and Chapter 14's stale best seller appears.
+
+180
+00:13:23,984 --> 00:13:29,486
+Credit branch — a different road. Guard is
+the name: credit without one a gift.
+
+181
+00:13:29,486 --> 00:13:34,570
+Add to debtors: customer, product, amount
+quantity, equals total, profit,
+
+182
+00:13:34,570 --> 00:13:37,983
+productIndex equals selectedIndex, now.
+createdAt
+
+183
+00:13:37,983 --> 00:13:42,510
+Update the product's stock and sold count
+— goods left the shelf.
+
+184
+00:13:42,510 --> 00:13:47,036
+But no money totals move; those wait for
+payment day, Chapter 12.
+
+185
+00:13:47,036 --> 00:13:52,817
+Snackbar: Saved to credit book. Goods and
+moving money moving are different events.
+
+186
+00:13:53,417 --> 00:13:58,235
+Mini test. Three Colas, Cash: Sale Cola to
+recorded; twenty-four twenty-one.
+
+187
+00:13:58,235 --> 00:14:02,482
+Five Body Lotions: refused. Two Milk Tins,
+Transfer: seven dollars.
+
+188
+00:14:02,482 --> 00:14:06,603
+Totals: twelve twenty-five, four Stock not
+twenty-five. dropping?
+
+189
+00:14:06,603 --> 00:14:09,836
+Action two used the wrong index; use
+selectedIndex.
+
+190
+00:14:10,436 --> 00:14:15,774
+Pause here — your screen should now show
+sales completing, oversells refused,
+
+191
+00:14:15,774 --> 00:14:17,923
+and credit routing to the book.
+
+192
+00:14:19,123 --> 00:14:22,290
+What: the dashboard — the notebook's
+replacement.
+
+193
+00:14:22,290 --> 00:14:27,589
+Three questions, three numbers: today's
+sales, today's profit, outstanding credit.
+
+194
+00:14:27,589 --> 00:14:29,787
+Plus a warning and one big button.
+
+195
+00:14:29,787 --> 00:14:34,634
+Everything bound, nothing typed; the move
+numbers the instant a sale lands.
+
+196
+00:14:35,234 --> 00:14:38,145
+Three cards: Today's Sales, Today's
+Profit,
+
+197
+00:14:38,145 --> 00:14:43,695
+Outstanding Credit — bound to
+todaySalesTotal, todayProfitTotal, totalOutstanding,
+
+198
+00:14:43,695 --> 00:14:47,756
+two decimals, dollar sign. A card showing
+zero after a sale?
+
+199
+00:14:47,756 --> 00:14:52,088
+You bound a page-state copy. Bind directly
+to App State, always.
+
+200
+00:14:52,688 --> 00:14:58,421
+The warning: a count of products at or — a
+below threshold filtered count,
+
+201
+00:14:58,421 --> 00:15:02,915
+search's idea reused. Above zero, orange;
+zero, calm dark.
+
+202
+00:15:02,915 --> 00:15:08,261
+Orange pulls the eye; dark at zero says is
+all well without shouting.
+
+203
+00:15:08,261 --> 00:15:13,065
+Before the first sale, Recent Sales shows:
+No sales yet today.
+
+204
+00:15:13,665 --> 00:15:18,249
+Record Sale button: large, one tap away.
+Navigate To RecordSalePage.
+
+205
+00:15:18,249 --> 00:15:22,429
+Allow Back Navigation ON — the sale screen
+gets a back button.
+
+206
+00:15:22,429 --> 00:15:25,867
+Replace Route OFF — the dashboard stays
+underneath.
+
+207
+00:15:25,867 --> 00:15:29,170
+Every navigation button here uses those
+settings.
+
+208
+00:15:29,770 --> 00:15:34,901
+Recent Sales: Generate Dynamic Children —
+from sales, reversed newest first,
+
+209
+00:15:34,901 --> 00:15:38,277
+like the top receipt on a spike — limited
+to five.
+
+210
+00:15:38,277 --> 00:15:40,843
+Rows: name, quantity, payment, amount.
+
+211
+00:15:41,443 --> 00:15:47,469
+Navigation: Products, History, Low Stock,
+Profit, Credit Book — Navigate To each,
+
+212
+00:15:47,469 --> 00:15:49,032
+back on, replace off.
+
+213
+00:15:49,032 --> 00:15:50,371
+Then every AppBar,
+
+214
+00:15:50,371 --> 00:15:56,025
+a screen's top bar: Show Default Button ON
+— that toggle is the back button.
+
+215
+00:15:56,025 --> 00:15:59,596
+We skipped five pages; Stage 6 caught one.
+every
+
+216
+00:16:00,196 --> 00:16:05,397
+Mini test. Fresh: zeros, low stock two in
+orange, No sales yet today.
+
+217
+00:16:05,397 --> 00:16:11,126
+Sell three Colas: five twenty-five, two
+twenty-five, Cola atop Recent Sales.
+
+218
+00:16:11,126 --> 00:16:14,141
+Tap Products, then back: one press home.
+
+219
+00:16:14,141 --> 00:16:17,910
+Two presses means a Replace Route toggle
+is wrong.
+
+220
+00:16:18,510 --> 00:16:25,734
+Pause here — your screen should now show
+live dashboard numbers and every section one tap away,
+
+221
+00:16:25,734 --> 00:16:26,875
+one press back.
+
+222
+00:16:28,075 --> 00:16:32,781
+What: sales history — the receipt spike,
+searchable by period.
+
+223
+00:16:32,781 --> 00:16:38,776
+The shopkeeper must answer "what did I for
+sell?" any period, and fix mistakes.
+
+224
+00:16:38,776 --> 00:16:42,799
+Every Sale carries its createdAt time from
+Chapter 4;
+
+225
+00:16:42,799 --> 00:16:46,214
+this page is where that field earns its
+keep.
+
+226
+00:16:46,814 --> 00:16:52,786
+Three chips: Today, This Week, All. Page
+state selectedFilter remembers the choice.
+
+227
+00:16:52,786 --> 00:16:54,584
+A filter deletes nothing;
+
+228
+00:16:54,584 --> 00:17:01,851
+it shows the slice you asked for — pulling
+today's receipts off the spike while the rest stay spiked.
+
+229
+00:17:02,451 --> 00:17:06,185
+The list: Generate Dynamic Children from
+sales, reversed.
+
+230
+00:17:06,185 --> 00:17:11,689
+The filter compares each createdAt: Today
+keeps today's date; This Week, seven days;
+
+231
+00:17:11,689 --> 00:17:16,144
+All, everything. Rows show product, time.
+quantity, payment, amount,
+
+232
+00:17:16,144 --> 00:17:21,647
+Dates are the fiddliest beginner topic:
+build one filter, test it, copy the pattern.
+
+233
+00:17:21,647 --> 00:17:25,971
+Today showing yesterday's sale? Compare
+dates, not raw timestamps.
+
+234
+00:17:26,571 --> 00:17:31,364
+The repair tool: a delete icon per row,
+reversing the sale exactly.
+
+235
+00:17:31,364 --> 00:17:33,439
+Remove the sale at its index.
+
+236
+00:17:33,439 --> 00:17:37,731
+Its product: stockQty plus quantity, minus
+soldQty quantity.
+
+237
+00:17:37,731 --> 00:17:43,454
+Subtract total and profit from today and
+week; subtract total from its category.
+
+238
+00:17:43,454 --> 00:17:45,958
+Then: Sale deleted, stock restored.
+
+239
+00:17:45,958 --> 00:17:53,040
+Reverse every sibling the sale touched —
+miss one subtraction and totals drift by exactly one sale,
+
+240
+00:17:53,040 --> 00:17:53,612
+forever.
+
+241
+00:17:54,212 --> 00:17:56,279
+Mini test, our running session.
+
+242
+00:17:56,279 --> 00:18:00,212
+Today: Detergent Credit Paid nine, Milk
+Tin Transfer seven,
+
+243
+00:18:00,212 --> 00:18:04,413
+Cola Cash five twenty-five — summing to
+twenty-one twenty-five,
+
+244
+00:18:04,413 --> 00:18:05,946
+the dashboard's number.
+
+245
+00:18:05,946 --> 00:18:09,679
+Delete the Milk Tin entry: Sale deleted,
+stock restored;
+
+246
+00:18:09,679 --> 00:18:14,880
+Milk Tin ten back to twelve; dashboard
+fourteen twenty-five, five twenty-five.
+
+247
+00:18:14,880 --> 00:18:19,480
+Entries and dashboard agree to the cent —
+that agreement is the test.
+
+248
+00:18:20,080 --> 00:18:26,681
+Pause here — your screen should now show
+period filtering and deletions restoring stock and totals.
+
+249
+00:18:27,881 --> 00:18:29,745
+What: the low-stock page.
+
+250
+00:18:29,745 --> 00:18:35,634
+Memory fails — the shopkeeper discovers
+the empty shelf when the customer does.
+
+251
+00:18:35,634 --> 00:18:37,796
+This page discovers it first.
+
+252
+00:18:37,796 --> 00:18:43,984
+A conditional list builds itself from a at
+rule: products or below their threshold,
+
+253
+00:18:43,984 --> 00:18:45,177
+five by default.
+
+254
+00:18:45,177 --> 00:18:50,470
+Sell down to five, a product joins by it
+itself; restock above, leaves.
+
+255
+00:18:51,070 --> 00:18:55,434
+Header: Products needing restock, count in
+bound — combined text,
+
+256
+00:18:55,434 --> 00:19:01,073
+words plus a live number. The wording at
+reads correctly every count, including one.
+
+257
+00:19:01,073 --> 00:19:03,892
+Choose phrasing that survives every count.
+
+258
+00:19:04,492 --> 00:19:08,003
+The list: Generate Dynamic Children from
+products,
+
+259
+00:19:08,003 --> 00:19:11,445
+filtered where stockQty is at or below
+threshold.
+
+260
+00:19:11,445 --> 00:19:17,133
+Rows: name, stock, status dot, and a — the
+Restock shortcut same plus-ten action,
+
+261
+00:19:17,133 --> 00:19:21,979
+placed where the warning is. Warning, one
+action, resolution, screen.
+
+262
+00:19:21,979 --> 00:19:25,350
+Build the action once; point both buttons
+at it.
+
+263
+00:19:25,950 --> 00:19:30,689
+Empty state: count zero shows — All are
+products well stocked.
+
+264
+00:19:30,689 --> 00:19:35,887
+An empty page with no words looks broken;
+with kind words, finished.
+
+265
+00:19:35,887 --> 00:19:37,875
+Say what is true, plainly.
+
+266
+00:19:38,475 --> 00:19:39,186
+Mini test.
+
+267
+00:19:39,186 --> 00:19:44,588
+After the Detergent credit sale, Detergent
+falls six to five — at threshold,
+
+268
+00:19:44,588 --> 00:19:50,133
+so it joins. Three named: Detergent five,
+Body Lotion three, Pain Relief zero.
+
+269
+00:19:50,133 --> 00:19:55,535
+Header three; dashboard three, orange.
+Restock each: fifteen, thirteen, ten.
+
+270
+00:19:55,535 --> 00:20:00,866
+The list empties; dashboard zero, calm A
+dark. restocked product lingering?
+
+271
+00:20:00,866 --> 00:20:05,771
+Your filter compares a fixed five instead
+of the product's threshold,
+
+272
+00:20:05,771 --> 00:20:07,975
+or restock hit the wrong index.
+
+273
+00:20:07,975 --> 00:20:11,742
+Check the index first; it is almost always
+the index.
+
+274
+00:20:12,342 --> 00:20:17,220
+Pause here — your screen should now show
+only low products, counted,
+
+275
+00:20:17,220 --> 00:20:18,942
+clearing as you restock.
+
+276
+00:20:20,142 --> 00:20:21,757
+What: the profit view.
+
+277
+00:20:21,757 --> 00:20:23,371
+Sales say money moved;
+
+278
+00:20:23,371 --> 00:20:27,995
+profit says money earned — a busy shop a
+versus profitable one.
+
+279
+00:20:27,995 --> 00:20:33,719
+This page turns Chapter 7's calculations
+into decisions: what to stock deeper,
+
+280
+00:20:33,719 --> 00:20:36,068
+which category carries the shop.
+
+281
+00:20:36,668 --> 00:20:38,879
+Bind Profit Today and This Week.
+
+282
+00:20:38,879 --> 00:20:44,060
+Best-Selling Product: bestSellerQty above
+zero shows name and units — Cola,
+
+283
+00:20:44,060 --> 00:20:49,449
+three units sold. At zero: No sales yet.
+Conditional Visibility swaps the two.
+
+284
+00:20:49,449 --> 00:20:53,939
+Promotion needs strictly greater; a tie
+keeps the earlier leader.
+
+285
+00:20:54,539 --> 00:21:00,750
+Sales by category — five bars, no chart A
+library. bar is a number wearing a shape.
+
+286
+00:21:00,750 --> 00:21:02,995
+Build one; copy it four times.
+
+287
+00:21:02,995 --> 00:21:08,084
+Track: three hundred wide, fourteen high,
+light grey, corners seven.
+
+288
+00:21:08,084 --> 00:21:13,697
+Critical: Child Alignment centre-left, X —
+minus one it pins the fill left,
+
+289
+00:21:13,697 --> 00:21:19,160
+free to be narrower. Skip it and every at
+fill screams full zero dollars.
+
+290
+00:21:19,160 --> 00:21:22,453
+We shipped that bug; Chapter 14 revisits
+it.
+
+291
+00:21:22,453 --> 00:21:28,365
+Fill: teal, width equals category total at
+times fifteen, capped three hundred.
+
+292
+00:21:28,365 --> 00:21:31,358
+Household nine: one hundred thirty-five.
+
+293
+00:21:31,958 --> 00:21:37,190
+Duplicate four times; bind each fill and
+total to its own category.
+
+294
+00:21:37,190 --> 00:21:43,672
+One wrong binding and two categories each
+mirror other forever. Check each by name.
+
+295
+00:21:43,672 --> 00:21:46,561
+All five zero: No category sales yet.
+
+296
+00:21:47,161 --> 00:21:47,831
+Mini test.
+
+297
+00:21:47,831 --> 00:21:52,324
+After cash, transfer, and settled credit:
+Profit seven twenty-five;
+
+298
+00:21:52,324 --> 00:21:57,017
+Cola best seller; Food seven, Drinks five
+twenty-five, Household nine;
+
+299
+00:21:57,017 --> 00:21:59,900
+Personal Care and Health zero, tracks
+grey.
+
+300
+00:21:59,900 --> 00:22:04,861
+Delete the Milk Tin sale: profit five Food
+twenty-five, zero, bar drained.
+
+301
+00:22:04,861 --> 00:22:07,543
+The page followed every event untouched.
+
+302
+00:22:08,143 --> 00:22:14,740
+Pause here — your screen should now show a
+profit, best seller, and five live bars.
+
+303
+00:22:15,940 --> 00:22:17,622
+What: the credit book.
+
+304
+00:22:17,622 --> 00:22:23,125
+"I will pay tomorrow" is real shop life;
+forgotten credit is lost money.
+
+305
+00:22:23,125 --> 00:22:28,323
+Paper forgets. This page remembers: who,
+what, how much, since when.
+
+306
+00:22:28,923 --> 00:22:31,043
+Header: Total Outstanding Credit,
+
+307
+00:22:31,043 --> 00:22:35,732
+bound to totalOutstanding — the number,
+dashboard's from the same memory,
+
+308
+00:22:35,732 --> 00:22:40,613
+so the screens never disagree. List: from
+Generate Dynamic Children debtors.
+
+309
+00:22:40,613 --> 00:22:43,825
+Rows: customer, Owes with the amount,
+goods taken,
+
+310
+00:22:43,825 --> 00:22:48,000
+date — everything needed to ask for money
+politely and precisely.
+
+311
+00:22:48,600 --> 00:22:54,733
+Empty state: debtors length zero shows —
+No one owes you money right now.
+
+312
+00:22:54,733 --> 00:22:56,414
+Never leave a blank.
+
+313
+00:22:56,414 --> 00:23:02,295
+Each row carries Mark as Paid — now the in
+most careful chain the app.
+
+314
+00:23:02,895 --> 00:23:05,584
+Mark as Paid — ten actions, in order.
+
+315
+00:23:05,584 --> 00:23:11,544
+One: Add to sales from the debtor — total
+equals amount owed, profit carried over,
+
+316
+00:23:11,544 --> 00:23:17,504
+payment Credit Paid, createdAt now. Two to
+five: today and week, sales and profit.
+
+317
+00:23:17,504 --> 00:23:20,339
+Six: totalOutstanding minus the amount.
+
+318
+00:23:20,339 --> 00:23:23,900
+Seven: the five category conditionals; one
+fires.
+
+319
+00:23:23,900 --> 00:23:29,279
+Eight: best-seller re-check via — never to
+productIndex add soldQty again;
+
+320
+00:23:29,279 --> 00:23:34,948
+units were counted on credit day. Nine: at
+remove the debtor this row's index.
+
+321
+00:23:34,948 --> 00:23:40,181
+Ten: Marked as paid. Stock never drops it
+here; dropped when goods left.
+
+322
+00:23:40,781 --> 00:23:45,900
+Mini test. Detergent on credit for Amina,
+nine dollars. Book: Amina owes nine.
+
+323
+00:23:45,900 --> 00:23:51,085
+Outstanding nine; dashboard sales — no has
+unchanged money arrived. Amina pays.
+
+324
+00:23:51,085 --> 00:23:56,336
+Mark as Paid: book empties; dashboard
+twenty-one twenty-five, seven twenty-five;
+
+325
+00:23:56,336 --> 00:24:00,077
+History top Detergent, Credit Paid, nine;
+Household nine.
+
+326
+00:24:00,077 --> 00:24:04,869
+Detergent stock: still five — it fell on
+credit day. Stock falling twice?
+
+327
+00:24:04,869 --> 00:24:09,069
+Your chain touches stock; remove that
+action. Outstanding stuck?
+
+328
+00:24:09,069 --> 00:24:10,513
+Action six is missing.
+
+329
+00:24:11,113 --> 00:24:16,205
+Pause here — your screen should now show
+credit settled, totals correct,
+
+330
+00:24:16,205 --> 00:24:17,266
+the book empty.
+
+331
+00:24:18,466 --> 00:24:24,549
+What: the full test. Building is half the
+job; proving is the other half.
+
+332
+00:24:24,549 --> 00:24:28,049
+Test Mode runs the app as a user meets it.
+
+333
+00:24:28,049 --> 00:24:33,799
+Eight flows, one fresh session, every we
+number predicted before tap.
+
+334
+00:24:33,799 --> 00:24:36,132
+A test you predict is proof.
+
+335
+00:24:36,132 --> 00:24:42,382
+Fresh: six seeded products, totals zero,
+No sales yet today, low stock two.
+
+336
+00:24:42,983 --> 00:24:48,873
+Flow one, products. Search cola: one Save
+result. empty: refused.
+
+337
+00:24:48,873 --> 00:24:55,942
+Add Test Soap: one twenty, two dollars, to
+ten. Product saved. Edit two fifty.
+
+338
+00:24:55,942 --> 00:25:02,738
+Restock: twenty. Delete: dialog asks; Six
+confirm; Product deleted. remain.
+
+339
+00:25:02,738 --> 00:25:04,188
+Flow one passes.
+
+340
+00:25:04,788 --> 00:25:08,390
+Flow two, cash. Three Colas: five
+twenty-five.
+
+341
+00:25:08,390 --> 00:25:14,497
+Dashboard: five twenty-five, two Stock to
+twenty-five. twenty-four twenty-one.
+
+342
+00:25:14,497 --> 00:25:15,750
+Flow two passes.
+
+343
+00:25:16,350 --> 00:25:17,818
+Flow three, the guard.
+
+344
+00:25:17,818 --> 00:25:22,090
+Five Body Lotions against three: refused —
+only three available.
+
+345
+00:25:22,090 --> 00:25:25,628
+Stock still three; totals unmoved. Flow
+three passes.
+
+346
+00:25:26,228 --> 00:25:30,111
+Flow four, transfer. Two Milk Tins: seven
+dollars.
+
+347
+00:25:30,111 --> 00:25:33,839
+Dashboard: twelve twenty-five, four
+twenty-five.
+
+348
+00:25:33,839 --> 00:25:39,819
+History shows the entry with its time. to
+Stock twelve ten. Flow four passes.
+
+349
+00:25:40,419 --> 00:25:45,793
+Flow five, credit. Detergent, nine for to
+dollars, Amina. Saved credit book.
+
+350
+00:25:45,793 --> 00:25:51,025
+Outstanding nine; sales unchanged. six to
+Detergent five; low stock three.
+
+351
+00:25:51,025 --> 00:25:54,136
+The book: Amina owes nine. Flow five
+passes.
+
+352
+00:25:54,736 --> 00:26:00,023
+Flow six, settle. Mark as Paid. Amina the
+leaves book; outstanding zero.
+
+353
+00:26:00,023 --> 00:26:03,915
+Dashboard: twenty-one twenty-five, seven
+twenty-five.
+
+354
+00:26:03,915 --> 00:26:09,642
+Profit: Cola best seller; Household nine,
+Food seven, Drinks five twenty-five.
+
+355
+00:26:09,642 --> 00:26:10,817
+Flow six passes.
+
+356
+00:26:11,417 --> 00:26:16,296
+Flow seven, history. Today: three entries
+summing to twenty-one twenty-five.
+
+357
+00:26:16,296 --> 00:26:19,892
+Delete the Milk Tin entry: Sale deleted,
+stock restored;
+
+358
+00:26:19,892 --> 00:26:24,899
+Milk Tin ten back to twelve; dashboard
+fourteen twenty-five, five twenty-five.
+
+359
+00:26:24,899 --> 00:26:26,055
+Flow seven passes.
+
+360
+00:26:26,655 --> 00:26:28,705
+Flow eight, warnings and truth.
+
+361
+00:26:28,705 --> 00:26:33,401
+Low Stock: three — Detergent five, Body
+Lotion three, Pain Relief zero.
+
+362
+00:26:33,401 --> 00:26:38,294
+Restock each: fifteen, thirteen, ten. List
+empties; count zero, calm dark.
+
+363
+00:26:38,294 --> 00:26:40,345
+Profit final: five twenty-five;
+
+364
+00:26:40,345 --> 00:26:45,238
+Food zero — the deleted Milk Tin took its
+seven — Drinks five twenty-five,
+
+365
+00:26:45,238 --> 00:26:46,230
+Household nine.
+
+366
+00:26:46,230 --> 00:26:50,992
+Final dashboard: fourteen twenty-five, low
+five twenty-five, stock zero,
+
+367
+00:26:50,992 --> 00:26:55,952
+outstanding zero. Eight flows, every That
+number exact. is what done means.
+
+368
+00:26:56,552 --> 00:27:02,809
+Pause here — your screen should now show a
+working shop, all agreeing to the cent.
+
+369
+00:27:04,009 --> 00:27:09,887
+Seven traps catch almost every beginner —
+every one appeared in this build.
+
+370
+00:27:09,887 --> 00:27:13,257
+For each: what it looks like, why, the
+fix.
+
+371
+00:27:13,857 --> 00:27:19,065
+Trap one: typed text instead of binding —
+every card reading Product Name.
+
+372
+00:27:19,065 --> 00:27:22,654
+Why: fixed words, not data. Fix: Set from
+Variable.
+
+373
+00:27:22,654 --> 00:27:25,821
+Words are decoration; binding is
+information.
+
+374
+00:27:26,421 --> 00:27:29,146
+Trap two: a bar full-width at zero.
+
+375
+00:27:29,146 --> 00:27:34,286
+Why: the track stretches its child; Child
+Alignment was never set.
+
+376
+00:27:34,286 --> 00:27:38,802
+Fix: centre-left, X minus one — then zero
+looks like zero.
+
+377
+00:27:39,402 --> 00:27:45,013
+Trap three: missing back buttons. Looks a
+like: page you cannot leave.
+
+378
+00:27:45,013 --> 00:27:49,583
+Why: Show Default Button ships off, and
+nobody warns you.
+
+379
+00:27:49,583 --> 00:27:54,954
+Fix: turn it on everywhere, then test the
+trip home from each page.
+
+380
+00:27:54,954 --> 00:27:58,000
+We found five pages stranded this way.
+
+381
+00:27:58,600 --> 00:28:04,359
+Trap four: the stale best seller. Looks
+like: profit right, best seller wrong.
+
+382
+00:28:04,359 --> 00:28:09,823
+Why: a sale touches six things — stock,
+sold count, today, week, category,
+
+383
+00:28:09,823 --> 00:28:13,811
+best seller — and one was skipped. Fix:
+the checklist.
+
+384
+00:28:13,811 --> 00:28:16,764
+Name every update; find the missing one.
+
+385
+00:28:17,364 --> 00:28:21,301
+Trap five: deleting without asking — one
+tap, product gone.
+
+386
+00:28:21,301 --> 00:28:26,372
+Why: delete fired directly. Fix: Show only
+Dialog first, removal on confirm.
+
+387
+00:28:26,372 --> 00:28:28,441
+Destructive actions always ask.
+
+388
+00:28:29,041 --> 00:28:33,959
+Trap six: page stacking — eight Back ghost
+presses through copies.
+
+389
+00:28:33,959 --> 00:28:39,846
+Why: Save used Navigate To each time. Fix:
+Navigate Back for finishing actions.
+
+390
+00:28:39,846 --> 00:28:42,305
+Go back to the screen that waits.
+
+391
+00:28:42,905 --> 00:28:47,292
+Trap seven: the warning that cries wolf —
+orange at zero.
+
+392
+00:28:47,292 --> 00:28:50,602
+Why: the colour was fixed, not
+conditional.
+
+393
+00:28:50,602 --> 00:28:54,220
+Fix: orange only above zero, calm dark at
+zero.
+
+394
+00:28:54,220 --> 00:28:58,838
+A warning that never rests teaches users
+to ignore warnings.
+
+395
+00:29:00,238 --> 00:29:06,076
+Test the refusals, not only the happy the
+path: oversell, the empty form,
+
+396
+00:29:06,076 --> 00:29:10,314
+the cancelled delete. Apps earn trust at
+their edges.
+
+397
+00:29:10,314 --> 00:29:15,432
+Predict, tap, compare — that loop is the
+whole craft of testing,
+
+398
+00:29:15,432 --> 00:29:18,391
+and you have now done it eight times.
+
+399
+00:29:19,591 --> 00:29:24,881
+Look at what you built: a shop that knows
+its sales, profit, stock, and debts.
+
+400
+00:29:24,881 --> 00:29:25,423
+No code.
+
+401
+00:29:25,423 --> 00:29:30,645
+Your skills: widgets; Properties; pages
+and working back buttons; data types;
+
+402
+00:29:30,645 --> 00:29:35,935
+app state and lists; Generate Dynamic and
+Children; binding; forms validation;
+
+403
+00:29:35,935 --> 00:29:40,953
+actions and chains; conditions, guards,
+conditional colours; calculations;
+
+404
+00:29:40,953 --> 00:29:45,633
+search and filters; empty states; dialogs
+that ask before destroying;
+
+405
+00:29:45,633 --> 00:29:50,651
+Test Mode proof — predict, tap, compare.
+That is the core of app building.
+
+406
+00:29:51,251 --> 00:29:58,058
+One honest boundary: this project keeps in
+data app state — the shop's memory for the session.
+
+407
+00:29:58,058 --> 00:30:04,068
+Restart, and the seeded six return, totals
+at zero. Deliberate: master state first.
+
+408
+00:30:04,068 --> 00:30:08,703
+A real database, remembering across is its
+restarts, own lesson,
+
+409
+00:30:08,703 --> 00:30:13,844
+built directly on everything you just did.
+Nothing here is thrown away.
+
+410
+00:30:14,444 --> 00:30:18,165
+One sale... and you already know today's
+profit.
+
+411
+00:30:18,165 --> 00:30:23,901
+Subscribe for Project 2 — it builds on the
+these exact skills. Build shop.
+
+412
+00:30:23,901 --> 00:30:25,916
+Then build the next thing.
+

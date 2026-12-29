@@ -1,0 +1,7 @@
+file '/home/hatch/workspace/tutorial-videos/shopkeeper-tracker/voice-samples/chris-fresh-2026-12-17/variant-A/chunk-00.wav'
+file '/home/hatch/workspace/tutorial-videos/shopkeeper-tracker/voice-samples/chris-fresh-2026-12-17/variant-A/chunk-01.wav'
+file '/home/hatch/workspace/tutorial-videos/shopkeeper-tracker/voice-samples/chris-fresh-2026-12-17/variant-A/chunk-02.wav'
+file '/home/hatch/workspace/tutorial-videos/shopkeeper-tracker/voice-samples/chris-fresh-2026-12-17/variant-A/chunk-03.wav'
+file '/home/hatch/workspace/tutorial-videos/shopkeeper-tracker/voice-samples/chris-fresh-2026-12-17/variant-A/chunk-04.wav'
+file '/home/hatch/workspace/tutorial-videos/shopkeeper-tracker/voice-samples/chris-fresh-2026-12-17/variant-A/chunk-05.wav'
+file '/home/hatch/workspace/tutorial-videos/shopkeeper-tracker/voice-samples/chris-fresh-2026-12-17/variant-A/chunk-06.wav'

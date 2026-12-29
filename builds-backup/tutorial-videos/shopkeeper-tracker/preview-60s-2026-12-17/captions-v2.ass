@@ -1,0 +1,18 @@
+[Script Info]
+Title: Shopkeeper Preview
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Cap,DejaVu Sans,44,&H00FFFFFF,&H000000FF,&H00101830,&H64000000,-1,0,0,0,100,100,0,0,1,3,1,2,120,120,40,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.40,0:00:09.80,Cap,,0,0,0,,Watch this. One sale, and the app already knows my profit, my stock, everything. No notebook.
+Dialogue: 0,0:00:10.40,0:00:19.80,Cap,,0,0,0,,This is the dashboard. Today's sales, today's profit, low stock warnings, and who still owes you money.
+Dialogue: 0,0:00:20.40,0:00:29.80,Cap,,0,0,0,,Record a sale in two taps. Two Colas, $3.50. Stock drops 24 to 22. Profit updates instantly.
+Dialogue: 0,0:00:30.40,0:00:39.80,Cap,,0,0,0,,When stock runs low, the app warns you before you run out. Restock in one tap.
+Dialogue: 0,0:00:40.40,0:00:49.80,Cap,,0,0,0,,Sold on credit? The credit book remembers who owes you. Mark it paid when they settle.
+Dialogue: 0,0:00:50.40,0:01:00.00,Cap,,0,0,0,,In this tutorial, you will build this exact app in FlutterFlow. No code. Let's go.

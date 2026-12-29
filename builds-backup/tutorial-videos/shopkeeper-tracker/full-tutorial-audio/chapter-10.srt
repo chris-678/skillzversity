@@ -1,0 +1,127 @@
+1
+00:00:00,000 --> 00:00:01,864
+What: the low-stock page.
+
+2
+00:00:01,864 --> 00:00:07,753
+Memory fails — the shopkeeper discovers
+the empty shelf when the customer does.
+
+3
+00:00:07,753 --> 00:00:09,915
+This page discovers it first.
+
+4
+00:00:09,915 --> 00:00:16,103
+A conditional list builds itself from a at
+rule: products or below their threshold,
+
+5
+00:00:16,103 --> 00:00:17,296
+five by default.
+
+6
+00:00:17,296 --> 00:00:22,589
+Sell down to five, a product joins by it
+itself; restock above, leaves.
+
+7
+00:00:23,189 --> 00:00:27,553
+Header: Products needing restock, count in
+bound — combined text,
+
+8
+00:00:27,553 --> 00:00:33,192
+words plus a live number. The wording at
+reads correctly every count, including one.
+
+9
+00:00:33,192 --> 00:00:36,011
+Choose phrasing that survives every count.
+
+10
+00:00:36,611 --> 00:00:40,122
+The list: Generate Dynamic Children from
+products,
+
+11
+00:00:40,122 --> 00:00:43,564
+filtered where stockQty is at or below
+threshold.
+
+12
+00:00:43,564 --> 00:00:49,252
+Rows: name, stock, status dot, and a — the
+Restock shortcut same plus-ten action,
+
+13
+00:00:49,252 --> 00:00:54,098
+placed where the warning is. Warning, one
+action, resolution, screen.
+
+14
+00:00:54,098 --> 00:00:57,469
+Build the action once; point both buttons
+at it.
+
+15
+00:00:58,069 --> 00:01:02,808
+Empty state: count zero shows — All are
+products well stocked.
+
+16
+00:01:02,808 --> 00:01:08,007
+An empty page with no words looks broken;
+with kind words, finished.
+
+17
+00:01:08,007 --> 00:01:09,994
+Say what is true, plainly.
+
+18
+00:01:10,594 --> 00:01:11,305
+Mini test.
+
+19
+00:01:11,305 --> 00:01:16,707
+After the Detergent credit sale, Detergent
+falls six to five — at threshold,
+
+20
+00:01:16,707 --> 00:01:22,252
+so it joins. Three named: Detergent five,
+Body Lotion three, Pain Relief zero.
+
+21
+00:01:22,252 --> 00:01:27,654
+Header three; dashboard three, orange.
+Restock each: fifteen, thirteen, ten.
+
+22
+00:01:27,654 --> 00:01:32,985
+The list empties; dashboard zero, calm A
+dark. restocked product lingering?
+
+23
+00:01:32,985 --> 00:01:37,890
+Your filter compares a fixed five instead
+of the product's threshold,
+
+24
+00:01:37,890 --> 00:01:40,094
+or restock hit the wrong index.
+
+25
+00:01:40,094 --> 00:01:43,861
+Check the index first; it is almost always
+the index.
+
+26
+00:01:44,461 --> 00:01:49,339
+Pause here — your screen should now show
+only low products, counted,
+
+27
+00:01:49,339 --> 00:01:51,061
+clearing as you restock.
+

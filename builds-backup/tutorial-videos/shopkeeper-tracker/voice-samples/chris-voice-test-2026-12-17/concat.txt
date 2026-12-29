@@ -1,0 +1,3 @@
+file '/home/hatch/workspace/tutorial-videos/shopkeeper-tracker/voice-samples/chris-voice-test-2026-12-17/chunk-00.wav'
+file '/home/hatch/workspace/tutorial-videos/shopkeeper-tracker/voice-samples/chris-voice-test-2026-12-17/chunk-01.wav'
+file '/home/hatch/workspace/tutorial-videos/shopkeeper-tracker/voice-samples/chris-voice-test-2026-12-17/chunk-02.wav'

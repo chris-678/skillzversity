@@ -1,0 +1,89 @@
+1
+00:00:00,000 --> 00:00:03,749
+What: create a blank project. New Project,
+top right.
+
+2
+00:00:03,749 --> 00:00:08,770
+Name it exactly: Shopkeeper Sales and Why
+Stock Tracker. Create. blank?
+
+3
+00:00:08,770 --> 00:00:13,297
+You learn every part yourself — nothing a
+hides inside template.
+
+4
+00:00:13,897 --> 00:00:20,266
+Tour the workspace. Top: the toolbar, with
+the Test Mode button that runs the app.
+
+5
+00:00:20,266 --> 00:00:25,393
+Left: the panels. Widget Tree shows this
+screen's blocks in order.
+
+6
+00:00:25,393 --> 00:00:30,520
+Add Widget is where new blocks come from.
+Pages lists our screens.
+
+7
+00:00:30,520 --> 00:00:35,413
+App State and Data Types hold memory and —
+templates Chapter 4.
+
+8
+00:00:35,413 --> 00:00:38,986
+Centre: the canvas, your app in a phone
+frame.
+
+9
+00:00:38,986 --> 00:00:43,647
+Right: Properties, and Actions, where taps
+get instructions.
+
+10
+00:00:43,647 --> 00:00:48,929
+Move somewhere new in this video, and I
+show this full screen first.
+
+11
+00:00:49,529 --> 00:00:55,199
+Add eight empty pages: Dashboard, Product
+Products, Form, Record Sale,
+
+12
+00:00:55,199 --> 00:00:58,601
+Sales History, Low Stock, Profit, Debtors.
+
+13
+00:00:58,601 --> 00:01:02,165
+A page is one screen — one room in the
+shop.
+
+14
+00:01:02,165 --> 00:01:06,782
+Empty pages now give us a map; we fill in
+each room turn.
+
+15
+00:01:07,382 --> 00:01:12,696
+Make Dashboard the initial page — the the
+first screen app opens on.
+
+16
+00:01:12,696 --> 00:01:18,244
+App opening on a blank Products screen
+later? Check this setting first.
+
+17
+00:01:18,244 --> 00:01:27,308
+And rename any page differing from mine by
+a space or capital: page names become the addresses our buttons point to.
+
+18
+00:01:27,908 --> 00:01:33,610
+Pause here — your screen should now show
+eight pages, Dashboard set as home.
+

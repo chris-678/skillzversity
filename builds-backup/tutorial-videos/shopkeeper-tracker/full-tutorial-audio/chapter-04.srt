@@ -1,0 +1,178 @@
+1
+00:00:00,000 --> 00:00:03,499
+What: three data types — Product, Sale,
+Debtor.
+
+2
+00:00:03,499 --> 00:00:05,434
+A data type is a template,
+
+3
+00:00:05,434 --> 00:00:10,793
+like the printed stock card every new item
+gets: same boxes, every time.
+
+4
+00:00:10,793 --> 00:00:16,376
+Without templates, every screen invents
+its own product, and they disagree.
+
+5
+00:00:16,976 --> 00:00:20,736
+Product first. Fields — one box each:
+name, String, text.
+
+6
+00:00:20,736 --> 00:00:23,309
+costPrice, sellPrice, Double: decimals.
+
+7
+00:00:23,309 --> 00:00:28,256
+stockQty, soldQty, Integer: whole numbers
+— you cannot stock half a bottle.
+
+8
+00:00:28,256 --> 00:00:29,378
+category, String.
+
+9
+00:00:29,378 --> 00:00:34,721
+Swap the types and values refuse to fit,
+then complain later in confusing places.
+
+10
+00:00:35,321 --> 00:00:40,089
+Sale: productName, category, quantity,
+total, profit, payment, customer,
+
+11
+00:00:40,089 --> 00:00:43,798
+createdAt — the moment of sale; history
+filters need it.
+
+12
+00:00:43,798 --> 00:00:49,096
+Debtor: customer, productName, category,
+quantity, amount, profit, productIndex,
+
+13
+00:00:49,096 --> 00:00:49,758
+createdAt.
+
+14
+00:00:49,758 --> 00:00:53,731
+productIndex remembers which product was
+taken, by position,
+
+15
+00:00:53,731 --> 00:00:55,652
+so settling finds it exactly.
+
+16
+00:00:56,252 --> 00:01:01,418
+App state — the app's memory, the mind the
+shopkeeper's during day.
+
+17
+00:01:01,418 --> 00:01:05,736
+Page state, met later, is one screen's
+short-term notes.
+
+18
+00:01:05,736 --> 00:01:12,059
+Add three lists — many items in order, a
+row of bottles: products, sales, debtors.
+
+19
+00:01:12,059 --> 00:01:13,986
+Offered a single Product?
+
+20
+00:01:13,986 --> 00:01:18,844
+Fix the type now; one slot holds one we
+bottle, need the shelf.
+
+21
+00:01:19,444 --> 00:01:23,193
+Then totals, each at zero: today and week
+sales and profit,
+
+22
+00:01:23,193 --> 00:01:27,705
+totalOutstanding — Doubles. empty; zero.
+bestSellerName, bestSellerQty,
+
+23
+00:01:27,705 --> 00:01:29,039
+Five category totals.
+
+24
+00:01:29,039 --> 00:01:31,200
+These are the dashboard's numbers;
+
+25
+00:01:31,200 --> 00:01:34,504
+Chapter 14 shows what happens when one is
+forgotten.
+
+26
+00:01:35,104 --> 00:01:38,273
+Seed six products — the shelves at
+opening.
+
+27
+00:01:38,273 --> 00:01:41,736
+Noodles: zero eighty to one fifty, forty,
+Food.
+
+28
+00:01:41,736 --> 00:01:45,495
+Cola: one to one seventy-five, Drinks.
+twenty-four,
+
+29
+00:01:45,495 --> 00:01:49,106
+Milk Tin: two fifty to three fifty, Food.
+twelve,
+
+30
+00:01:49,106 --> 00:01:51,980
+Detergent: six to nine, six, Household.
+
+31
+00:01:51,980 --> 00:01:55,738
+Body Lotion: eight to twelve, three, Care.
+Personal
+
+32
+00:01:55,738 --> 00:02:00,528
+Pain Relief: two to four, zero, Health —
+out of stock on purpose,
+
+33
+00:02:00,528 --> 00:02:03,034
+so we watch zero handled honestly.
+
+34
+00:02:03,634 --> 00:02:05,372
+Mini test: run Test Mode.
+
+35
+00:02:05,372 --> 00:02:10,517
+The app opens on Dashboard — blank, we not
+correct; built memory, screens.
+
+36
+00:02:10,517 --> 00:02:16,009
+Opens elsewhere? Fix Chapter 3's setting,
+initial-page not this chapter's work.
+
+37
+00:02:16,609 --> 00:02:22,947
+Pause here — your screen should now show
+three data types and six stocked products,
+
+38
+00:02:22,947 --> 00:02:24,093
+totals at zero.
+
