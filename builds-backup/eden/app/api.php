@@ -83,7 +83,7 @@ if($action==="status"){
  $attempts=$wpdb->get_results($wpdb->prepare("SELECT skill,state,correct,created_at FROM {$t['attempts']} WHERE user_id=%d ORDER BY id DESC LIMIT 50",$uid),ARRAY_A)?:[];
  $due=$wpdb->get_results($wpdb->prepare("SELECT id,skill,due_at FROM {$t['reminders']} WHERE user_id=%d AND status='scheduled' AND due_at<=%s ORDER BY due_at",$uid,current_time("mysql")),ARRAY_A)?:[];
  eden_out(["ok"=>true,"mentor"=>"Eden","role"=>"Skillzversity AI Mentor","email"=>"eden@skillzversity.com",
-  "mode"=>$is_admin?"admin_preview":($is_pilot?"pilot":"open"),"feature_flag"=>["enabled"=>true,"pilot_only"=>(bool)$pilot_only],
+  "mode"=>$is_admin?"Admin preview":null,"feature_flag"=>["enabled"=>true,"pilot_only"=>(bool)$pilot_only],
   "courses_known"=>count($courses),"lessons_known"=>array_sum(array_column($courses,"lessons")),"courses"=>$courses,
   "progress"=>$prog,"memory"=>$mem,"skills"=>eden_skills($uid),
   "plan"=>$mem["plan"]?:["near_term_goal"=>$mem["goal"]?:"Choose one near-term goal","next_task"=>($prog[0]["next_lesson"]??"Try one short practice task"),

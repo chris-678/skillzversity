@@ -16,8 +16,8 @@ $nonce=wp_create_nonce("sv_eden");
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Eden, your Skillzversity mentor</title>
 <style>
-:root{--bg:#071633;--card:#ffffff;--ink:#10204a;--muted:#52638c;--line:#d7e1ff;--soft:#eef3ff;--blue:#0B3DFF;--orange:#FF7A00}
-body.dark{--bg:#050b1d;--card:#0d1d42;--ink:#f2f6ff;--muted:#b9c7ea;--line:#2a3f74;--soft:#13295c}
+:root{--bg:#071633;--card:#ffffff;--ink:#10204a;--muted:#52638c;--line:#d7e1ff;--soft:#eef3ff;--blue:#0B3DFF;--orange:#FF7A00;--top-bg:#ffffff;--top-ink:#10204a;--top-line:#b9c9f5}
+body.dark{--bg:#050b1d;--card:#0d1d42;--ink:#f2f6ff;--muted:#b9c7ea;--line:#2a3f74;--soft:#13295c;--top-bg:#13295c;--top-ink:#f2f6ff;--top-line:#7f9be0}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
 .wrap{max-width:900px;margin:0 auto;padding:16px 14px 44px}
 .hero{background:linear-gradient(135deg,#0A1F44,#0B3DFF 70%,#FF7A00 145%);color:#fff;border-radius:22px;padding:24px 20px}
@@ -45,6 +45,8 @@ input,textarea,select{font:inherit;color:var(--ink);background:var(--card);borde
 label{font-size:13px;color:var(--muted);display:block;margin:10px 0 5px}
 :focus-visible{outline:3px solid var(--orange);outline-offset:2px}
 .top{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.top .ghost{background:var(--top-bg);color:var(--top-ink);border:1px solid var(--top-line);font-weight:600}
+.top a{text-decoration:none}
 .state{font-weight:700;text-transform:capitalize}
 @media(max-width:480px){h1{font-size:28px}.msg{max-width:94%}.primary{flex:1}}
 </style></head><body><div class="wrap">
@@ -126,7 +128,7 @@ async function api(action,body){const r=await fetch('api.php?action='+action,{me
 function add(who,text){const d=document.createElement('div');d.className='msg '+(who==='you'?'you':'eden');d.textContent=text;$('chat').appendChild(d);$('chat').scrollTop=$('chat').scrollHeight;return d;}
 function esc(s){const d=document.createElement('div');d.textContent=s??'';return d.innerHTML;}
 async function load(){const d=await api('status');if(!d.ok){$('stats').innerHTML='<span class="stat">'+esc(d.message||d.error)+'</span>';return;}
- $('stats').innerHTML='<span class="stat">'+d.courses_known+' courses</span><span class="stat">'+d.lessons_known+' lessons</span><span class="stat">'+esc(d.mode)+'</span>'+
+ $('stats').innerHTML='<span class="stat">'+d.courses_known+' courses</span><span class="stat">'+d.lessons_known+' lessons</span>'+(d.mode?'<span class="stat">'+esc(d.mode)+'</span>':'')+
   d.progress.map(p=>'<span class="stat">'+esc(p.title)+': '+p.completed_lessons+' of '+p.total_lessons+'</span>').join('');
  const p=d.plan;$('goal').value=p.near_term_goal||'';$('nextTask').value=p.next_task||'';$('minutes').value=p.estimated_minutes||10;$('finish').value=p.finish_condition||'';
  $('planView').textContent='Next: '+p.next_task+' ('+(p.estimated_minutes||10)+' minutes). Done when: '+p.finish_condition;

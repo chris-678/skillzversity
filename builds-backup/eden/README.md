@@ -51,3 +51,9 @@ AI mentor who guides learning, resume, portfolio, job search and interview prep.
 - Tests M01-M16 synthetic suite in tests/run.php, 18 passed. Live rollback
   rehearsed. Detail: IMPLEMENTATION-REPORT-2026-12-29.md.
 - Students see Eden only after Chris verdict / pilot opt-in (sv_eden_pilot=1).
+- Contrast fix 2026-12-29 (Chris screenshot): top Light / dark, Resume and
+  Close buttons now solid high-contrast pills in both themes (light 15.8:1,
+  dark 12.9:1; was 1.1:1 dark-on-dark in light mode). Mode chip reads
+  "Admin preview" for admins only and is hidden for students (API mode null).
+  Verified 390px phone render light/dark, admin/student, in
+  verification-2026-12-29/ (screenshots local, not pushed as binaries).
