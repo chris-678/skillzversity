@@ -130,10 +130,10 @@ fun scheduleUpdateChecks(context: Context) {
 class MainActivity : Activity() {
     companion object {
         const val BASE = "https://skillzversity.com"
-        val NAVY = Color.parseColor("#050F1E"); val CARD = Color.parseColor("#0D1F38")
-        val CARD2 = Color.parseColor("#12294A"); val BLUE = Color.parseColor("#2E7CF6")
-        val ORANGE = Color.parseColor("#F97316"); val GREEN = Color.parseColor("#22C55E")
-        val TEXT = Color.parseColor("#F2F6FC"); val MUTED = Color.parseColor("#9FB3CC")
+        val NAVY = Color.parseColor("#FFFFFF"); val CARD = Color.parseColor("#FFFFFF")
+        val CARD2 = Color.parseColor("#EEF2F9"); val BLUE = Color.parseColor("#0B3DFF")
+        val ORANGE = Color.parseColor("#FF7A00"); val GREEN = Color.parseColor("#188038")
+        val TEXT = Color.parseColor("#1F1F1F"); val MUTED = Color.parseColor("#5F6368")
     }
     private val ui = Handler(Looper.getMainLooper())
     private lateinit var root: FrameLayout
@@ -177,7 +177,7 @@ class MainActivity : Activity() {
         val conn = URL(BASE + path).openConnection() as HttpURLConnection
         conn.requestMethod = method; conn.instanceFollowRedirects = false
         conn.connectTimeout = 20000; conn.readTimeout = 120000
-        conn.setRequestProperty("User-Agent", "SVMail/1.1 Android")
+        conn.setRequestProperty("User-Agent", "SVMail/1.2 Android")
         cookie?.let { conn.setRequestProperty("Cookie", it) }
         if (json != null) { conn.doOutput = true; conn.setRequestProperty("Content-Type", "application/json")
             conn.outputStream.use { it.write(json.toString().toByteArray()) } }
@@ -397,10 +397,10 @@ class MainActivity : Activity() {
         if (prefs.getString("update_dismissed_version", null) == version &&
             System.currentTimeMillis() < prefs.getLong("update_dismissed_until", 0)) return null
         val c = card().apply { background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-            intArrayOf(Color.parseColor("#7C2D12"), Color.parseColor("#431407")))
+            intArrayOf(Color.parseColor("#FFF1E0"), Color.parseColor("#FFE3C2")))
             .apply { cornerRadius = dp(18).toFloat(); setStroke(dp(2), ORANGE) } }
         c.addView(tv("Update available  ·  SV Mail v$version", 17f, TEXT, true))
-        c.addView(tv(info.optString("release_notes").take(200), 13f, Color.parseColor("#FED7AA")))
+        c.addView(tv(info.optString("release_notes").take(200), 13f, Color.parseColor("#8A4B00")))
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         row.addView(btn(if (File(cacheDir, "apks/svmail-v$version.apk").exists())
             "Install update now" else "Update now", ORANGE) { downloadUpdate(info) }
@@ -412,69 +412,209 @@ class MainActivity : Activity() {
             .apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(6), dp(8), 0, 0) } })
         c.addView(row); return c
     }
+
+    // ---- Gmail-style UI (replica of mail.skillzversity.com/app web version) ----
+    private val GNAVY = Color.parseColor("#0A1F44")
+    private val PILBG = Color.parseColor("#EEF2F9")
+    private val ACTIVE = Color.parseColor("#D3E3FD")
+    private val READBG = Color.parseColor("#F2F6FC")
+    private val BORDERC = Color.parseColor("#E8EAED")
+    private var drawerOpen = false
+    private var bottomTab = "Mail"
+    private val avatarColors = listOf("#0B3DFF","#FF7A00","#188038","#9334E6","#D93025","#0A1F44","#E37400","#137333")
+    private fun avatarFor(name: String, size: Int = 42): TextView {
+        val letter = name.trim().firstOrNull()?.uppercase() ?: "?"
+        val c = Color.parseColor(avatarColors[Math.abs(name.hashCode()) % avatarColors.size])
+        return TextView(this).apply { text = letter; textSize = 17f; setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(c) }
+            layoutParams = LinearLayout.LayoutParams(dp(size), dp(size)).apply { setMargins(0, dp(2), dp(14), 0) } }
+    }
+    private fun iconBtn(sym: String, click: () -> Unit) = TextView(this).apply {
+        text = sym; textSize = 20f; setTextColor(MUTED); gravity = Gravity.CENTER
+        layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)); setOnClickListener { click() } }
+    private fun folderLabel(f: String) = when(f) { "INBOX" -> "Inbox"; "sent" -> "Sent"
+        "drafts" -> "Drafts"; "archive" -> "Archive"; "trash" -> "Trash"; "junk" -> "Spam"; else -> f }
+    private fun folderIcon(f: String) = when(f) { "INBOX" -> "▦"; "sent" -> "➤"
+        "drafts" -> "▤"; "archive" -> "▣"; "trash" -> "🗑"; "junk" -> "⊘"; else -> "▢" }
+
+    private fun drawerView(): View {
+        val wrap = FrameLayout(this)
+        val scrim = View(this).apply { setBackgroundColor(Color.argb(89,0,0,0))
+            setOnClickListener { drawerOpen = false; showInbox() } }
+        wrap.addView(scrim, FrameLayout.LayoutParams(-1,-1))
+        val d = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.WHITE); setPadding(dp(10), dp(14), dp(10), dp(20)) }
+        val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(6), dp(10), dp(16)) }
+        head.addView(TextView(this).apply { text = "✉"; textSize = 21f; setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; background = bg(GNAVY, 12)
+            layoutParams = LinearLayout.LayoutParams(dp(42), dp(42)).apply { setMargins(0,0,dp(12),0) } })
+        val ht = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        ht.addView(tv("Skillzversity Mail", 16f, GNAVY, true))
+        ht.addView(tv("izuchrisa@gmail.com", 12f, MUTED)); head.addView(ht); d.addView(head)
+        fun item(icon: String, label: String, active: Boolean, badge: String = "", click: () -> Unit) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(11), dp(12), dp(11))
+                if (active) background = GradientDrawable().apply { setColor(ACTIVE); cornerRadius = dp(999).toFloat() }
+                setOnClickListener { click() } }
+            row.addView(tv(icon, 16f, if (active) GNAVY else MUTED).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(34), -2) })
+            row.addView(tv(label, 15f, if (active) GNAVY else TEXT, active).apply {
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
+            if (badge.isNotEmpty()) row.addView(tv(badge, 12f, Color.parseColor("#444746"), true).apply {
+                background = GradientDrawable().apply { setColor(BORDERC); cornerRadius = dp(999).toFloat() }
+                setPadding(dp(8), dp(2), dp(8), dp(2)) })
+            d.addView(row)
+        }
+        fun section(t: String) = d.addView(tv(t.uppercase(), 12f, MUTED, true).apply {
+            setPadding(dp(12), dp(12), dp(12), dp(4)) })
+        listOf("INBOX","sent","drafts","archive","trash","junk").forEach { f ->
+            item(folderIcon(f), folderLabel(f), folder == f && bottomTab == "Mail",
+                if (f == "INBOX" && unseenTotal > 0) "$unseenTotal" else "") {
+                folder = f; bottomTab = "Mail"; drawerOpen = false; loadList() } }
+        section("Mailboxes")
+        item("◎", "All mailboxes", mailbox == "All") { mailbox = "All"; drawerOpen = false; loadList() }
+        configured.forEach { mb -> item("✉", "$mb@skillzversity.com", mailbox == mb) {
+            mailbox = mb; drawerOpen = false; loadList() } }
+        section("Settings")
+        item("✓", if (relevantOnly) "Relevant only: ON" else "Relevant only: OFF", relevantOnly) {
+            relevantOnly = !relevantOnly; loadList() }
+        item("↻", if (autoUpdateOn()) "Automatic updates: ON" else "Automatic updates: OFF", autoUpdateOn()) {
+            val p = getSharedPreferences("svmail", Context.MODE_PRIVATE)
+            p.edit().putBoolean("auto_update", !autoUpdateOn()).apply(); showInbox() }
+        item("⟳", "Refresh", false) { drawerOpen = false; loadStatus() }
+        item("⎋", "Sign out", false) { cookie = null; saveCookie(null); drawerOpen = false; showLogin() }
+        val sv = ScrollView(this).apply { setBackgroundColor(Color.WHITE); addView(d) }
+        wrap.addView(sv, FrameLayout.LayoutParams(dp(300), -1, Gravity.START))
+        return wrap
+    }
+
+    private fun bottomNav(): View {
+        val nav = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(Color.WHITE); setPadding(0, dp(6), 0, dp(10)) }
+        listOf("✉" to "Mail", "➤" to "Sent").forEach { (ico, label) ->
+            val active = bottomTab == label
+            val tab = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER; layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+                setOnClickListener { bottomTab = label
+                    folder = if (label == "Sent") "sent" else "INBOX"; loadList() } }
+            val pill = TextView(this).apply { text = ico + if (label == "Mail" && unseenTotal > 0) "  $unseenTotal" else ""
+                textSize = 15f; gravity = Gravity.CENTER; setTextColor(if (active) GNAVY else MUTED)
+                if (active) background = GradientDrawable().apply { setColor(ACTIVE); cornerRadius = dp(999).toFloat() }
+                setPadding(dp(18), dp(4), dp(18), dp(4)) }
+            tab.addView(pill); tab.addView(tv(label, 12f, if (active) GNAVY else MUTED, active))
+            nav.addView(tab)
+        }
+        return nav
+    }
+
     private fun showInbox() {
         checkForUpdate()
-        val col = column()
-        val hero = card().apply { background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-            intArrayOf(Color.parseColor("#0B2A52"), Color.parseColor("#071426"), Color.parseColor("#3A1D05")))
-            .apply { cornerRadius = dp(22).toFloat() } }
-        hero.addView(tv("SKILLZVERSITY MAIL", 12f, ORANGE, true))
-        hero.addView(tv("SV Mail", 30f, TEXT, true))
-        hero.addView(tv("$unseenTotal unread  •  ${configured.size} mailboxes  •  " +
-            if (relevantOnly) "relevant only, noise hidden" else "showing everything", 14f, GREEN, true))
-        col.addView(hero)
-        updateBanner()?.let { col.addView(it) }
-        val search = field("Search mail").apply {
+        val frame = FrameLayout(this).apply { setBackgroundColor(Color.WHITE) }
+        val main = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.WHITE) }
+        // Gmail search pill top bar
+        val top = LinearLayout(this).apply { setPadding(dp(12), dp(8), dp(12), dp(8)); setBackgroundColor(Color.WHITE) }
+        val pill = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            background = GradientDrawable().apply { setColor(PILBG); cornerRadius = dp(999).toFloat() }
+            setPadding(dp(4), 0, dp(6), 0); layoutParams = LinearLayout.LayoutParams(-1, dp(50)) }
+        pill.addView(iconBtn("☰") { drawerOpen = true; showInbox() })
+        val search = EditText(this).apply { hint = "Search in mail"; setHintTextColor(MUTED)
+            setTextColor(TEXT); textSize = 16f; background = null; setSingleLine(true)
             setText(query); setSelection(text.length)
+            layoutParams = LinearLayout.LayoutParams(0, -1, 1f)
             addTextChangedListener(object : TextWatcher {
                 private var pending: Runnable? = null
-                override fun afterTextChanged(s: Editable?) {
-                    query = s.toString(); pending?.let { ui.removeCallbacks(it) }
+                override fun afterTextChanged(s: Editable?) { query = s.toString()
+                    pending?.let { ui.removeCallbacks(it) }
                     val r = Runnable { loadList() }; pending = r; ui.postDelayed(r, 700) }
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {} }) }
-        col.addView(search)
-        col.addView(chipsRow(listOf("All") + configured, mailbox) { mailbox = it; loadList() })
-        col.addView(chipsRow(listOf("INBOX", "sent", "drafts", "archive", "trash", "junk"), folder) { folder = it; loadList() })
-        val rowBtns = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        rowBtns.addView(btn("Compose", ORANGE) { showCompose() }
-            .apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(0, dp(6), dp(8), dp(6)) } })
-        rowBtns.addView(btn(if (relevantOnly) "Relevant: ON" else "Relevant: OFF", if (relevantOnly) GREEN else CARD2) {
-            relevantOnly = !relevantOnly; loadList() }
-            .apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(0, dp(6), 0, dp(6)) } })
-        col.addView(rowBtns)
-        if (messages.isEmpty())
-            col.addView(tv("No mail here. Relevant mail only, noise stays hidden.", 15f, MUTED)
-                .apply { setPadding(0, dp(18), 0, 0) })
-        messages.forEach { m -> col.addView(messageCard(m)) }
-        col.addView(btn("Refresh", BLUE) { loadStatus() }
-            .apply { layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(14), 0, dp(8)) } })
-        col.addView(btn(if (autoUpdateOn()) "Automatic updates: ON" else "Automatic updates: OFF",
-            if (autoUpdateOn()) GREEN else CARD2) {
-            val p = getSharedPreferences("svmail", Context.MODE_PRIVATE)
-            p.edit().putBoolean("auto_update", !autoUpdateOn()).apply(); showInbox() }
-            .apply { layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, dp(8)) } })
-        col.addView(btn("Sign out", CARD2) { cookie = null; saveCookie(null); showLogin() }
-            .apply { layoutParams = LinearLayout.LayoutParams(-1, -2) })
-        show(scroll(col))
+        pill.addView(search)
+        pill.addView(TextView(this).apply { text = "C"; textSize = 16f; setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(GNAVY) }
+            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36)).apply { setMargins(0,0,dp(4),0) }
+            setOnClickListener { drawerOpen = true; showInbox() } })
+        top.addView(pill); main.addView(top)
+        updateBanner()?.let { val w = LinearLayout(this).apply { setPadding(dp(12),0,dp(12),0)
+            orientation = LinearLayout.VERTICAL }; w.addView(it); main.addView(w) }
+        val listCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL
+            setPadding(0, 0, 0, dp(170)) }
+        listCol.addView(tv(if (mailbox == "All") folderLabel(folder) else "${folderLabel(folder)}  ·  $mailbox@skillzversity.com",
+            13f, MUTED, true).apply { setPadding(dp(16), dp(10), dp(16), dp(4)) })
+        if (messages.isEmpty()) listCol.addView(tv("No mail here.", 15f, MUTED).apply {
+            gravity = Gravity.CENTER; setPadding(0, dp(40), 0, 0) })
+        messages.forEach { m -> listCol.addView(messageRow(m)) }
+        val sv = ScrollView(this).apply { setBackgroundColor(Color.WHITE); addView(listCol)
+            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f) }
+        main.addView(sv); main.addView(bottomNav())
+        frame.addView(main, FrameLayout.LayoutParams(-1, -1))
+        // Compose FAB
+        val fab = TextView(this).apply { text = "✎  Compose"; textSize = 16f; setTextColor(BLUE)
+            typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
+            background = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(16).toFloat()
+                setStroke(dp(1), BORDERC) }
+            setPadding(dp(20), dp(15), dp(20), dp(15)); elevation = dp(6).toFloat()
+            setOnClickListener { showCompose() } }
+        frame.addView(fab, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply {
+            setMargins(0, 0, dp(16), dp(84)) })
+        if (drawerOpen) frame.addView(drawerView(), FrameLayout.LayoutParams(-1, -1))
+        show(frame)
     }
-    private fun messageCard(m: JSONObject): LinearLayout {
-        val c = card(); val seen = m.optBoolean("seen")
+
+    private fun messageRow(m: JSONObject): View {
+        val seen = m.optBoolean("seen"); val flagged = m.optBoolean("flagged")
         val from = m.optJSONObject("from")
         val fromName = from?.optString("name")?.ifBlank { from.optString("email") } ?: ""
-        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        top.addView(tv((if (seen) "" else "● ") + fromName, 16f, if (seen) MUTED else TEXT, !seen)
-            .apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
-        top.addView(tv(dateText(m.optLong("timestamp")), 12f, MUTED))
-        c.addView(top)
-        c.addView(tv(m.optString("subject"), 15f, if (seen) MUTED else TEXT, !seen))
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(16), dp(12), dp(8), dp(12)); minimumHeight = dp(76)
+            setBackgroundColor(if (seen) READBG else Color.WHITE) }
+        row.addView(avatarFor(fromName))
+        val mid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
+        val topRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        topRow.addView(tv(fromName, 16f, Color.parseColor("#202124"), !seen).apply {
+            maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
+        topRow.addView(tv(dateText(m.optLong("timestamp")), 12f, if (seen) MUTED else BLUE, !seen))
+        mid.addView(topRow)
+        mid.addView(tv(m.optString("subject"), 14f, Color.parseColor("#202124"), !seen).apply {
+            maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
         val snip = m.optString("snippet")
-        if (snip.isNotBlank()) c.addView(tv(snip, 13f, MUTED))
-        c.addView(tv("${m.optString("mailbox")}@skillzversity.com" +
-            (if (m.optBoolean("hasAttachments")) "  •  attachment" else "") +
-            (if (m.optBoolean("flagged")) "  •  flagged" else ""), 11f, BLUE, true))
-        c.setOnClickListener { openMessage(m) }
-        return c
+        mid.addView(tv((if (mailbox == "All") "[${m.optString("mailbox")}] " else "") + snip, 14f, MUTED).apply {
+            maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+        row.addView(mid)
+        val side = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM
+            layoutParams = LinearLayout.LayoutParams(dp(36), -1) }
+        if (m.optBoolean("hasAttachments")) side.addView(tv("📎", 13f, MUTED))
+        side.addView(TextView(this).apply { text = if (flagged) "★" else "☆"; textSize = 21f
+            gravity = Gravity.CENTER
+            setTextColor(if (flagged) Color.parseColor("#F9AB00") else Color.parseColor("#9AA0A6"))
+            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
+            setOnClickListener { doAction(m, if (flagged) "unflag" else "flag") } })
+        row.addView(side)
+        row.setOnClickListener { openMessage(m) }
+        // Swipe right = archive, swipe left = delete (Gmail-style), tap still opens
+        var downX = 0f; var swiped = false
+        row.setOnTouchListener { v, e ->
+            when (e.action) {
+                android.view.MotionEvent.ACTION_DOWN -> { downX = e.x; swiped = false; false }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    val dx = e.x - downX
+                    if (Math.abs(dx) > dp(24)) { v.translationX = dx; swiped = true; true } else false }
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                    val dx = e.x - downX; v.translationX = 0f
+                    if (swiped && dx > dp(110)) { toast("Archiving..."); doAction(m, "archive"); true }
+                    else if (swiped && dx < -dp(110)) { toast("Deleting..."); doAction(m, "delete"); true }
+                    else if (swiped) true else false }
+                else -> false } }
+        val wrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        wrap.addView(row)
+        wrap.addView(View(this).apply { setBackgroundColor(Color.parseColor("#EEF0F3"))
+            layoutParams = LinearLayout.LayoutParams(-1, dp(1)) })
+        return wrap
     }
 
     private fun openMessage(m: JSONObject) {
@@ -502,71 +642,137 @@ class MainActivity : Activity() {
         } catch (e: Exception) { ui.post { toast("Network error.") } } }
     }
     private fun showMessage(o: JSONObject) {
-        val col = column()
-        col.addView(btn("‹ Inbox", CARD2) { loadList() })
-        col.addView(tv(o.optString("subject"), 24f, TEXT, true).apply { setPadding(0, dp(14), 0, dp(6)) })
-        col.addView(tv("From: " + addrText(o.optJSONArray("from")), 14f, MUTED))
-        col.addView(tv("To: " + addrText(o.optJSONArray("to")), 14f, MUTED))
-        col.addView(tv("${o.optString("mailbox")}@skillzversity.com  •  ${o.optString("date")}", 12f, BLUE, true))
+        val frame = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.WHITE) }
+        val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(6), dp(4), dp(6)) }
+        bar.addView(iconBtn("←") { loadList() })
+        bar.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
+        bar.addView(iconBtn("▣") { doAction(o, "archive") })
+        bar.addView(iconBtn("🗑") { doAction(o, "delete") })
+        bar.addView(iconBtn("✉") { doAction(o, "unread") })
+        bar.addView(iconBtn("⋮") { toast("Flag / Reply below") })
+        frame.addView(bar)
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(4), dp(16), dp(40)) }
+        val subjRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        subjRow.addView(tv(o.optString("subject"), 22f, TEXT).apply {
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
+        subjRow.addView(TextView(this).apply { text = if (o.optBoolean("flagged")) "★" else "☆"
+            textSize = 24f; gravity = Gravity.CENTER
+            setTextColor(if (o.optBoolean("flagged")) Color.parseColor("#F9AB00") else Color.parseColor("#9AA0A6"))
+            layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
+            setOnClickListener { doAction(o, if (o.optBoolean("flagged")) "unflag" else "flag") } })
+        col.addView(subjRow)
+        col.addView(tv(folderLabel(o.optString("folder")) + "  ·  " + o.optString("mailbox") + "@skillzversity.com",
+            11f, GNAVY, true).apply { background = GradientDrawable().apply {
+                setColor(Color.parseColor("#E8EEF9")); cornerRadius = dp(4).toFloat() }
+                setPadding(dp(6), dp(2), dp(6), dp(2))
+                layoutParams = LinearLayout.LayoutParams(-2, -2).apply { setMargins(0, dp(6), 0, dp(14)) } })
+        val senderRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val fromName = o.optJSONArray("from")?.optJSONObject(0)?.let {
+            it.optString("name").ifBlank { it.optString("email") } } ?: ""
+        senderRow.addView(avatarFor(fromName, 40))
+        val st = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
+        st.addView(tv(fromName + "   " + o.optString("date"), 15f, TEXT, true).apply { maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END })
+        st.addView(tv("to " + addrText(o.optJSONArray("to")), 13f, MUTED).apply { maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END })
+        senderRow.addView(st)
+        senderRow.addView(iconBtn("↩") { replyTo(o) })
+        col.addView(senderRow)
         val atts = o.optJSONArray("attachments")
         if (atts != null && atts.length() > 0)
-            col.addView(tv("Attachments: " + (0 until atts.length()).joinToString(", ") {
-                atts.optJSONObject(it)?.optString("filename") ?: "" }, 13f, ORANGE, true))
-        col.addView(card().apply {
-            val body = o.optString("text").ifBlank { "(No plain-text body. Open in web mail for full formatting.)" }
-            addView(tv(body.take(20000), 15f, TEXT)) })
-        val row1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row1.addView(btn("Reply", ORANGE) {
-            val from = o.optJSONArray("from")?.optJSONObject(0)?.optString("email") ?: ""
-            showCompose(o.optString("mailbox"), from, "Re: " + o.optString("subject"),
-                "\n\n--- On ${o.optString("date")}, ${addrText(o.optJSONArray("from"))} wrote ---\n" +
-                o.optString("text").take(2000), o.optString("messageId"), o.optString("references"))
-        }.apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(0, dp(6), dp(8), dp(6)) } })
-        row1.addView(btn("Archive", BLUE) { doAction(o, "archive") }
-            .apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(0, dp(6), 0, dp(6)) } })
-        col.addView(row1)
-        val row2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row2.addView(btn("Flag", CARD2) { doAction(o, "flag") }
-            .apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(0, 0, dp(8), 0) } })
-        row2.addView(btn("Unread", CARD2) { doAction(o, "unread") }
-            .apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(0, 0, dp(8), 0) } })
-        row2.addView(btn("Delete", Color.parseColor("#B91C1C")) { doAction(o, "delete") }
-            .apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
-        col.addView(row2)
-        show(scroll(col))
+            col.addView(tv("📎 " + (0 until atts.length()).joinToString(", ") {
+                atts.optJSONObject(it)?.optString("filename") ?: "" }, 13f, ORANGE, true).apply {
+                setPadding(0, dp(12), 0, 0) })
+        col.addView(tv(o.optString("text").ifBlank { "(No plain-text body.)" }.take(20000), 15f, TEXT)
+            .apply { setPadding(0, dp(16), 0, dp(20)); setLineSpacing(0f, 1.35f) })
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fun pillBtn(t: String, click: () -> Unit) = TextView(this).apply { text = t; textSize = 14f
+            setTextColor(TEXT); gravity = Gravity.CENTER
+            background = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(999).toFloat()
+                setStroke(dp(1), Color.parseColor("#D5DCE8")) }
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(4), 0, dp(4), 0) }
+            setOnClickListener { click() } }
+        actions.addView(pillBtn("↩  Reply") { replyTo(o) })
+        actions.addView(pillBtn("➤  Forward") {
+            showCompose(o.optString("mailbox"), "", "Fwd: " + o.optString("subject"),
+                "\n\n--- Forwarded message ---\nFrom: " + addrText(o.optJSONArray("from")) +
+                "\nDate: " + o.optString("date") + "\nSubject: " + o.optString("subject") +
+                "\n\n" + o.optString("text").take(4000)) })
+        col.addView(actions)
+        frame.addView(ScrollView(this).apply { setBackgroundColor(Color.WHITE); addView(col)
+            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f) })
+        show(frame)
+    }
+    private fun replyTo(o: JSONObject) {
+        val from = o.optJSONArray("from")?.optJSONObject(0)?.optString("email") ?: ""
+        showCompose(o.optString("mailbox"), from, "Re: " + o.optString("subject"),
+            "\n\n--- On ${o.optString("date")}, ${addrText(o.optJSONArray("from"))} wrote ---\n" +
+            o.optString("text").take(2000), o.optString("messageId"), o.optString("references"))
     }
 
     private fun showCompose(fromMb: String = configured.firstOrNull() ?: "info",
                             to: String = "", subject: String = "", body: String = "",
                             inReplyTo: String? = null, references: String? = null) {
         var from = fromMb
-        val col = column()
-        col.addView(btn("‹ Back", CARD2) { showInbox() })
-        col.addView(tv("Compose", 26f, TEXT, true).apply { setPadding(0, dp(12), 0, dp(4)) })
-        col.addView(tv("From mailbox", 13f, MUTED, true))
-        col.addView(chipsRow(configured.ifEmpty { listOf("info") }, from) { from = it; showCompose(from, to, subject, body, inReplyTo, references) })
-        val toF = field("To").apply { setText(to) }
-        val ccF = field("Cc (optional)")
-        val subjF = field("Subject").apply { setText(subject) }
-        val bodyF = field("Write your message", true).apply { setText(body) }
-        col.addView(toF); col.addView(ccF); col.addView(subjF); col.addView(bodyF)
-        col.addView(tv("Sends from $from@skillzversity.com through your own server, signature added, copy saved to Sent.", 12f, MUTED))
-        col.addView(btn("Send", ORANGE) {
-            if (toF.text.toString().isBlank() || subjF.text.toString().isBlank()) {
-                toast("Add a recipient and a subject."); return@btn }
-            toast("Sending...")
-            thread { try {
-                val payload = JSONObject().put("from", from).put("to", toF.text.toString())
-                    .put("cc", ccF.text.toString()).put("subject", subjF.text.toString())
-                    .put("body", bodyF.text.toString())
-                if (!inReplyTo.isNullOrBlank()) payload.put("inReplyTo", inReplyTo)
-                if (!references.isNullOrBlank()) payload.put("references", references)
-                val r = http("POST", "/mail-app/api.php?api=send", payload)
-                ui.post {
-                    if (r.code == 200) { toast("Sent. Copy saved to Sent."); folder = "sent"; loadList() }
-                    else toast("Send failed: " + JSONObject(r.body).optString("error", "unknown")) }
-            } catch (e: Exception) { ui.post { toast("Network error sending.") } } }
-        }.apply { layoutParams = LinearLayout.LayoutParams(-1, dp(54)).apply { setMargins(0, dp(12), 0, 0) } })
-        show(scroll(col))
+        val frame = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.WHITE) }
+        val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(6), dp(4), dp(6)) }
+        bar.addView(iconBtn("←") { showInbox() })
+        bar.addView(tv("Compose", 18f, TEXT).apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
+        bar.addView(iconBtn("📎") { toast("Attachments: coming with web mail for now.") })
+        val toF = EditText(this); val ccF = EditText(this); val subjF = EditText(this); val bodyF = EditText(this)
+        bar.addView(TextView(this).apply { text = "➤"; textSize = 20f; setTextColor(BLUE)
+            gravity = Gravity.CENTER; layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
+            setOnClickListener {
+                if (toF.text.toString().isBlank() || subjF.text.toString().isBlank()) {
+                    toast("Add a recipient and a subject."); return@setOnClickListener }
+                toast("Sending...")
+                thread { try {
+                    val payload = JSONObject().put("from", from).put("to", toF.text.toString())
+                        .put("cc", ccF.text.toString()).put("subject", subjF.text.toString())
+                        .put("body", bodyF.text.toString())
+                    if (!inReplyTo.isNullOrBlank()) payload.put("inReplyTo", inReplyTo)
+                    if (!references.isNullOrBlank()) payload.put("references", references)
+                    val r = http("POST", "/mail-app/api.php?api=send", payload)
+                    ui.post { if (r.code == 200) { toast("Sent. Copy saved to Sent."); folder = "sent"; bottomTab = "Sent"; loadList() }
+                        else toast("Send failed: " + JSONObject(r.body).optString("error", "unknown")) }
+                } catch (e: Exception) { ui.post { toast("Network error sending.") } } }
+            } })
+        frame.addView(bar)
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), 0, dp(16), dp(40)) }
+        fun crow(label: String, f: EditText, hint: String, value: String) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL }
+            row.addView(tv(label, 15f, MUTED).apply { layoutParams = LinearLayout.LayoutParams(dp(64), -2) })
+            f.apply { this.hint = hint; setHintTextColor(MUTED); setTextColor(TEXT); textSize = 16f
+                background = null; setText(value); setPadding(0, dp(14), 0, dp(14))
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
+            row.addView(f); col.addView(row)
+            col.addView(View(this).apply { setBackgroundColor(BORDERC)
+                layoutParams = LinearLayout.LayoutParams(-1, dp(1)) })
+        }
+        // From row: tap cycles mailboxes (Gmail account switcher style)
+        val fromRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setOnClickListener { val list = configured.ifEmpty { listOf("info") }
+                from = list[(list.indexOf(from) + 1) % list.size]
+                showCompose(from, toF.text.toString(), subjF.text.toString(), bodyF.text.toString(), inReplyTo, references) } }
+        fromRow.addView(tv("From", 15f, MUTED).apply { layoutParams = LinearLayout.LayoutParams(dp(64), -2) })
+        fromRow.addView(tv("$from@skillzversity.com  ▾", 16f, TEXT).apply {
+            setPadding(0, dp(14), 0, dp(14)); layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
+        col.addView(fromRow)
+        col.addView(View(this).apply { setBackgroundColor(BORDERC); layoutParams = LinearLayout.LayoutParams(-1, dp(1)) })
+        crow("To", toF, "", to); crow("Cc", ccF, "", ""); crow("Subject", subjF, "", subject)
+        bodyF.apply { hint = "Compose email"; setHintTextColor(MUTED); setTextColor(TEXT); textSize = 16f
+            background = null; setText(body); gravity = Gravity.TOP; minLines = 12
+            setPadding(0, dp(16), 0, dp(16)); layoutParams = LinearLayout.LayoutParams(-1, -2) }
+        col.addView(bodyF)
+        col.addView(tv("Sends through your own server, signature added, copy saved to Sent.", 12f, MUTED))
+        frame.addView(ScrollView(this).apply { setBackgroundColor(Color.WHITE); addView(col)
+            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f) })
+        show(frame)
     }
 }
