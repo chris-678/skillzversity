@@ -58,7 +58,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import kotlin.concurrent.thread
 
-// Amara Elite native Android app v1.2.1 Google sign-in primary; (Chris order 2026-12-28, not a PWA).
+// Amara Elite native Android app v1.2.2 Google sign-in primary; (Chris order 2026-12-28, not a PWA).
 // Talks HTTPS only to skillzversity.com/agents/ APIs + MCP panel. WordPress
 // admin login; password is never stored, session cookie is Keystore-encrypted.
 // Nothing external sends/posts/spends: approvals queue server-side, Chris taps.
@@ -241,7 +241,7 @@ class MainActivity : Activity() {
         conn.requestMethod = method
         conn.instanceFollowRedirects = false
         conn.connectTimeout = 20000; conn.readTimeout = 60000
-        conn.setRequestProperty("User-Agent", "AmaraNative/1.2.1 Android")
+        conn.setRequestProperty("User-Agent", "AmaraNative/1.2.2 Android")
         cookie?.let { conn.setRequestProperty("Cookie", it) }
         if (json != null) {
             conn.doOutput = true
@@ -574,7 +574,7 @@ class MainActivity : Activity() {
     private fun installedVersionName(): String = try {
         packageManager.getPackageInfo(packageName, 0).versionName ?: "0"
     } catch (e: Exception) { "0" }
-    // Semantic compare: returns >0 if a newer than b. Handles 1.2.10 > 1.2.9.
+    // Semantic compare: returns >0 if a newer than b. Handles 1.2.20 > 1.2.9.
     private fun compareVersions(a: String, b: String): Int {
         val pa = a.split(".").map { it.filter { c -> c.isDigit() }.toIntOrNull() ?: 0 }
         val pb = b.split(".").map { it.filter { c -> c.isDigit() }.toIntOrNull() ?: 0 }
@@ -1280,7 +1280,7 @@ class MainActivity : Activity() {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             .apply { setMargins(0, dp(16), 0, 0) }
         col.addView(logout)
-        col.addView(tv("Amara Native v1.2.1 · Skillzversity · spend US$0",
+        col.addView(tv("Amara Native v1.2.2 · Skillzversity · spend US$0",
             12f, MUTED).apply { gravity = Gravity.CENTER; setPadding(0, dp(14), 0, 0) })
         shell(scroll(col), "more")
     }
