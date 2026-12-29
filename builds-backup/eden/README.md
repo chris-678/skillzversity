@@ -41,3 +41,13 @@ AI mentor who guides learning, resume, portfolio, job search and interview prep.
 - app/index.php, app/api.php deployed to /home/elajremo/www.skillzversity.com/eden/
 - server/eden-mail-monitor.php deployed to /home/elajremo/eden/
 - Mailbox password server-side only, 0600, never in GitHub.
+
+## v2 per Chris brief, 2026-12-29
+- Full brief implemented pilot-ready: system prompt, memory controls, adaptive
+  quick actions, project feedback, skill evidence states, goal plan, 3-day
+  follow-up, weekly recap, simulations, handoff previews, guardrails.
+- Feature flag /home/elajremo/eden/config.json (enabled, pilot_only).
+  Rollback: set enabled false, or restore api/index v1 backups beside config.
+- Tests M01-M16 synthetic suite in tests/run.php, 18 passed. Live rollback
+  rehearsed. Detail: IMPLEMENTATION-REPORT-2026-12-29.md.
+- Students see Eden only after Chris verdict / pilot opt-in (sv_eden_pilot=1).
