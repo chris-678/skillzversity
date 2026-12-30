@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Aegis" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#050F1E</item>
+        <item name="android:statusBarColor">#050F1E</item>
+        <item name="android:navigationBarColor">#050F1E</item>
+        <item name="android:colorAccent">#F97316</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+</resources>
