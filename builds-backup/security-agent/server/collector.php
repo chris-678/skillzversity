@@ -161,7 +161,7 @@ $backupReport = [];
 foreach ($backupDirs as $dir => $label) {
     $st = aegis_dir_stats($dir);
     $backupReport[$dir] = $st + ['label' => $label];
-    if ($st['exists'] && $st['bytes'] > 0) {
+    if ($st['exists'] && $st['bytes'] > 1048576) { // ignore deny placeholders left after a move
         $ageDays = $st['newest_ts'] ? round((time() - $st['newest_ts']) / 86400, 1) : null;
         aegis_incident('high', 'backup_in_webroot', $label,
             round($st['bytes'] / 1073741824, 2) . ' GB, ' . $st['files'] . ' files, newest '
@@ -176,12 +176,15 @@ foreach ($backupDirs as $dir => $label) {
 }
 foreach ([$home . '/hopebay-backups/backup.log', $home . '/wccrm-unified/backups/backup.log'] as $log) {
     if (!is_readable($log)) continue;
-    $tail = aegis_sh('tail -n 40 ' . escapeshellarg($log));
+    $tail = aegis_sh('tail -n 3 ' . escapeshellarg($log));
     $mtime = filemtime($log);
-    if (preg_match('/error|fail|denied|no such/i', $tail) || time() - $mtime > 3 * 86400) {
+    // Only the latest run counts: old error lines above a fresh success
+    // must not keep re-alerting (fixed 2026-12-30).
+    $lastOk = (bool) preg_match('/Backup written/i', $tail);
+    if ((!$lastOk && preg_match('/error|fail|denied|no such/i', $tail)) || time() - $mtime > 3 * 86400) {
         aegis_incident('medium', 'backup_cron', 'Backup cron may be failing: ' . basename(dirname($log)),
             'Log last written ' . aegis_iso($mtime) . '. Recent lines suggest failure or staleness. '
-            . 'No proven off-server backup exists yet.',
+            . 'Check the off-server copy in Muse workspace security-agent/offserver-backups.',
             'backup-cron:' . $log . ':' . date('Y-W'), ['log' => $log]);
         $summary['findings'][] = 'backup_cron';
     }

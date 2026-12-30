@@ -52,6 +52,17 @@ watches, and must prove itself before Wordfence is deleted.
    until an off-server backup is proven.
 8. Backups: webroot backup exposure, recency/size, failing backup crons;
    move-outside-webroot queued for approval, never auto-deleted.
+   2026-12-30 (Chris approved): UpdraftPlus (15 files, 3.13 GB) and SV
+   backups (5 files, 1.15 GB) moved outside webroot to
+   /home/elajremo/private-backups/aegis-moved-*/ with sha256 manifests
+   verified identical; original paths recreated empty with deny
+   placeholders. SV Backup storage_dir now writes to
+   /home/elajremo/private-backups/sv-backups/ (filter
+   sv_backup_storage_dir) so weekly backups never re-enter the webroot.
+   Hopebay cron fixed (cron PATH php was php-cgi without -r; script now
+   calls /usr/local/bin/php and logs "Backup written"); WCCRM backup.sh
+   made executable. Collector backup-cron check reads only the latest
+   run, so old error lines above a fresh success do not re-alert.
 9. Posture: disk, SSL expiry, SPF/DKIM/DMARC, mail queue, Wordfence config,
    admin/user counts, CSF/lfd/SSH log readability (root-only gaps labelled).
 10. Mail digests: postmaster subjects relevance-filtered (headers only);
