@@ -6,7 +6,7 @@
  *              limits, upload script blocking, config-drift watch. State lives
  *              outside the webroot in /home/elajremo/security-agent/. Kill
  *              switch and per-rule log/block modes in the /security/ dashboard.
- * Version: 1.0.0
+ * Version: 1.1.0
  * Author: Skillzversity
  */
 declare(strict_types=1);
@@ -44,7 +44,14 @@ final class SV_Aegis_Guard {
         if (self::mode() === 'off') return;
         self::selfIntegrity();
         add_action('init', [self::class, 'inspectRequest'], 1);
-        add_filter('authenticate', [self::class, 'checkLoginLock'], 4, 3);
+        // Priority 29: after core password auth (20) and email verification
+        // (25), before 2FA (30). Earlier than core, a lock error would be
+        // overwritten by a correct password check. Found by live QA.
+        add_filter('authenticate', [self::class, 'checkLoginLock'], 29, 3);
+        add_filter('authenticate', [self::class, 'checkTwoFactor'], 30, 3);
+        add_action('login_form', [self::class, 'twoFactorField']);
+        add_filter('login_form_middle', [self::class, 'twoFactorFieldMiddle']);
+        add_action('woocommerce_login_form', [self::class, 'twoFactorField']);
         add_action('wp_login_failed', [self::class, 'onLoginFailed']);
         add_action('wp_login', [self::class, 'onLoginSuccess'], 10, 2);
         add_filter('registration_errors', [self::class, 'registrationGuard'], 5, 3);
@@ -103,25 +110,19 @@ final class SV_Aegis_Guard {
         $path = self::path();
         $method = (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET');
         $ip = self::ip();
+        $query = (string) ($_SERVER['QUERY_STRING'] ?? '');
+        $target = $path . ($query !== '' ? '?' . $query : '');
 
-        // Temporary IP blocks (approval-created), never Cloudflare edges.
-        if (!self::allowlistedIp() && !aegis_path_allowlisted($path)) {
+        // Temporary IP blocks (approval-created), never Cloudflare edges,
+        // never on signature-verified webhook/agent paths.
+        if (!self::allowlistedIp() && !aegis_path_allowlisted($target)) {
             $b = aegis_ip_blocked($ip);
             if ($b) self::block('rate_limit', 'Temporarily blocked IP: ' . ($b['reason'] ?? ''));
         }
         if (self::isAdmin() || self::allowlistedIp()) return;
-        if (aegis_path_allowlisted($path)) return; // webhooks, callbacks, agents: never block
 
-        $isAjax = str_ends_with($path, '/admin-ajax.php');
-        $isRest = str_contains($path, '/wp-json/');
-        $isLogin = str_ends_with($path, '/wp-login.php') || str_contains($path, 'sv-login');
-        $isRegisterPost = $method === 'POST' && (str_contains($path, '/register')
-            || (isset($_POST['action']) && str_contains((string) $_POST['action'], 'register')));
-        $isCheckout = $method === 'POST' && str_contains($path, 'checkout');
-        $sensitive = $isAjax || $isRest || $isLogin || $isRegisterPost || $isCheckout
-            || str_contains($path, '/wp-admin/');
-
-        // Upload script check on any request carrying files.
+        // Upload script check on ANY path carrying files, including
+        // allowlisted ones: no standalone app needs a PHP upload.
         if (!empty($_FILES) && !empty($cfg['features']['upload_guard'])) {
             foreach ($_FILES as $f) {
                 $names = is_array($f['name'] ?? null) ? $f['name'] : [$f['name'] ?? ''];
@@ -131,15 +132,40 @@ final class SV_Aegis_Guard {
                 }
             }
         }
+        if (aegis_path_allowlisted($target)) return; // webhooks, callbacks, agents: never block
+
+        // Virtual patching on request shape: sensitive files, backups,
+        // PHP in uploads, enumeration, unauthenticated REST writes.
+        $vp = aegis_virtual_patch_check($path, $method, $query, is_user_logged_in());
+        if ($vp) self::block($vp[0], 'Virtual patch: ' . $vp[1]);
+
+        $isAjax = str_ends_with($path, '/admin-ajax.php');
+        $isRest = str_contains($path, '/wp-json/');
+        $isLogin = str_ends_with($path, '/wp-login.php') || str_contains($path, 'sv-login')
+            || str_contains($query, 'sv_guard_login');
+        $isRegisterPost = $method === 'POST' && (str_contains($path, '/register')
+            || (isset($_POST['action']) && str_contains((string) $_POST['action'], 'register')));
+        $isCheckout = $method === 'POST' && (str_contains($path, 'checkout')
+            || str_contains($query, 'wc-ajax=checkout'));
+        $isXmlRpc = str_ends_with($path, '/xmlrpc.php');
+        $isComment = $method === 'POST' && str_ends_with($path, '/wp-comments-post.php');
+        $sensitive = $isAjax || $isRest || $isLogin || $isRegisterPost || $isCheckout
+            || $isXmlRpc || $isComment || str_contains($path, '/wp-admin/');
         if (!$sensitive) return;
 
         // Payload inspection, bounded. Career-tool guest actions are log-only:
         // students legitimately paste code and resume text there.
         $action = isset($_REQUEST['action']) ? sanitize_key((string) wp_unslash($_REQUEST['action'])) : '';
         $career = $isAjax && aegis_career_action($action);
-        $blob = $path . '?' . substr((string) ($_SERVER['QUERY_STRING'] ?? ''), 0, 4096);
+        $blob = $target;
         if ($method === 'POST' && !$isLogin) {
             $blob .= ' ' . substr(json_encode(array_slice($_POST, 0, 40)) ?: '', 0, 8192);
+            // Raw body for REST JSON / XML-RPC / XXE shapes $_POST cannot see.
+            $ctype = strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? ''));
+            if ($isRest || $isXmlRpc || str_contains($ctype, 'json') || str_contains($ctype, 'xml')) {
+                $raw = file_get_contents('php://input', false, null, 0, 16384);
+                if (is_string($raw) && $raw !== '') $blob .= ' ' . $raw;
+            }
         }
         $hits = aegis_payload_scan($blob);
         foreach ($hits as $hit) {
@@ -161,6 +187,8 @@ final class SV_Aegis_Guard {
         if ($isLogin && $method === 'POST') $checks[] = ['login', (int) ($rate['login_post_per_min'] ?? 20), 60];
         if ($isRegisterPost) $checks[] = ['register', (int) ($rate['register_per_hour'] ?? 10), 3600];
         if ($isCheckout) $checks[] = ['checkout', (int) ($rate['checkout_post_per_min'] ?? 30), 60];
+        if ($isXmlRpc && $method === 'POST') $checks[] = ['xmlrpc', 20, 60];
+        if ($isComment) $checks[] = ['comment', 20, 60];
         foreach ($checks as [$bucket, $limit, $window]) {
             [$allowed, $count, $retry] = aegis_rate_hit($bucket, $ip, $limit, $window);
             if (!$allowed) {
@@ -186,6 +214,8 @@ final class SV_Aegis_Guard {
     public static function onLoginFailed(string $username): void {
         $cfg = self::cfg();
         if (empty($cfg['features']['login_guard']) || self::allowlistedIp()) return;
+        // Already locked: do not extend the lock or re-alert.
+        if (aegis_login_lock_check($username, self::ip(), aegis_fingerprint($_SERVER))) return;
         $target = get_user_by('login', $username) ?: get_user_by('email', $username);
         $isAdmin = $target && user_can($target, 'manage_options');
         aegis_login_failure($username, self::ip(), aegis_fingerprint($_SERVER), (bool) $isAdmin);
@@ -195,6 +225,50 @@ final class SV_Aegis_Guard {
         if ($user && user_can($user, 'manage_options')) {
             aegis_audit('login.admin_success', ['account' => $username, 'ip' => self::ip()]);
         }
+    }
+
+    /* ---------------- Two-factor (TOTP) for enrolled admins ---------------- */
+    public static function twoFactorField(): void {
+        echo '<p><label for="aegis_totp">Two-factor code (admins who enrolled in Aegis; '
+            . 'leave empty otherwise)<br><input type="text" name="aegis_totp" id="aegis_totp" '
+            . 'class="input" inputmode="numeric" autocomplete="one-time-code" size="20"></label></p>';
+    }
+    public static function twoFactorFieldMiddle(string $middle): string {
+        return $middle . '<p class="login-2fa"><label for="aegis_totp">Two-factor code '
+            . '(enrolled admins only)<br><input type="text" name="aegis_totp" id="aegis_totp" '
+            . 'class="input" inputmode="numeric" autocomplete="one-time-code"></label></p>';
+    }
+    public static function checkTwoFactor($user, $username, $password) {
+        $cfg = self::cfg();
+        if (empty($cfg['features']['two_factor']) || empty($cfg['two_factor']['enabled'])) return $user;
+        if (!($user instanceof WP_User)) return $user; // password already failed
+        if (!user_can($user, 'manage_options')) return $user;
+        $status = aegis_totp_status((int) $user->ID);
+        if (empty($status['enrolled'])) return $user; // opt-in until Chris enforces
+        $code = isset($_POST['aegis_totp']) ? trim((string) wp_unslash($_POST['aegis_totp'])) : '';
+        if ($code === '') {
+            return new WP_Error('aegis_2fa_required',
+                'This admin account uses two-factor authentication. Enter the 6-digit code '
+                . 'from your authenticator app (or a recovery code) in the two-factor field '
+                . 'on the secure login page.');
+        }
+        $v = aegis_totp_login_verify((int) $user->ID, $code);
+        if (empty($v['ok'])) {
+            aegis_audit('totp.login_failed', ['account' => $user->user_login, 'ip' => self::ip(),
+                                              'error' => $v['error'] ?? 'bad_code']);
+            return new WP_Error('aegis_2fa_bad',
+                'That two-factor code was not accepted. Check the time on your phone and try the next code.');
+        }
+        aegis_audit('totp.login_ok', ['account' => $user->user_login, 'ip' => self::ip(),
+                                      'method' => $v['method'] ?? 'totp']);
+        if (($v['method'] ?? '') === 'recovery') {
+            aegis_incident('high', 'totp_recovery_used', 'Admin logged in with a recovery code',
+                $user->user_login . ' used a two-factor recovery code from ' . self::ip()
+                . '. Recovery codes left: ' . ($v['recovery_left'] ?? '?')
+                . '. If this was not expected, reset 2FA in Aegis and change the password.',
+                'totp-recovery:' . $user->ID . ':' . date('YmdH'), ['user_id' => (int) $user->ID]);
+        }
+        return $user;
     }
 
     /* ---------------- Registration guard ---------------- */

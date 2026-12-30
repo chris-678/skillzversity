@@ -1,7 +1,7 @@
 <?php
 // Aegis collector: system-cron scans (not WP-Cron). Quick every 15 min,
 // full hourly. Silent when clean: incidents/feed only on findings, deduped.
-// Usage: php collector.php [quick|full|baseline]
+// Usage: php collector.php [quick|full|baseline|scan]
 declare(strict_types=1);
 if (PHP_SAPI !== 'cli') { http_response_code(403); exit; }
 require_once '/home/elajremo/security-agent/lib/aegis-lib.php';
@@ -25,16 +25,24 @@ function aegis_wp(string $path, string $args, int $timeout = 60): string {
 
 /* ---------- File integrity baseline + diff + uploads script scan ---------- */
 function aegis_integrity_targets(string $home, string $docroot): array {
-    return [
-        $docroot . '/wp-content/mu-plugins',
-        $docroot . '/wp-content/plugins/sv-guard',
-        $docroot . '/wp-content/plugins/skillzversity-lms',
-        $docroot . '/agents', $docroot . '/eden', $docroot . '/store',
-        $docroot . '/mail-app', $docroot . '/studio', $docroot . '/security',
-        $docroot . '/wp-config.php', $docroot . '/.htaccess',
-    ];
+    // All custom code: mu-plugins, every sv-* plugin, the LMS, the custom
+    // theme, standalone agent apps, config. Third-party wordpress.org
+    // plugins are covered by known-good checksums instead of baseline,
+    // so their updates do not create false drift.
+    $targets = [$docroot . '/wp-content/mu-plugins'];
+    foreach (glob($docroot . '/wp-content/plugins/sv-*', GLOB_ONLYDIR) ?: [] as $d) $targets[] = $d;
+    foreach (['skillzversity-lms', 'divisero-multicurrency-for-woocommerce'] as $slug) {
+        $targets[] = $docroot . '/wp-content/plugins/' . $slug;
+    }
+    foreach (glob($docroot . '/wp-content/themes/*', GLOB_ONLYDIR) ?: [] as $d) $targets[] = $d;
+    foreach (['agents', 'eden', 'store', 'mail-app', 'studio', 'security'] as $app) {
+        $targets[] = $docroot . '/' . $app;
+    }
+    $targets[] = $docroot . '/wp-config.php';
+    $targets[] = $docroot . '/.htaccess';
+    return $targets;
 }
-function aegis_hash_tree(array $targets, int $maxFiles = 8000): array {
+function aegis_hash_tree(array $targets, int $maxFiles = 20000): array {
     $out = [];
     foreach ($targets as $t) {
         if (is_file($t)) { $out[$t] = hash_file('sha256', $t); continue; }
@@ -99,13 +107,17 @@ function aegis_scan_uploads(string $docroot, array $cfg): array {
 $current = aegis_hash_tree(aegis_integrity_targets($home, $docroot));
 if ($mode === 'baseline') {
     aegis_write_json('baseline.json', ['created' => aegis_iso(), 'files' => $current]);
-    // also bless current self-integrity hashes
+    // also bless current self-integrity hashes, hashed directly from the
+    // deployed files (pending values can be stale right after a deploy)
     $si = aegis_read_json('self-integrity.json', []);
-    if (!empty($si['pending_mu_hash'])) {
-        $si['mu_hash'] = $si['pending_mu_hash'];
-        $si['lib_hash'] = $si['pending_lib_hash'] ?? ($si['lib_hash'] ?? null);
-        aegis_write_json('self-integrity.json', $si);
-    }
+    $muFile = $docroot . '/wp-content/mu-plugins/sv-aegis.php';
+    $libFile = '/home/elajremo/security-agent/lib/aegis-lib.php';
+    if (is_file($muFile)) $si['mu_hash'] = hash_file('sha256', $muFile);
+    if (is_file($libFile)) $si['lib_hash'] = hash_file('sha256', $libFile);
+    $si['pending_mu_hash'] = $si['mu_hash'] ?? null;
+    $si['pending_lib_hash'] = $si['lib_hash'] ?? null;
+    $si['checked_ts'] = time();
+    aegis_write_json('self-integrity.json', $si);
     aegis_audit('baseline.created', ['files' => count($current)]);
     $summary['baseline_files'] = count($current);
 } else {
@@ -366,6 +378,211 @@ if ($mode === 'full') {
     $summary['inventory_sites'] = count($inventory['sites']);
     $summary['updates_queued'] = count(array_filter(aegis_approvals(),
         fn($a) => ($a['status'] ?? '') === 'pending' && str_starts_with($a['type'] ?? '', 'update_')));
+}
+
+
+/* ---------- Known-good checksum + malware heuristic scan ---------- */
+/**
+ * Wordfence-equivalent file scanning, honestly scoped: WordPress core
+ * checksums from api.wordpress.org, plugin checksums from
+ * downloads.wordpress.org/plugin-checksums where the plugin is on
+ * wordpress.org, custom code (sv-*, LMS, theme, standalone apps) via the
+ * integrity baseline, plus PHP malware heuristics. Anything that cannot
+ * be verified is labelled unverified, never assumed clean.
+ */
+function aegis_fetch_json_cached(string $url, int $ttl = 86400): ?array {
+    $cache = (array) aegis_read_json('checksums-cache.json', []);
+    $key = hash('sha256', $url);
+    if (isset($cache[$key]) && time() - (int) $cache[$key]['ts'] < $ttl
+        && is_array($cache[$key]['data'] ?? null)) {
+        return $cache[$key]['data'];
+    }
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 25,
+        CURLOPT_USERAGENT => 'Skillzversity-Aegis/1.1']);
+    $resp = curl_exec($ch);
+    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    if ($code !== 200 || !$resp) return null;
+    $data = json_decode($resp, true);
+    if (!is_array($data)) return null;
+    // Keep the cache bounded: core + a handful of plugins.
+    if (count($cache) > 40) $cache = array_slice($cache, -20, null, true);
+    $cache[$key] = ['ts' => time(), 'url' => $url, 'data' => $data];
+    aegis_write_json('checksums-cache.json', $cache);
+    return $data;
+}
+function aegis_known_good_scan(string $home, string $docroot): array {
+    $report = ['checked' => aegis_iso(), 'core' => null, 'plugins' => [],
+               'themes' => [], 'malware' => ['files_scanned' => 0, 'critical' => [], 'review' => []],
+               'unverified' => []];
+    // --- Core checksums ---
+    $versionPhp = (string) @file_get_contents($docroot . '/wp-includes/version.php');
+    $wpVersion = preg_match("/\\\$wp_version\\s*=\\s*'([^']+)'/", $versionPhp, $m) ? $m[1] : '';
+    $coreData = $wpVersion !== '' ? aegis_fetch_json_cached(
+        'https://api.wordpress.org/core/checksums/1.0/?version=' . urlencode($wpVersion) . '&locale=en_US') : null;
+    if (is_array($coreData) && !empty($coreData['checksums']) && is_array($coreData['checksums'])) {
+        $modified = []; $missing = []; $missingBundled = []; $checked = 0;
+        foreach ($coreData['checksums'] as $rel => $md5) {
+            $path = $docroot . '/' . $rel;
+            if (!is_file($path)) {
+                if (str_starts_with($rel, 'wp-content/')) $missingBundled[] = $rel;
+                else $missing[] = $rel;
+                continue;
+            }
+            $checked++;
+            if (!hash_equals((string) $md5, (string) hash_file('md5', $path))) $modified[] = $rel;
+        }
+        // Extra PHP inside core dirs that wordpress.org does not ship.
+        $extra = [];
+        foreach (['wp-admin', 'wp-includes'] as $dir) {
+            $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(
+                $docroot . '/' . $dir, FilesystemIterator::SKIP_DOTS));
+            foreach ($it as $f) {
+                if (!$f->isFile() || !preg_match('/\.php$/i', $f->getFilename())) continue;
+                $rel = substr($f->getPathname(), strlen($docroot) + 1);
+                if (!isset($coreData['checksums'][$rel])) $extra[] = $rel;
+            }
+        }
+        $report['core'] = ['version' => $wpVersion, 'files_checked' => $checked,
+            'modified' => $modified, 'missing' => $missing,
+            'missing_bundled_optional_count' => count($missingBundled),
+            'missing_bundled_optional_sample' => array_slice($missingBundled, 0, 10),
+            'extra_php' => $extra,
+            'source' => 'api.wordpress.org core checksums'];
+        if ($modified || $missing || $extra) {
+            aegis_incident('critical', 'core_checksum_mismatch',
+                'WordPress core files do not match wordpress.org checksums',
+                'Modified: ' . implode(', ', array_slice($modified, 0, 10))
+                . ' Missing: ' . implode(', ', array_slice($missing, 0, 10))
+                . ' Extra PHP: ' . implode(', ', array_slice($extra, 0, 10))
+                . '. Reinstall core from wordpress.org or restore from backup; do not trust these files.',
+                'core-checksum:' . hash('sha256', json_encode([$modified, $missing, $extra])),
+                ['modified' => $modified, 'missing' => $missing, 'extra_php' => $extra]);
+        }
+    } else {
+        $report['core'] = ['version' => $wpVersion, 'unverified' => true,
+            'note' => 'Core checksums could not be fetched; core integrity unverified this run.'];
+        $report['unverified'][] = 'wordpress-core';
+    }
+    // --- Plugin checksums (wordpress.org) or custom baseline label ---
+    $pluginDirs = glob($docroot . '/wp-content/plugins/*', GLOB_ONLYDIR) ?: [];
+    foreach ($pluginDirs as $dir) {
+        $slug = basename($dir);
+        $version = '';
+        foreach (glob($dir . '/*.php') ?: [] as $main) {
+            $head = (string) file_get_contents($main, false, null, 0, 8192);
+            if (preg_match('/^\s*\*?\s*Version:\s*([0-9][^\s]*)/mi', $head, $vm)
+                && preg_match('/Plugin Name:/i', $head)) { $version = trim($vm[1]); break; }
+        }
+        $entry = ['slug' => $slug, 'version' => $version];
+        if ($version === '') {
+            $entry['status'] = 'no_main_plugin_file';
+            $entry['note'] = 'No plugin header found (leftover or partial directory); heuristic scan still applies.';
+            $report['unverified'][] = 'plugin:' . $slug;
+            $report['plugins'][] = $entry;
+            continue;
+        }
+        $data = aegis_fetch_json_cached('https://downloads.wordpress.org/plugin-checksums/'
+            . urlencode($slug) . '/' . urlencode($version) . '.json');
+        if (!is_array($data) || empty($data['files']) || !is_array($data['files'])) {
+            $entry['status'] = 'custom_or_not_on_wordpress_org';
+            $entry['note'] = 'No wordpress.org checksums; covered by Aegis integrity baseline + heuristics.';
+            $report['plugins'][] = $entry;
+            continue;
+        }
+        $modified = []; $missing = []; $checked = 0;
+        foreach ($data['files'] as $rel => $hashes) {
+            if (!preg_match('/\.(php|js|html?|htaccess)$/i', $rel) && basename($rel) !== '.htaccess') continue;
+            $path = $dir . '/' . $rel;
+            if (!is_file($path)) { $missing[] = $rel; continue; }
+            $checked++;
+            $expected = is_array($hashes) ? (string) ($hashes['sha256'] ?? '') : '';
+            if ($expected !== '' && !hash_equals($expected, (string) hash_file('sha256', $path))) {
+                $modified[] = $rel;
+            }
+        }
+        $extraPhp = [];
+        $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS));
+        foreach ($it as $f) {
+            if (!$f->isFile() || !preg_match('/\.php$/i', $f->getFilename())) continue;
+            $rel = substr($f->getPathname(), strlen($dir) + 1);
+            if (!isset($data['files'][$rel])) $extraPhp[] = $rel;
+            if (count($extraPhp) >= 20) break;
+        }
+        $entry += ['status' => ($modified || $extraPhp) ? 'mismatch' : 'verified',
+                   'files_checked' => $checked, 'modified' => $modified,
+                   'missing' => array_slice($missing, 0, 20), 'extra_php' => $extraPhp,
+                   'source' => 'downloads.wordpress.org plugin checksums'];
+        if ($modified || $extraPhp) {
+            aegis_incident('critical', 'plugin_checksum_mismatch',
+                'Plugin files do not match wordpress.org: ' . $slug,
+                'Modified: ' . implode(', ', array_slice($modified, 0, 10))
+                . ' Extra PHP: ' . implode(', ', array_slice($extraPhp, 0, 10))
+                . '. Reinstall this plugin from wordpress.org; do not trust these files.',
+                'plugin-checksum:' . $slug . ':' . hash('sha256', json_encode([$modified, $extraPhp])),
+                ['slug' => $slug, 'modified' => $modified, 'extra_php' => $extraPhp]);
+        }
+        $report['plugins'][] = $entry;
+    }
+    // --- Themes: custom theme via baseline; no wp.org theme checksum API used ---
+    foreach (glob($docroot . '/wp-content/themes/*', GLOB_ONLYDIR) ?: [] as $dir) {
+        $report['themes'][] = ['slug' => basename($dir), 'status' => 'custom_baseline',
+            'note' => 'Covered by Aegis integrity baseline + heuristics.'];
+    }
+    // --- Malware heuristics over executable code ---
+    $scanRoots = [$docroot . '/wp-content/plugins', $docroot . '/wp-content/themes',
+                  $docroot . '/wp-content/mu-plugins', $docroot . '/agents',
+                  $docroot . '/eden', $docroot . '/store', $docroot . '/mail-app',
+                  $docroot . '/studio'];
+    foreach ($scanRoots as $root) {
+        if (!is_dir($root)) continue;
+        $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
+        foreach ($it as $f) {
+            if (!$f->isFile() || !preg_match('/\.php$/i', $f->getFilename())) continue;
+            $path = $f->getPathname();
+            // Wordfence ships signature strings; Aegis guard contains the
+            // pattern labels. Both are integrity/checksum covered instead.
+            if (str_contains($path, '/plugins/wordfence/')) continue;
+            if (str_ends_with($path, '/mu-plugins/sv-aegis.php')) continue;
+            if ($f->getSize() > 1048576) continue;
+            $report['malware']['files_scanned']++;
+            $findings = aegis_malware_scan_content((string) file_get_contents($path), $path);
+            foreach ($findings as $finding) {
+                $bucket = $finding['severity'] === 'critical' ? 'critical' : 'review';
+                if (count($report['malware'][$bucket]) < 100) $report['malware'][$bucket][] = $finding;
+                if ($bucket === 'critical') {
+                    aegis_incident('critical', 'malware_heuristic',
+                        'Possible malware pattern in ' . basename($path),
+                        $finding['pattern'] . ' in ' . $path
+                        . '. Quarantine is queued for approval; the file was not auto-removed '
+                        . 'because removing plugin/core code can break the site.',
+                        'malware:' . hash('sha256', $path . $finding['pattern']),
+                        ['path' => $path, 'pattern' => $finding['pattern']]);
+                    aegis_approval_create('quarantine_file', ['path' => $path],
+                        'Quarantine possible malware file ' . $path . ' (' . $finding['pattern'] . ').', 'high');
+                }
+            }
+        }
+    }
+    aegis_write_json('scan-report.json', $report);
+    return $report;
+}
+
+if (($mode === 'full' || $mode === 'scan') && !empty($cfg['features']['known_good_scan'])) {
+    $scan = aegis_known_good_scan($home, $docroot);
+    $summary['known_good_scan'] = [
+        'core' => is_array($scan['core']) ? array_intersect_key($scan['core'],
+            array_flip(['version', 'files_checked', 'modified', 'missing', 'extra_php', 'unverified'])) : null,
+        'plugins_verified' => count(array_filter($scan['plugins'], fn($x) => ($x['status'] ?? '') === 'verified')),
+        'plugins_mismatch' => count(array_filter($scan['plugins'], fn($x) => ($x['status'] ?? '') === 'mismatch')),
+        'plugins_custom' => count(array_filter($scan['plugins'], fn($x) => ($x['status'] ?? '') === 'custom_or_not_on_wordpress_org')),
+        'malware_files_scanned' => $scan['malware']['files_scanned'],
+        'malware_critical' => count($scan['malware']['critical']),
+        'malware_review' => count($scan['malware']['review']),
+        'unverified' => $scan['unverified'],
+    ];
+    if ($summary['known_good_scan']['malware_critical'] > 0) $summary['findings'][] = 'malware_heuristic';
 }
 
 aegis_write_json('backups.json', $backupReport);

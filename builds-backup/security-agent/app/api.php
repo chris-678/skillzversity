@@ -39,13 +39,22 @@ function aegis_status_payload(): array {
     $activeLocks = is_array($locks) ? count(array_filter($locks,
         fn($l) => (int) ($l['locked_until_ts'] ?? 0) > time())) : 0;
     return [
-        'agent' => 'Aegis', 'version' => '1.0.0', 'mode' => $cfg['mode'],
+        'agent' => 'Aegis', 'version' => '1.1.0', 'mode' => $cfg['mode'],
         'rules' => $cfg['rules'], 'features' => $cfg['features'],
         'open_incidents' => count($open), 'incidents_by_sev' => $bySev,
         'pending_approvals' => count($pending), 'active_locks' => $activeLocks,
         'active_ip_blocks' => count(array_filter((array) aegis_read_json('blocks.json', []),
             fn($b) => (int) ($b['until_ts'] ?? 0) > time())),
         'posture' => aegis_read_json('posture.json', null),
+        'known_good_scan' => aegis_read_json('scan-report.json', null),
+        'alerts' => ['email_enabled' => !empty($cfg['alerts']['email_enabled']),
+                     'dry_run' => !empty($cfg['alerts']['dry_run']),
+                     'recipient_set' => filter_var($cfg['alerts']['email_to'] ?? '', FILTER_VALIDATE_EMAIL) !== false,
+                     'queue_tail' => array_slice(array_reverse((array) aegis_read_json('alert-queue.json', [])), 0, 5)],
+        'two_factor' => ['enabled' => !empty($cfg['two_factor']['enabled']),
+                         'enforce_admins' => !empty($cfg['two_factor']['enforce_admins']),
+                         'enrolled_user_ids' => array_map('intval', array_keys(array_filter(
+                             aegis_totp_store(), fn($r) => !empty($r['enabled']))))],
         'last_run' => aegis_read_json('last-run.json', null),
         'audit' => aegis_audit_verify(),
         'wordfence' => 'still installed; deletion only after replacement matrix is fully proven',
@@ -115,6 +124,56 @@ switch ($action) {
             'before' => $result['before'] ?? null, 'after' => $result['after'] ?? null,
             'rollback' => $result['rollback'] ?? null, 'result' => $result['message'] ?? '']);
         aegis_out(['ok' => (bool) $result['ok'], 'result' => $result]);
+    case 'close_incident': {
+        $ok = aegis_incident_close(sanitize_text_field((string) ($in['id'] ?? '')),
+            $me->user_login, sanitize_text_field((string) ($in['note'] ?? 'Closed by admin.')));
+        aegis_out(['ok' => $ok], $ok ? 200 : 404);
+    }
+    case 'scan_report':
+        aegis_out(['ok' => true, 'scan' => aegis_read_json('scan-report.json', null)]);
+    case 'totp_status':
+        aegis_out(['ok' => true, 'totp' => aegis_totp_status((int) $me->ID),
+                   'enforce_admins' => !empty(aegis_config()['two_factor']['enforce_admins'])]);
+    case 'totp_enroll_start':
+        aegis_out(['ok' => true] + aegis_totp_enroll_start((int) $me->ID, $me->user_login)
+            + ['note' => 'Add this secret to your authenticator app, then confirm with a code. '
+                . 'The secret is shown once to you only and stored encrypted outside the webroot.']);
+    case 'totp_enroll_confirm': {
+        $r = aegis_totp_enroll_confirm((int) $me->ID, (string) ($in['code'] ?? ''));
+        aegis_out($r + ['ok' => !empty($r['ok'])], !empty($r['ok']) ? 200 : 400);
+    }
+    case 'totp_disable': {
+        $r = aegis_totp_disable((int) $me->ID, (string) ($in['code'] ?? ''));
+        aegis_out($r, !empty($r['ok']) ? 200 : 400);
+    }
+    case 'totp_reset_user': {
+        // Owner-only recovery for a co-admin who lost their authenticator.
+        if (!in_array((int) $me->ID, aegis_config()['owner_user_ids'], true)) {
+            aegis_out(['error' => 'owner_only'], 403);
+        }
+        $uid = (int) ($in['user_id'] ?? 0);
+        if ($uid <= 0 || $uid === (int) $me->ID) aegis_out(['error' => 'bad_user'], 400);
+        aegis_totp_reset_user($uid, $me->user_login);
+        aegis_incident('high', 'totp_reset', 'Two-factor reset for an admin',
+            'Owner reset 2FA for user ID ' . $uid . '. They must re-enroll in Aegis.',
+            'totp-reset:' . $uid . ':' . date('YmdH'), ['user_id' => $uid]);
+        aegis_out(['ok' => true]);
+    }
+    case 'alert_test': {
+        // Dry-run by default. send_to_postmaster proves server mail without
+        // emailing Chris externally; anything else needs the live config.
+        $inc = ['id' => 'inc-test-' . substr(hash('sha256', (string) time()), 0, 8),
+                'sev' => 'critical', 'kind' => 'alert_test',
+                'title' => 'Aegis alert channel test',
+                'detail' => 'This is a test of the critical-only email channel. No incident occurred.',
+                'fingerprint' => 'alert-test:' . time(), 'first_seen' => aegis_iso(), 'count' => 1];
+        if (!empty($in['send_to_postmaster'])) {
+            $row = aegis_alert_critical($inc, 'postmaster@skillzversity.com', false, true);
+        } else {
+            $row = aegis_alert_critical($inc, null, true);
+        }
+        aegis_out(['ok' => true, 'alert' => $row]);
+    }
     case 'chat':
         aegis_out(aegis_chat(trim((string) ($in['message'] ?? '')),
             is_array($in['history'] ?? null) ? $in['history'] : []));

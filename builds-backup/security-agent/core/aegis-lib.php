@@ -30,8 +30,18 @@ function aegis_defaults(): array {
             'sqli' => 'block', 'xss' => 'block', 'traversal' => 'block',
             'rce' => 'block', 'upload_script' => 'block',
             'spam_registration' => 'block', 'login_lockout' => 'block',
-            'rate_limit' => 'block',
+            'rate_limit' => 'block', 'wp_exploit' => 'block',
+            'xxe' => 'block', 'deserialization' => 'block',
         ],
+        // Critical-only email alerts. Recipient lives only in the live
+        // config.json outside the webroot, never in this repo. Empty
+        // recipient or dry_run means queue-and-record, send nothing.
+        'alerts' => [
+            'email_enabled' => true, 'email_to' => '', 'dry_run' => true,
+            'from' => 'postmaster@skillzversity.com',
+            'cooldown_hours' => 6, 'max_per_day' => 5,
+        ],
+        'two_factor' => ['enabled' => true, 'enforce_admins' => false],
         'login' => ['account_ip_fails' => 5, 'ip_fails' => 25, 'window_minutes' => 30],
         'rate' => [
             'ajax_per_min' => 120, 'ajax_career_per_min' => 300,
@@ -44,6 +54,8 @@ function aegis_defaults(): array {
             'waf' => true, 'login_guard' => true, 'registration_guard' => true,
             'upload_guard' => true, 'drift_watch' => true, 'collector' => true,
             'chat' => true, 'mail_digest_watch' => true,
+            'email_alerts' => true, 'two_factor' => true,
+            'known_good_scan' => true,
         ],
     ];
 }
@@ -175,7 +187,29 @@ function aegis_incident(string $sev, string $kind, string $title, string $detail
     }
     aegis_audit('incident.' . $kind, ['sev' => $sev, 'title' => $title, 'id' => $inc['id'] ?? null,
                                       'count' => $inc['count'] ?? 1]);
+    // Critical-only email channel. Never let alerting break protection:
+    // any failure is recorded in the queue, not thrown.
+    if ($sev === 'critical' && (int) ($inc['count'] ?? 1) === 1 && is_array($inc)) {
+        try { aegis_alert_critical($inc); } catch (Throwable $e) { /* queue/audit inside */ }
+    }
     return is_array($inc) ? $inc : [];
+}
+function aegis_incident_close(string $id, string $by, string $note): bool {
+    $found = aegis_locked_json('incidents.json', [], function ($list) use ($id, $by, $note) {
+        if (!is_array($list)) return [[], false];
+        foreach ($list as $i => $row) {
+            if (($row['id'] ?? '') === $id) {
+                $list[$i]['status'] = 'closed';
+                $list[$i]['closed_by'] = $by;
+                $list[$i]['closed_note'] = $note;
+                $list[$i]['closed_at'] = aegis_iso();
+                return [$list, true];
+            }
+        }
+        return [$list, false];
+    });
+    if ($found) aegis_audit('incident.closed', ['id' => $id, 'by' => $by, 'note' => $note]);
+    return (bool) $found;
 }
 function aegis_incidents(int $limit = 100): array {
     $list = aegis_read_json('incidents.json', []);
@@ -501,27 +535,174 @@ function aegis_spam_score(string $username, string $email, string $first = '', s
 }
 
 /* ---------------- WAF payload inspection ---------------- */
+/**
+ * Curated signature set (2026-12-29 expansion). Generic attack classes plus
+ * WordPress/plugin virtual-patching patterns for the installed stack
+ * (WooCommerce, Stripe, Paystack, LMS, custom sv-* plugins). This is a
+ * curated local set, not Wordfence's commercial feed: it covers the common
+ * exploit shapes, and the known-good scan + update queue cover the rest.
+ * Normalization defeats the usual evasions: repeated URL decoding, HTML
+ * entities, null bytes, SQL comment splicing and whitespace tricks.
+ */
+function aegis_normalize_payload(string $s): string {
+    $h = substr($s, 0, 32768);
+    for ($i = 0; $i < 3; $i++) {
+        $d = urldecode($h);
+        if ($d === $h) break;
+        $h = $d;
+    }
+    $h = html_entity_decode($h, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    // JSON-encoded, WP-magic-quoted POST bodies escape quotes (possibly
+    // twice); unescape for signature match.
+    $h = preg_replace('/\\\\+([\'"])/', '$1', $h);
+    $h = str_replace("\0", '', $h);
+    $h = strtolower($h);
+    // MySQL conditional comments execute their contents: /*!50000UNION*/
+    $h = preg_replace('#/\*!\d*\s*(.*?)\*/#s', ' $1 ', $h);
+    // SQL comment splicing: union/**/select (comment as space). The
+    // comment-removed variant (un/**/ion) is scanned separately below.
+    $h = preg_replace('#/\*.*?\*/#s', ' ', $h);
+    $h = preg_replace('/[\t\r\n\f\v]+/', ' ', $h);
+    $h = preg_replace('/ {2,}/', ' ', $h);
+    return $h;
+}
 function aegis_payload_scan(string $haystack): array {
-    $h = strtolower(substr($haystack, 0, 16384));
-    $h = urldecode($h);
+    $variants = [aegis_normalize_payload($haystack),
+                 aegis_normalize_payload(preg_replace('#/\*.*?\*/#s', '', $haystack))];
+    // label => regex. Labels are what gets logged, never the raw payload.
     $rules = [
-        'sqli' => ['union select', 'union all select', 'information_schema', 'sleep(',
-                   'benchmark(', 'xp_cmdshell', "' or '1'='1", '" or "1"="1',
-                   ' or 1=1--', 'extractvalue(', 'updatexml(', 'load_file('],
-        'xss' => ['<script', 'javascript:', 'onerror=', 'onload=', '<svg', '<iframe',
-                  'document.cookie', '"><script', "'><script"],
-        'traversal' => ['../', '..\\', '/etc/passwd', 'php://filter', 'php://input',
-                        'data://text', 'expect://', '/proc/self'],
-        'rce' => ['shell_exec', 'passthru(', 'system($_', 'eval($_', 'base64_decode($_',
-                  'assert($_', 'preg_replace(/e', ';wget ', ';curl ', '|bash', '`id`'],
+        'sqli' => [
+            'union-select' => '/\bunion\s+(all\s+)?select\b/',
+            'information-schema' => '/information_schema/',
+            'time-based' => '/\b(sleep|benchmark|pg_sleep|waitfor\s+delay)\s*\(/',
+            'error-based' => '/\b(extractvalue|updatexml|exp|floor\s*\(\s*rand)\s*\(/',
+            'file-read-write' => '/\b(load_file|into\s+(out|dump)file)\b/',
+            'xp-cmdshell' => '/xp_cmdshell/',
+            'tautology' => '/(\bor\b|\band\b)\s*[\'"]?\d+[\'"]?\s*=\s*[\'"]?\d+/',
+            'quoted-tautology' => '/[\'"]\s*(or|and)\s+[\'"][^\'"]*[\'"]\s*=\s*[\'"]/',
+            'stacked-query' => '/;\s*(drop|delete|update|insert|alter|truncate)\s+(table|from|into)\b/',
+            'group-concat' => '/\bgroup_concat\s*\(/',
+            'db-version-probe' => '/(@@version|version\s*\(\s*\)\s*(--|#|\/\*))/',
+            'char-concat-obfuscation' => '/\b(char|concat|concat_ws)\s*\(\s*\d+\s*,\s*\d+/',
+            'comment-terminator' => '/[\'"]\s*(--|#)\s*$/m',
+            'having-probe' => '/\bhaving\s+\d+\s*=\s*\d+/',
+        ],
+        'xss' => [
+            'script-tag' => '/<script[\s>]/',
+            'svg-math-handler' => '/<(svg|math)[^>]*\bon\w+\s*=/',
+            'img-handler' => '/<img[^>]*\bon(error|load)\s*=/',
+            'event-handler' => '/\bon(error|load|mouseover|click|focus|toggle|animationstart)\s*=\s*[\'"]?\s*(alert|prompt|confirm|eval|fetch|document)/',
+            'javascript-uri' => '/javascript\s*:/',
+            'data-html-uri' => '/data\s*:\s*text\/html/',
+            'iframe-srcdoc' => '/<iframe[^>]*(srcdoc|javascript:)/',
+            'cookie-access' => '/document\s*\.\s*cookie/',
+            'dom-sink' => '/(document\s*\.\s*(write|location)|innerhtml\s*=|eval\s*\()\s*[^)]*(\blocation\b|\bcookie\b|alert\s*\()/',
+            'alert-probe' => '/<[^>]+>\s*(alert|prompt|confirm)\s*\(/',
+            'body-handler' => '/<body[^>]*\bon\w+\s*=/',
+            'form-action-js' => '/<form[^>]*action\s*=\s*[\'"]?\s*javascript:/',
+        ],
+        'traversal' => [
+            'dot-dot' => '#(\.\./|\.\.\\\\)#',
+            'etc-passwd' => '#/etc/(passwd|shadow|hosts)\b#',
+            'php-wrapper' => '#\b(php|expect|zip|phar|data)://#',
+            'file-wrapper' => '#\bfile:///#',
+            'proc-self' => '#/proc/self/#',
+            'wp-config-probe' => '#wp-config(\.php)?(\.bak|~|\.save|\.old|\.txt)?\b#',
+            'env-probe' => '#(^|/|\s)\.env(\.|/|\s|$)#',
+            'windows-system' => '#(boot\.ini|win\.ini|c:\\\\windows)#',
+            'log-poisoning' => '#(access|error)[._-]log\b.*(\.\./|php://)#',
+        ],
+        'rce' => [
+            'shell-exec' => '/\b(shell_exec|passthru|proc_open|popen)\s*\(/',
+            'system-superglobal' => '/\b(system|exec|eval|assert|create_function)\s*\(\s*\$_(get|post|request|cookie|files)/',
+            'eval-decode' => '/\beval\s*\(\s*(base64_decode|gzinflate|gzuncompress|str_rot13)\s*\(/',
+            'dynamic-superglobal-call' => '/\$_(get|post|request|cookie)\s*\[[^\]]+\]\s*\(/',
+            'include-superglobal' => '/\b(include|require)(_once)?\s*\(?\s*\$_(get|post|request|cookie|files)/',
+            'preg-replace-e' => '#preg_replace\s*\(\s*[\'"][^\'"]*/e[\'"]#',
+            'shell-pipe' => '/(;|\|\||&&|\|)\s*(wget|curl|bash|sh|nc|ncat|python|perl)\b/',
+            'backtick-id' => '/`(id|whoami|uname|cat\s)/',
+            'command-substitution' => '/\$\(\s*(id|whoami|cat|curl|wget)\b/',
+            'upload-move-php' => '/move_uploaded_file\s*\([^)]*\.php/',
+        ],
+        'xxe' => [
+            'doctype-entity' => '/<!doctype[^>]*\[.*<!entity/s',
+            'entity-system' => '/<!entity[^>]+system\s+[\'"]/',
+            'parameter-entity' => '/<!entity\s+%/',
+            'xinclude' => '/<xi:include[^>]+href\s*=/',
+        ],
+        'deserialization' => [
+            'serialized-object' => '/\bo:\d+:"[a-z_\\\\][a-z0-9_\\\\]*":\d+:\{/i',
+            'serialized-array-object' => '/\ba:\d+:\{[^}]*o:\d+:"/i',
+            'magic-method-probe' => '/__(wakeup|unserialize|destruct|toString|get|set)\s*\(/',
+            'unserialize-superglobal' => '/unserialize\s*\(\s*\$_(get|post|request|cookie)/',
+            'base64-serialized' => '/\btzo[a-z0-9+\/=]{12,}/', // base64 of O:...
+        ],
+        'wp_exploit' => [
+            'xmlrpc-multicall' => '/system\.multicall/',
+            'xmlrpc-pingback' => '/pingback\.(ping|extensions\.getpingbacks)/',
+            'xmlrpc-bruteforce-method' => '/(wp|metaweblog|blogger)\.(getusersblogs|getuserblogs|newpost|editpost|deletepost|getposts|getprofile)/',
+            'known-exploited-ajax' => '/\b(revslider_ajax_action|showbiz_ajax_action|duplicator_download|wpcf7_ajax|elementor_ajax|updraftplus_ajax|backupbuddy|file_manager|wp_file_manager|connector\.minimal|elfinder)\b/',
+            'option-update-probe' => '/\b(update_option|add_option|delete_option)\b[^&]{0,80}\b(admin_email|siteurl|home|users_can_register|default_role|active_plugins)\b/',
+            'role-escalation-probe' => '/(role|user_role|wp_capabilities)[^&]{0,40}administrator/',
+            'plugin-install-probe' => '#(plugin-install|theme-install|update\.php\?action=(install|upgrade)-plugin)#',
+            'rest-user-create-probe' => '#/wp-json/wp/v2/users\b.*(password|roles)#s',
+        ],
     ];
     $hits = [];
     foreach ($rules as $rule => $patterns) {
-        foreach ($patterns as $p) {
-            if (str_contains($h, $p)) { $hits[] = ['rule' => $rule, 'pattern' => $p]; break; }
+        foreach ($patterns as $label => $p) {
+            foreach ($variants as $h) {
+                if (preg_match($p, $h)) { $hits[] = ['rule' => $rule, 'pattern' => $label]; break 2; }
+            }
         }
     }
     return $hits;
+}
+/**
+ * Virtual patching on the request shape itself, regardless of payload:
+ * sensitive-file probes, backup downloads, PHP in uploads, user
+ * enumeration, unauthenticated REST writes to users/settings/plugins,
+ * plugin/theme editors for non-admins. Returns [rule, label] or null.
+ * $loggedIn means any authenticated user; admins are exempted by caller.
+ */
+function aegis_virtual_patch_check(string $path, string $method, string $query, bool $loggedIn): ?array {
+    $p = strtolower(urldecode($path));
+    $q = strtolower(urldecode($query));
+    $m = strtoupper($method);
+    // Sensitive files and backup stores: never served to non-admins.
+    if (preg_match('#(^|/)(\.env|\.git/|\.aws/|\.ssh/|wp-config\.php|composer\.(json|lock)|\.htpasswd)#', $p)
+        || preg_match('#\.(sql|bak|old|save|swp|log|ini|dist)$#', $p)
+        || str_contains($p, '/wp-content/updraft/')
+        || str_contains($p, '/wp-content/uploads/sv-backups/')
+        || str_contains($p, '/wp-content/backups/')
+        || str_contains($p, '/wp-content/ai1wm-backups/')
+        || preg_match('#/(phpmyadmin|adminer|pma)/#', $p)
+        || str_ends_with($p, '/setup-config.php')) {
+        return ['wp_exploit', 'sensitive-file-or-backup-probe'];
+    }
+    // PHP execution inside uploads is never legitimate.
+    if (preg_match('#/wp-content/uploads/.*\.(php\d*|phtml|phar)$#', $p)) {
+        return ['wp_exploit', 'php-in-uploads'];
+    }
+    // User enumeration: author archives and REST user listing, unauthenticated.
+    if (!$loggedIn && preg_match('/(^|&)author=\d+/', $q) && !str_contains($p, 'wp-admin')) {
+        return ['wp_exploit', 'author-enumeration'];
+    }
+    if (!$loggedIn && preg_match('#/wp-json/wp/v2/users(/|$)#', $p) && !str_ends_with($p, '/me')) {
+        return ['wp_exploit', 'rest-user-enumeration'];
+    }
+    // Unauthenticated REST writes to account/config surfaces.
+    if (!$loggedIn && $m !== 'GET' && $m !== 'HEAD'
+        && preg_match('#/wp-json/wp/v2/(users|settings|plugins|themes)(/|$)#', $p)) {
+        return ['wp_exploit', 'unauthenticated-rest-write'];
+    }
+    // Plugin/theme file editors: non-admins never need them.
+    if (preg_match('#/wp-admin/(plugin|theme)-editor\.php$#', $p)) {
+        return ['wp_exploit', 'file-editor-access'];
+    }
+    // XML-RPC: method-level checks happen in payload scan; a bare POST with
+    // no recognizable safe method is still inspected there.
+    return null;
 }
 function aegis_upload_script_check(string $filename): ?string {
     $f = strtolower(basename($filename));
@@ -532,14 +713,30 @@ function aegis_upload_script_check(string $filename): ?string {
     if (str_contains($f, '.htaccess')) return 'htaccess upload';
     return null;
 }
-/** Paths that must never be WAF-blocked: payment webhooks, social callbacks, agents. */
+/**
+ * Paths that must never be WAF-blocked: signature-verified payment
+ * webhooks, social-login callbacks, and the standalone agent apps (each
+ * with its own auth). Narrowed 2026-12-29: the whole WooCommerce REST
+ * namespace is no longer blanket-allowlisted. Only the guest checkout
+ * Store API and the webhook endpoints are; wc/v3 order/customer APIs get
+ * payload inspection and rate limits like everything else. The full
+ * request target (path + query) may be passed so wc-api webhook query
+ * strings are recognized.
+ */
 function aegis_path_allowlisted(string $path): bool {
-    $p = strtolower($path);
-    foreach (['wc-api', '/wp-json/wc/', 'paystack', 'stripe', 'webhook', 'sv_social',
-              'oauth', '/eden/', '/agents/', '/store/', '/mail-app/', '/studio/',
-              '/security/', 'atlas', 'callback'] as $a) {
+    $p = strtolower(urldecode($path));
+    // Standalone apps with their own auth; file-integrity covered.
+    foreach (['/eden/', '/agents/', '/store/', '/mail-app/', '/studio/', '/security/'] as $a) {
         if (str_contains($p, $a)) return true;
     }
+    // WooCommerce guest checkout (Store API) must stay open for buyers.
+    if (str_contains($p, '/wp-json/wc/store/')) return true;
+    // Signature-verified payment webhooks (Paystack/Stripe/WooPayments).
+    if (str_contains($p, 'wc-api=') || str_contains($p, '/wc-api/')
+        || str_contains($p, '/wp-json/wc-payments/') && str_contains($p, 'webhook')
+        || preg_match('#/(paystack|stripe)[^?]*webhook#', $p)) return true;
+    // Social login callback (sv-social-auth) and its OAuth return.
+    if (str_contains($p, 'sv_social') || str_contains($p, 'sv-social')) return true;
     return false;
 }
 function aegis_career_action(string $action): bool {
@@ -582,4 +779,333 @@ function aegis_dir_stats(string $path, int $maxFiles = 20000): array {
     }
     return ['exists' => true, 'bytes' => $bytes, 'files' => $files,
             'newest' => $newest ? aegis_iso($newest) : null, 'newest_ts' => $newest];
+}
+
+/* ---------------- Critical email alerts (server mail, relevance-gated) ---------------- */
+/**
+ * One channel Chris actually sees: email, critical incidents only, sent
+ * from the server (postmaster@) to the address in live config. Relevance
+ * rules mirror the mail policy: critical only, deduped by incident
+ * fingerprint, per-kind cooldown, daily cap, plain text, one dashboard
+ * link, spam-score check before sending. Every attempt is queued and
+ * audited in alert-queue.json whether sent, dry-run or suppressed.
+ */
+function aegis_alert_spam_check(string $subject, string $body): array {
+    $score = 0; $reasons = [];
+    $links = preg_match_all('#https?://#i', $body);
+    if ($links > 2) { $score += 30; $reasons[] = 'too many links'; }
+    if (preg_match('/\b(free money|act now|guaranteed|winner|claim your|limited offer)\b/i', $subject . ' ' . $body)) {
+        $score += 40; $reasons[] = 'spam trigger phrase';
+    }
+    $caps = preg_match_all('/[A-Z]/', $subject);
+    if (strlen($subject) > 10 && $caps / max(1, strlen($subject)) > 0.7) {
+        $score += 20; $reasons[] = 'shouting subject';
+    }
+    if (str_contains($body, '<') && str_contains($body, '>')) { $score += 20; $reasons[] = 'html in plain alert'; }
+    if (preg_match('/!{3,}/', $subject . $body)) { $score += 15; $reasons[] = 'exclamation spam'; }
+    return ['score' => $score, 'reasons' => $reasons, 'ok' => $score < 40];
+}
+function aegis_alert_queue_record(array $row): void {
+    aegis_locked_json('alert-queue.json', [], function ($list) use ($row) {
+        if (!is_array($list)) $list = [];
+        $list[] = $row;
+        return [array_slice($list, -200), true];
+    });
+    aegis_audit('alert.' . ($row['status'] ?? 'queued'), [
+        'incident_id' => $row['incident_id'] ?? null, 'kind' => $row['kind'] ?? null,
+        'to_domain' => isset($row['to']) ? substr(strrchr((string) $row['to'], '@') ?: '', 1) : null,
+        'spam_score' => $row['spam']['score'] ?? null]);
+}
+function aegis_alert_critical(array $inc, ?string $toOverride = null, bool $forceDryRun = false, bool $forceSend = false): array {
+    $cfg = aegis_config();
+    $alerts = $cfg['alerts'] ?? [];
+    $to = $toOverride ?? (string) ($alerts['email_to'] ?? '');
+    $subject = '[Aegis CRITICAL] ' . substr(preg_replace('/\s+/', ' ', (string) ($inc['title'] ?? 'Security incident')), 0, 90);
+    $body = "Aegis, your Skillzversity Security Agent, needs your attention.\n\n"
+        . 'What happened: ' . ($inc['title'] ?? '') . "\n"
+        . 'Detail: ' . substr((string) ($inc['detail'] ?? ''), 0, 800) . "\n"
+        . 'When: ' . ($inc['first_seen'] ?? aegis_iso()) . " UTC\n"
+        . 'Incident: ' . ($inc['id'] ?? '') . "\n\n"
+        . "Review and act here: https://skillzversity.com/security/\n"
+        . "This is a critical-only alert. Routine noise never emails you.\n";
+    $spam = aegis_alert_spam_check($subject, $body);
+    $row = ['ts' => aegis_iso(), 'incident_id' => $inc['id'] ?? null,
+            'kind' => $inc['kind'] ?? null, 'fingerprint' => $inc['fingerprint'] ?? null,
+            'to' => $to, 'subject' => $subject, 'spam' => $spam, 'status' => 'queued'];
+    if (empty($cfg['features']['email_alerts']) || empty($alerts['email_enabled'])) {
+        $row['status'] = 'suppressed_disabled';
+    } elseif (!$spam['ok']) {
+        $row['status'] = 'suppressed_spam_check';
+    } elseif (!filter_var($to, FILTER_VALIDATE_EMAIL)) {
+        $row['status'] = 'queued_no_recipient';
+    } else {
+        // Cooldown per kind + daily cap, from the queue itself.
+        $queue = (array) aegis_read_json('alert-queue.json', []);
+        $cooldown = (int) ($alerts['cooldown_hours'] ?? 6) * 3600;
+        $sentToday = 0;
+        foreach ($queue as $q) {
+            if (($q['status'] ?? '') !== 'sent') continue;
+            $ts = strtotime((string) ($q['ts'] ?? '')) ?: 0;
+            if (time() - $ts < 86400) $sentToday++;
+            if (($q['kind'] ?? '') === ($inc['kind'] ?? '') && time() - $ts < $cooldown
+                && ($q['fingerprint'] ?? '') !== ($inc['fingerprint'] ?? '')) {
+                $row['status'] = 'suppressed_cooldown';
+            }
+            if (($q['fingerprint'] ?? '') === ($inc['fingerprint'] ?? '') && ($inc['fingerprint'] ?? '') !== '') {
+                $row['status'] = 'suppressed_duplicate';
+            }
+        }
+        if ($row['status'] === 'queued' && $sentToday >= (int) ($alerts['max_per_day'] ?? 5)) {
+            $row['status'] = 'suppressed_daily_cap';
+        }
+        if ($row['status'] === 'queued') {
+            if ($forceDryRun || (!$forceSend && !empty($alerts['dry_run']))) {
+                $row['status'] = 'dry_run';
+            } else {
+                $from = (string) ($alerts['from'] ?? 'postmaster@skillzversity.com');
+                $headers = 'From: Aegis Security <' . $from . ">\r\n"
+                    . 'Reply-To: ' . $from . "\r\n"
+                    . "Content-Type: text/plain; charset=UTF-8\r\n"
+                    . 'X-Aegis-Incident: ' . ($inc['id'] ?? '') . "\r\n";
+                $sent = @mail($to, $subject, $body, $headers, '-f' . $from);
+                $row['status'] = $sent ? 'sent' : 'send_failed';
+            }
+        }
+    }
+    aegis_alert_queue_record($row);
+    return $row;
+}
+
+/* ---------------- Two-factor authentication (TOTP) ---------------- */
+/**
+ * RFC 6238 TOTP for admin accounts. Secrets are AES-256-GCM encrypted with
+ * a key file outside the webroot (state dir, 0600, generated server-side,
+ * never in this repo). Recovery codes are stored only as SHA-256 hashes
+ * and consumed on use. Enrollment is per-admin and opt-in until Chris
+ * turns on enforcement; nobody is locked out by this code existing.
+ */
+function aegis_totp_key(): string {
+    aegis_ensure_state();
+    $f = aegis_state_dir() . '/.aegis-key';
+    if (is_readable($f)) {
+        $k = base64_decode(trim((string) file_get_contents($f)), true);
+        if (is_string($k) && strlen($k) === 32) return $k;
+    }
+    $k = random_bytes(32);
+    file_put_contents($f, base64_encode($k));
+    @chmod($f, 0600);
+    return $k;
+}
+function aegis_secret_encrypt(string $plain): string {
+    $iv = random_bytes(12); $tag = '';
+    $ct = openssl_encrypt($plain, 'aes-256-gcm', aegis_totp_key(), OPENSSL_RAW_DATA, $iv, $tag);
+    return base64_encode($iv . $tag . $ct);
+}
+function aegis_secret_decrypt(string $enc): ?string {
+    $raw = base64_decode($enc, true);
+    if (!is_string($raw) || strlen($raw) < 29) return null;
+    $iv = substr($raw, 0, 12); $tag = substr($raw, 12, 16); $ct = substr($raw, 28);
+    $pt = openssl_decrypt($ct, 'aes-256-gcm', aegis_totp_key(), OPENSSL_RAW_DATA, $iv, $tag);
+    return $pt === false ? null : $pt;
+}
+function aegis_base32_encode(string $bin): string {
+    $alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+    $out = ''; $buffer = 0; $bits = 0;
+    foreach (str_split($bin) as $ch) {
+        $buffer = ($buffer << 8) | ord($ch); $bits += 8;
+        while ($bits >= 5) { $bits -= 5; $out .= $alphabet[($buffer >> $bits) & 31]; }
+    }
+    if ($bits > 0) $out .= $alphabet[($buffer << (5 - $bits)) & 31];
+    return $out;
+}
+function aegis_base32_decode(string $s): ?string {
+    $s = strtoupper(preg_replace('/[^A-Z2-7]/', '', $s));
+    $map = array_flip(str_split('ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'));
+    $out = ''; $buffer = 0; $bits = 0;
+    foreach (str_split($s) as $ch) {
+        if (!isset($map[$ch])) return null;
+        $buffer = ($buffer << 5) | $map[$ch]; $bits += 5;
+        if ($bits >= 8) { $bits -= 8; $out .= chr(($buffer >> $bits) & 255); }
+    }
+    return $out;
+}
+function aegis_totp_new_secret(): string { return aegis_base32_encode(random_bytes(20)); }
+function aegis_totp_code(string $secretB32, ?int $ts = null): ?string {
+    $key = aegis_base32_decode($secretB32);
+    if ($key === null || $key === '') return null;
+    $counter = intdiv($ts ?? time(), 30);
+    $bin = pack('N*', 0) . pack('N*', $counter);
+    $hash = hash_hmac('sha1', $bin, $key, true);
+    $offset = ord($hash[19]) & 0x0f;
+    $code = ((ord($hash[$offset]) & 0x7f) << 24) | (ord($hash[$offset + 1]) << 16)
+          | (ord($hash[$offset + 2]) << 8) | ord($hash[$offset + 3]);
+    return str_pad((string) ($code % 1000000), 6, '0', STR_PAD_LEFT);
+}
+/** Returns the matched timestep or null. Window +-1 step for clock drift. */
+function aegis_totp_verify(string $secretB32, string $code, ?int $ts = null): ?int {
+    $code = preg_replace('/\D/', '', $code);
+    if (strlen($code) !== 6) return null;
+    $now = $ts ?? time();
+    foreach ([-30, 0, 30] as $drift) {
+        $expected = aegis_totp_code($secretB32, $now + $drift);
+        if ($expected !== null && hash_equals($expected, $code)) return intdiv($now + $drift, 30);
+    }
+    return null;
+}
+function aegis_recovery_codes_new(int $n = 10): array {
+    $codes = [];
+    for ($i = 0; $i < $n; $i++) {
+        $raw = strtoupper(bin2hex(random_bytes(6))); // 12 hex chars
+        $codes[] = substr($raw, 0, 4) . '-' . substr($raw, 4, 4) . '-' . substr($raw, 8, 4);
+    }
+    return $codes;
+}
+function aegis_totp_store(): array {
+    $s = aegis_read_json('twofactor.json', []);
+    return is_array($s) ? $s : [];
+}
+function aegis_totp_status(int $userId): array {
+    $row = aegis_totp_store()[(string) $userId] ?? null;
+    if (!is_array($row)) return ['enrolled' => false, 'pending' => false];
+    return ['enrolled' => !empty($row['enabled']), 'pending' => !empty($row['pending_secret_enc']),
+            'enrolled_at' => $row['enrolled_at'] ?? null,
+            'recovery_left' => count($row['recovery_hashes'] ?? [])];
+}
+function aegis_totp_enroll_start(int $userId, string $accountLabel): array {
+    $secret = aegis_totp_new_secret();
+    aegis_locked_json('twofactor.json', [], function ($store) use ($userId, $secret) {
+        if (!is_array($store)) $store = [];
+        $row = $store[(string) $userId] ?? [];
+        $row['pending_secret_enc'] = aegis_secret_encrypt($secret);
+        $row['pending_ts'] = time();
+        $store[(string) $userId] = $row;
+        return [$store, true];
+    });
+    aegis_audit('totp.enroll_started', ['user_id' => $userId]);
+    $label = rawurlencode('Skillzversity:' . $accountLabel);
+    return ['secret' => $secret,
+            'otpauth_uri' => 'otpauth://totp/' . $label . '?secret=' . $secret
+                . '&issuer=Skillzversity&algorithm=SHA1&digits=6&period=30'];
+}
+function aegis_totp_enroll_confirm(int $userId, string $code): array {
+    $result = aegis_locked_json('twofactor.json', [], function ($store) use ($userId, $code) {
+        if (!is_array($store)) return [[], ['ok' => false, 'error' => 'no_pending_enrollment']];
+        $row = $store[(string) $userId] ?? null;
+        if (!is_array($row) || empty($row['pending_secret_enc'])) {
+            return [$store, ['ok' => false, 'error' => 'no_pending_enrollment']];
+        }
+        if (time() - (int) ($row['pending_ts'] ?? 0) > 900) {
+            return [$store, ['ok' => false, 'error' => 'enrollment_expired']];
+        }
+        $secret = aegis_secret_decrypt((string) $row['pending_secret_enc']);
+        if ($secret === null || aegis_totp_verify($secret, $code) === null) {
+            return [$store, ['ok' => false, 'error' => 'bad_code']];
+        }
+        $recovery = aegis_recovery_codes_new(10);
+        $row['secret_enc'] = $row['pending_secret_enc'];
+        unset($row['pending_secret_enc'], $row['pending_ts']);
+        $row['enabled'] = true;
+        $row['enrolled_at'] = aegis_iso();
+        $row['recovery_hashes'] = array_map(fn($c) => hash('sha256', strtoupper(str_replace('-', '', $c))), $recovery);
+        $row['last_step'] = intdiv(time(), 30);
+        $store[(string) $userId] = $row;
+        return [$store, ['ok' => true, 'recovery_codes' => $recovery]];
+    });
+    if (!empty($result['ok'])) aegis_audit('totp.enrolled', ['user_id' => $userId]);
+    return is_array($result) ? $result : ['ok' => false, 'error' => 'failed'];
+}
+/**
+ * Verify a login code: TOTP (with replay protection) or a recovery code
+ * (consumed). Returns ['ok'=>bool,'method'=>'totp'|'recovery'|null].
+ */
+function aegis_totp_login_verify(int $userId, string $code): array {
+    $code = trim($code);
+    if ($code === '') return ['ok' => false, 'method' => null, 'error' => 'code_required'];
+    return aegis_locked_json('twofactor.json', [], function ($store) use ($userId, $code) {
+        if (!is_array($store)) return [[], ['ok' => false, 'method' => null]];
+        $row = $store[(string) $userId] ?? null;
+        if (!is_array($row) || empty($row['enabled']) || empty($row['secret_enc'])) {
+            return [$store, ['ok' => false, 'method' => null, 'error' => 'not_enrolled']];
+        }
+        $secret = aegis_secret_decrypt((string) $row['secret_enc']);
+        if ($secret !== null) {
+            $step = aegis_totp_verify($secret, $code);
+            if ($step !== null) {
+                if ($step < (int) ($row['last_step'] ?? 0)
+                    || ($step === (int) ($row['last_step'] ?? 0) && !empty($row['step_used']))) {
+                    return [$store, ['ok' => false, 'method' => null, 'error' => 'code_replayed']];
+                }
+                $row['last_step'] = $step; $row['step_used'] = true;
+                $store[(string) $userId] = $row;
+                return [$store, ['ok' => true, 'method' => 'totp']];
+            }
+        }
+        $hash = hash('sha256', strtoupper(str_replace(['-', ' '], '', $code)));
+        foreach (($row['recovery_hashes'] ?? []) as $i => $h) {
+            if (hash_equals((string) $h, $hash)) {
+                unset($row['recovery_hashes'][$i]);
+                $row['recovery_hashes'] = array_values($row['recovery_hashes']);
+                $store[(string) $userId] = $row;
+                return [$store, ['ok' => true, 'method' => 'recovery',
+                                  'recovery_left' => count($row['recovery_hashes'])]];
+            }
+        }
+        return [$store, ['ok' => false, 'method' => null, 'error' => 'bad_code']];
+    });
+}
+function aegis_totp_disable(int $userId, string $code): array {
+    $v = aegis_totp_login_verify($userId, $code);
+    if (empty($v['ok'])) return ['ok' => false, 'error' => $v['error'] ?? 'bad_code'];
+    aegis_locked_json('twofactor.json', [], function ($store) use ($userId) {
+        if (is_array($store)) unset($store[(string) $userId]);
+        return [$store, true];
+    });
+    aegis_audit('totp.disabled', ['user_id' => $userId]);
+    return ['ok' => true];
+}
+function aegis_totp_reset_user(int $userId, string $by): void {
+    aegis_locked_json('twofactor.json', [], function ($store) use ($userId) {
+        if (is_array($store)) unset($store[(string) $userId]);
+        return [$store, true];
+    });
+    aegis_audit('totp.reset_by_owner', ['user_id' => $userId, 'by' => $by]);
+}
+
+/* ---------------- Malware heuristics (known-good scan companion) ---------------- */
+/**
+ * High-confidence PHP malware shapes. Returns findings with severity:
+ * critical = webshell/backdoor shape, review = suspicious but seen in
+ * legitimate libraries. The scanner excludes Wordfence's own signature
+ * files and Aegis itself, which legitimately contain these strings.
+ */
+function aegis_malware_scan_content(string $content, string $path = ''): array {
+    $c = substr($content, 0, 1048576);
+    $findings = [];
+    $critical = [
+        'eval-decoded-payload' => '/\beval\s*\(\s*(base64_decode|gzinflate|gzuncompress|str_rot13|rawurldecode)\s*\(/i',
+        'assert-superglobal' => '/\bassert\s*\(\s*\$_(get|post|request|cookie)/i',
+        'eval-superglobal' => '/\beval\s*\(\s*\$_(get|post|request|cookie|files)/i',
+        'dynamic-superglobal-call' => '/\$_(get|post|request|cookie)\s*\[[^\]]{1,40}\]\s*\(/i',
+        'shell-superglobal' => '/\b(shell_exec|passthru|system|exec|proc_open|popen)\s*\(\s*\$_(get|post|request|cookie)/i',
+        'include-superglobal' => '/(^|[;{}]|\?>)\s*(include|require)(_once)?\s*\(?\s*\$_(get|post|request|cookie|files)/im',
+        'preg-replace-eval' => '#preg_replace\s*\(\s*[\'"][^\'"]*/e[\'"]#i',
+        'known-webshell-name' => '/\b(c99shell|r57shell|wso\s*shell|filesman|b374k|indoxploit|alfa\s*shell|mini\s*shell)\b/i',
+        'upload-to-php' => '/move_uploaded_file\s*\([^;]{0,200}\.php/i',
+        'write-php-from-request' => '/file_put_contents\s*\([^;]{0,200}\.php[^;]{0,200}\$_(get|post|request)/is',
+        'hidden-eval-blob' => '/\beval\s*\(\s*[\'"][a-z0-9+\/=]{200,}[\'"]\s*\)/i',
+    ];
+    foreach ($critical as $label => $p) {
+        if (preg_match($p, $c)) $findings[] = ['severity' => 'critical', 'pattern' => $label, 'path' => $path];
+    }
+    $review = [
+        'create-function' => '/\bcreate_function\s*\(/i',
+        'base64-long-blob' => '/[\'"][a-z0-9+\/]{500,}={0,2}[\'"]/i',
+        'obfuscated-variable-functions' => '/\$\{\s*[\'"][a-z0-9_]+[\'"]\s*\}\s*\(/i',
+        'crypto-miner-string' => '/(coinhive|cryptonight|stratum\+tcp|xmrig)/i',
+        'hidden-iframe-injection' => '/<iframe[^>]+(width|height)\s*=\s*[\'"]?0/i',
+    ];
+    foreach ($review as $label => $p) {
+        if (preg_match($p, $c)) $findings[] = ['severity' => 'review', 'pattern' => $label, 'path' => $path];
+    }
+    return $findings;
 }

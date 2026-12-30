@@ -81,6 +81,14 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;borde
       <button class="danger" onclick="killSwitch('off')">Off</button>
       <p id="killmsg"></p></div>
     <div class="card" style="margin-top:12px"><h3>Per-rule mode</h3><div id="rules"></div></div>
+    <div class="card" style="margin-top:12px"><h3>Two-factor authentication (your admin account)</h3>
+      <p id="totpstatus">Loading...</p>
+      <button class="act" onclick="totpStart()">Start enrollment</button>
+      <div id="totpenroll"></div>
+      <p><input type="text" id="totpcode" placeholder="6-digit code" inputmode="numeric" autocomplete="one-time-code">
+      <button class="ghost" onclick="totpConfirm()">Confirm enrollment</button>
+      <button class="ghost" onclick="totpDisable()">Disable with code</button></p>
+      <p id="totpmsg"></p></div>
     <div class="card" style="margin-top:12px"><h3>One-tap unblock</h3>
       <p>Clear login locks and IP blocks for an IP, an account, or everything.</p>
       <input type="text" id="unblockwhat" placeholder="IP or account or all" value="all">
@@ -130,6 +138,23 @@ async function load(tab) {
       ['Wordfence config', p.wordfence_config_raw || '?'],
       ['CSF deny readable', p.csf_deny_readable ? ('yes, ' + p.csf_deny_count) : 'no, root-only (gap noted)'],
       ['Mail queue', p.mail_queue ?? 'unknown'],
+      ['Known-good scan', status.known_good_scan
+        ? ('core ' + (status.known_good_scan.core && status.known_good_scan.core.unverified ? 'UNVERIFIED'
+            : ((status.known_good_scan.core.modified||[]).length + ' modified, '
+               + (status.known_good_scan.core.extra_php||[]).length + ' extra PHP'))
+           + '; plugins ' + status.known_good_scan.plugins.filter(x=>x.status==='verified').length + ' verified, '
+           + status.known_good_scan.plugins.filter(x=>x.status==='mismatch').length + ' mismatch, '
+           + status.known_good_scan.plugins.filter(x=>x.status==='custom_or_not_on_wordpress_org').length + ' custom-baseline'
+           + '; malware critical ' + status.known_good_scan.malware.critical.length
+           + ' in ' + status.known_good_scan.malware.files_scanned + ' files; checked '
+           + status.known_good_scan.checked)
+        : 'not run yet'],
+      ['Critical email alerts', status.alerts
+        ? ((status.alerts.email_enabled ? 'on' : 'off') + ', '
+           + (status.alerts.dry_run ? 'DRY-RUN (queues only)' : 'live')
+           + ', recipient ' + (status.alerts.recipient_set ? 'set' : 'NOT SET')) : '?'],
+      ['Admins with 2FA', status.two_factor ? (status.two_factor.enrolled_user_ids.length
+           + ' enrolled; enforcement ' + (status.two_factor.enforce_admins ? 'on' : 'off (opt-in)')) : '?'],
     ].map(r => `<tr><th>${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join('') + '</table>';
     $('rules').innerHTML = Object.entries(status.rules).map(([rule, mode]) =>
       `<p><strong>${esc(rule)}</strong>
@@ -200,6 +225,32 @@ async function unblock() {
   const r = await api('unblock', {what: $('unblockwhat').value || 'all'});
   $('unblockmsg').textContent = 'Removed ' + r.removed + ' lock/block entries.';
 }
+async function totpLoad() {
+  const r = await api('totp_status');
+  if (!r.totp) return;
+  $('totpstatus').textContent = r.totp.enrolled
+    ? 'Enrolled since ' + r.totp.enrolled_at + '. Recovery codes left: ' + r.totp.recovery_left + '.'
+    : 'Not enrolled yet. Enrollment is opt-in until Chris turns on enforcement for all admins.';
+}
+async function totpStart() {
+  const r = await api('totp_enroll_start', {});
+  $('totpenroll').innerHTML = r.secret
+    ? '<p>Add this secret to your authenticator app (manual entry, issuer Skillzversity), '
+      + 'then enter the 6-digit code below within 15 minutes.</p><pre>' + esc(r.secret)
+      + '\n' + esc(r.otpauth_uri) + '</pre>' : '<p>Could not start enrollment.</p>';
+}
+async function totpConfirm() {
+  const r = await api('totp_enroll_confirm', {code: $('totpcode').value});
+  $('totpmsg').textContent = r.ok
+    ? 'Enrolled. Save these recovery codes now, they are shown once: ' + r.recovery_codes.join('  ')
+    : 'Not enrolled: ' + (r.error || 'bad code');
+  totpLoad();
+}
+async function totpDisable() {
+  const r = await api('totp_disable', {code: $('totpcode').value});
+  $('totpmsg').textContent = r.ok ? 'Two-factor disabled for your account.' : 'Not disabled: ' + (r.error || 'bad code');
+  totpLoad();
+}
 const history = [];
 async function sendChat() {
   const input = $('chatin'); const msg = input.value.trim(); if (!msg) return;
@@ -215,5 +266,5 @@ async function sendChat() {
 }
 $('chatsend').onclick = sendChat;
 $('chatin').addEventListener('keydown', e => { if (e.key === 'Enter') sendChat(); });
-load('overview');
+load('overview'); totpLoad();
 </script></body></html>

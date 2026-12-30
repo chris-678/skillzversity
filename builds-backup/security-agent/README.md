@@ -96,3 +96,55 @@ Unauthenticated or non-admin: 403 `login_required`. Bad nonce: 403 `bad_nonce`.
 
 Not deleted in this build. See IMPLEMENTATION-REPORT-2026-12-29.md for the
 replacement matrix, proven/gap per protection, and the export plan.
+
+## Version 1.1.0 (2026-12-29 proof-gap closure)
+
+- WAF expanded: curated signature set with normalization (repeated decoding,
+  HTML entities, SQL comment splicing, MySQL conditional comments, JSON and
+  magic-quote unescaping) across SQLi, XSS, traversal/LFI, RCE, XXE, PHP
+  object deserialization and WordPress exploit shapes, plus virtual patching
+  on request shape: sensitive files (.env, .git, wp-config, SQL/log/backup
+  downloads), PHP in uploads, author and REST user enumeration,
+  unauthenticated REST writes to users/settings/plugins/themes, plugin/theme
+  file editors, XML-RPC multicall/pingback/brute-force methods. Webhook
+  allowlist narrowed: only wc-api payment webhooks, WooPayments webhook,
+  WooCommerce Store API guest checkout, social-login callback and the
+  standalone agent apps bypass payload blocking; wc/v3 REST no longer does.
+- Known-good scan (collector full hourly, or `collector.php scan`): WordPress
+  core checksums from api.wordpress.org, plugin checksums from
+  downloads.wordpress.org/plugin-checksums where available, custom code via
+  the integrity baseline (now 445 files: all sv-* plugins, LMS, theme,
+  mu-plugins, standalone apps), PHP malware heuristics over executable code.
+  Unverifiable items are labelled, never assumed clean. First live run:
+  core 7.2, 3,541 files checked, 0 modified/missing/extra PHP; 6 plugins
+  verified (WooCommerce, Stripe, WooPayments, Paystack, Divisero,
+  Wordfence), 16 custom-baseline, akismet/wpforms-lite leftovers labelled
+  no-main-file; 8,907 PHP files heuristic-scanned, 0 critical after tuning.
+- Critical email alerts: critical incidents only, server mail from
+  postmaster@skillzversity.com to the admin address in live config outside
+  the webroot, relevance-gated (dedupe, per-kind cooldown, daily cap,
+  spam-score check, plain text, one dashboard link), every attempt queued in
+  alert-queue.json and audited. Proven dry-run plus one delivery to the
+  postmaster mailbox, then switched live. No test mail was sent to Chris.
+- Two-factor authentication: TOTP (RFC 6238) enrollment in the dashboard
+  Rules tab for each admin, secret AES-256-GCM encrypted outside the webroot,
+  recovery codes hashed and single-use, replay protection, login challenge
+  on the hidden login, WooCommerce and theme login forms. Opt-in until Chris
+  enables enforcement; nobody is enrolled yet, enrollment is each admin tap.
+  Google social login and application passwords do not pass through the TOTP
+  challenge and remain separate gaps to decide on.
+- Live simulations passed 2026-12-29 (see implementation report): payload
+  blocks with X-Aegis headers and audit, virtual patch probes, script upload
+  block, spam registration rejected and mid-score quarantined then deleted
+  via approval, login throttle lock/unblock, kill-switch paused/off/active
+  rehearsal, non-admin and bad-nonce 403, grounded admin chat, webhook and
+  career-tool allowlists, Eden/Amara/Store/Mail gating, homepage/courses/
+  dashboard/register/cart/checkout/store-API verification. Synthetic accounts
+  were deleted and QA incidents closed. Live QA found and fixed a real bug:
+  the login-lock check ran before core password auth and was overwritten by
+  a correct password; it now runs after password and email verification,
+  before 2FA.
+- API additions: POST totp_status, totp_enroll_start, totp_enroll_confirm,
+  totp_disable, totp_reset_user (owner only), alert_test (dry-run default,
+  send_to_postmaster option), close_incident; GET scan_report. Status now
+  includes known_good_scan, alerts and two_factor summaries.
