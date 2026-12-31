@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources><style name="Theme.Vera" parent="android:Theme.Material.NoActionBar">
+<item name="android:windowBackground">#071D49</item><item name="android:statusBarColor">#071D49</item>
+</style></resources>
