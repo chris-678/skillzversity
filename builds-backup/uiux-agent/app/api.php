@@ -11,7 +11,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
 switch($action){
  case 'nonce': echo json_encode(['ok'=>true,'nonce'=>wp_create_nonce('sv_vera')]); break;
  case 'status': $s=sv_vera_load();
-   echo json_encode(['ok'=>true,'agent'=>'Vera','role'=>'UI/UX Vetting Agent','renameable'=>true,
+   echo json_encode(['ok'=>true,'agent'=>'Iris','role'=>'UI/UX Vetting Agent','renameable'=>false,
      'gate'=>$s['gate'],'builds'=>array_values($s['builds']),'approvals'=>$s['approvals'],
      'checklist'=>['phone+desktop screenshots','dark where relevant','share preview','image count/repetition',
        'industry fit','navy/blue/orange','spacing','contrast','clipped headers','duplicate copy',
@@ -22,7 +22,7 @@ switch($action){
      'industry'=>sanitize_key($in['industry']??'general'),'person_led'=>!empty($in['person_led']),
      'gate_status'=>'pending_vet','registered_at'=>gmdate('c')];
    sv_vera_save($s); echo json_encode(['ok'=>true,'build'=>$s['builds'][$id],
-     'gate'=>'Build registered. It must pass Vera vetting before live.']); break;
+     'gate'=>'Build registered. It must pass Iris vetting before live.']); break;
  case 'vet': $s=sv_vera_load(); $id=sanitize_key($in['id']??'');
    $url=$in['url']??($s['builds'][$id]['url']??'');
    $r=sv_vera_vet($url,sanitize_key($in['industry']??($s['builds'][$id]['industry']??'general')),

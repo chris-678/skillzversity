@@ -1,4 +1,4 @@
-# Vera job description
+# Iris job description
 Vet every Skillzversity build for design and user experience before live.
 Phone first, person leads, real human images never cartoon, one children picture
 enough on care pages, navy/blue/orange, industry-tailored structure, person-led

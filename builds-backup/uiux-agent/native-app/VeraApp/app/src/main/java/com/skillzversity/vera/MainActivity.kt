@@ -40,7 +40,7 @@ class UpdateReceiver : BroadcastReceiver(){
   val info=JSONObject(String(conn.inputStream.readBytes()))
   if(info.optLong("version_code",-1)<=1L)return@thread
   val version=info.optString("latest_version")
-  val dir=File(context.cacheDir,"apks").apply{mkdirs()};val out=File(dir,"vera-v$version.apk")
+  val dir=File(context.cacheDir,"apks").apply{mkdirs()};val out=File(dir,"iris-v$version.apk")
   val dl=URL("https://skillzversity.com/store/download.php?app=vera&version=$version").openConnection() as HttpURLConnection
   dl.instanceFollowRedirects=false;dl.setRequestProperty("Cookie",cookie);dl.setRequestProperty("X-SV-Internal-Check","1")
   if(dl.responseCode!=200)return@thread
@@ -54,7 +54,7 @@ class UpdateReceiver : BroadcastReceiver(){
    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
   nm.notify(61,Notification.Builder(context,"sv_updates").setSmallIcon(android.R.drawable.stat_sys_download_done)
-   .setContentTitle("Vera update ready v$version").setContentText("Downloaded and verified. Tap, then one tap to install.")
+   .setContentTitle("Iris update ready v$version").setContentText("Downloaded and verified. Tap, then one tap to install.")
    .setContentIntent(open).setAutoCancel(true).build())
  }catch(e:Exception){}finally{pending.finish()}}}}
 
@@ -66,7 +66,7 @@ fun scheduleUpdateChecks(context:Context){try{
   SystemClock.elapsedRealtime()+6*3600*1000L,6*3600*1000L,pi)}catch(e:Exception){}}
 
 class MainActivity:Activity(){
- companion object{const val BASE="https://skillzversity.com";const val VERSION_NAME="1.0.0";const val VERSION_CODE=1L
+ companion object{const val BASE="https://skillzversity.com";const val VERSION_NAME="1.0.1";const val VERSION_CODE=2L
   val NAVY=Color.parseColor("#071D49");val CARD=Color.parseColor("#0D2A63");val BLUE=Color.parseColor("#2E7CF6")
   val ORANGE=Color.parseColor("#F97316");val TEXT=Color.parseColor("#F2F6FC");val MUTED=Color.parseColor("#B9CBE8")}
  private val ui=Handler(Looper.getMainLooper());private lateinit var body:LinearLayout
@@ -87,7 +87,7 @@ class MainActivity:Activity(){
  private fun input(h:String)=EditText(this).apply{hint=h;setTextColor(TEXT);setHintTextColor(MUTED)}
  private fun build(){val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setBackgroundColor(NAVY)}
   val head=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(20),dp(26),dp(20),dp(14))}
-  head.addView(tv("Vera",30f,TEXT,true));head.addView(tv("UI/UX Vetting Agent. Every build vetted before live.",14f,MUTED))
+  head.addView(tv("Iris",30f,TEXT,true));head.addView(tv("UI/UX Vetting Agent. Every build vetted before live.",14f,MUTED))
   root.addView(head)
   val scroll=ScrollView(this);body=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(16),0,dp(16),dp(16))}
   scroll.addView(body);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
@@ -104,12 +104,12 @@ class MainActivity:Activity(){
    c.addView(id);c.addView(url);c.addView(ind)
    c.addView(btn("Register and vet"){vet(id.text.toString(),url.text.toString(),ind.text.toString(),out)})
    c.addView(out);body.addView(c)}
-  "Chat"->{val c=card();c.addView(tv("Talk to Vera",20f,TEXT,true))
-   for((who,text) in chatLog)c.addView(tv("$who: $text",14f,if(who=="Vera")TEXT else MUTED))
+  "Chat"->{val c=card();c.addView(tv("Talk to Iris",20f,TEXT,true))
+   for((who,text) in chatLog)c.addView(tv("$who: $text",14f,if(who=="Iris")TEXT else MUTED))
    val msg=input("Ask about a design or defect");c.addView(msg)
-   c.addView(btn("Ask Vera"){chat(msg.text.toString())});body.addView(c)}
+   c.addView(btn("Ask Iris"){chat(msg.text.toString())});body.addView(c)}
   else->{val c=card();c.addView(tv("More",20f,TEXT,true))
-   c.addView(tv("Vera v$VERSION_NAME. Google sign-in only. Automatic updates on by default, check on launch and about every 6 hours, SHA256 verified, one tap to install. Approval-first: Vera never changes production, spends or sends without Chris approval. Chris can rename her.",14f,MUTED))
+   c.addView(tv("Iris v$VERSION_NAME. Google sign-in only. Automatic updates on by default, check on launch and about every 6 hours, SHA256 verified, one tap to install. Approval-first: Iris never changes production, spends or sends without Chris approval. ",14f,MUTED))
    val ready=prefs().getString("update_ready_version","")?:""
    if(ready.isNotEmpty())c.addView(btn("Install update v$ready"){install(ready)})
    c.addView(btn("Check for update"){checkUpdate()})
@@ -122,7 +122,7 @@ class MainActivity:Activity(){
    Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
   startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(
    "$BASE/uiux/google-app-login.php?action=start&state=$state&challenge=$challenge")))}
- private fun handleAuth(i:Intent?){val d=i?.data?:return;if(d.scheme!="vera")return
+ private fun handleAuth(i:Intent?){val d=i?.data?:return;if(d.scheme!="vera"&&d.scheme!="iris")return
   val code=d.getQueryParameter("code")?:"";val state=d.getQueryParameter("state")?:""
   if(state!=prefs().getString("state","")){toast("Sign-in state mismatch.");return}
   thread{try{val bodyJson=JSONObject().put("code",code).put("verifier",prefs().getString("verifier",""))
@@ -158,7 +158,7 @@ class MainActivity:Activity(){
    ui.post{show()};checkUpdate()
   }catch(e:Exception){statusText="Gate load failed: ${e.message}";ui.post{show()}}}}
  private fun vet(id:String,url:String,industry:String,out:TextView){
-  out.text="Vera is screenshotting phone, desktop and dark...";thread{try{
+  out.text="Iris is screenshotting phone, desktop and dark...";thread{try{
    api("register",JSONObject().put("id",id).put("name",id).put("url",url)
     .put("industry",if(industry.isBlank())"general" else industry))
    val r=api("vet",JSONObject().put("id",id))
@@ -170,8 +170,8 @@ class MainActivity:Activity(){
   }catch(e:Exception){ui.post{out.text="Vet failed: ${e.message}"}}}}
  private fun chat(message:String){if(message.isBlank())return;chatLog.add("Chris" to message);show()
   thread{try{val r=api("chat",JSONObject().put("message",message))
-   chatLog.add("Vera" to r.optString("reply",r.toString()));ui.post{show()}
-  }catch(e:Exception){chatLog.add("Vera" to "Brain unavailable: ${e.message}");ui.post{show()}}}}
+   chatLog.add("Iris" to r.optString("reply",r.toString()));ui.post{show()}
+  }catch(e:Exception){chatLog.add("Iris" to "Brain unavailable: ${e.message}");ui.post{show()}}}}
  private fun checkUpdate(){thread{try{
    val conn=URL("$BASE/store/api.php?action=latest&app=vera&sv_internal=1").openConnection() as HttpURLConnection
    conn.instanceFollowRedirects=false;conn.setRequestProperty("Cookie",cookie())
@@ -180,7 +180,7 @@ class MainActivity:Activity(){
    val info=JSONObject(String(conn.inputStream.readBytes()))
    if(info.optLong("version_code",-1)<=VERSION_CODE)return@thread
    val version=info.optString("latest_version")
-   val dir=File(cacheDir,"apks").apply{mkdirs()};val out=File(dir,"vera-v$version.apk")
+   val dir=File(cacheDir,"apks").apply{mkdirs()};val out=File(dir,"iris-v$version.apk")
    val dl=URL("$BASE/store/download.php?app=vera&version=$version").openConnection() as HttpURLConnection
    dl.instanceFollowRedirects=false;dl.setRequestProperty("Cookie",cookie());dl.setRequestProperty("X-SV-Internal-Check","1")
    if(dl.responseCode!=200)return@thread
@@ -188,12 +188,12 @@ class MainActivity:Activity(){
    val sha=MessageDigest.getInstance("SHA-256").digest(out.readBytes()).joinToString(""){"%02x".format(it)}
    if(info.optString("sha256").isNotEmpty()&&sha!=info.optString("sha256")){out.delete();return@thread}
    prefs().edit().putString("update_ready_version",version).apply()
-   ui.post{toast("Vera update v$version downloaded and verified. Install from More.")}
+   ui.post{toast("Iris update v$version downloaded and verified. Install from More.")}
   }catch(e:Exception){}}}
- private fun install(version:String){val f=File(cacheDir,"apks/vera-v$version.apk")
+ private fun install(version:String){val f=File(cacheDir,"apks/iris-v$version.apk")
   if(!f.exists()){toast("Update file not found. Open the Store.");return}
   if(Build.VERSION.SDK_INT>=26&&!packageManager.canRequestPackageInstalls()){
-   toast("Allow installs from Vera once, then tap Install again.")
+   toast("Allow installs from Iris once, then tap Install again.")
    startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:$packageName")));return}
   val uri=Uri.parse("content://com.skillzversity.vera.apkprovider/${f.name}")
   startActivity(Intent(Intent.ACTION_VIEW).apply{setDataAndType(uri,"application/vnd.android.package-archive")

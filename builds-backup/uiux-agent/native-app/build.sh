@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Vera build, proven SDK-tools route (Gradle daemon handshake hangs in
+# Iris build, proven SDK-tools route (Gradle daemon handshake hangs in
 # this VM, same as Aegis and Amara): aapt2, kotlinc embeddable, d8,
 # zipalign, apksigner. Toolchain is reused from the Amara native app.
-# Signing password is read from Vera_KS_PASS, never stored in this repo.
+# Signing password is read from IRIS_KS_PASS, never stored in this repo.
 set -euo pipefail
 cd "$(dirname "$0")"
-: "${Vera_KS_PASS:?Set Vera_KS_PASS to the vera-debug.keystore password}"
+: "${IRIS_KS_PASS:?Set IRIS_KS_PASS to the signing keystore password}"
 VERSION="${1:-1.0.0}"
 TC="$HOME/workspace/sales-agent/native-app/toolchain"
 JAVA="$TC/jdk/bin/java"
@@ -34,14 +34,14 @@ rm -rf "$OUT" && mkdir -p "$OUT/gen" "$OUT/classes"
 "$BT/d8" --lib "$ANDROID_JAR" --min-api 26 --output "$OUT" \
   $(find "$OUT/classes" -name '*.class') "$KOTLIN_STDLIB"
 
-# 4. Add dex, align, sign with the dedicated Vera keystore
+# 4. Add dex, align, sign with the dedicated Iris keystore
 cd "$OUT" && zip -q unsigned.apk classes.dex && cd ..
 "$BT/zipalign" -f -p 4 "$OUT/unsigned.apk" "$OUT/aligned.apk"
-"$BT/apksigner" sign --ks vera-debug.keystore \
-  --ks-pass "pass:$Vera_KS_PASS" --key-pass "pass:$Vera_KS_PASS" \
+"$BT/apksigner" sign --ks iris-debug.keystore \
+  --ks-pass "pass:$IRIS_KS_PASS" --key-pass "pass:$IRIS_KS_PASS" \
   --ks-key-alias androiddebugkey \
-  --out "Vera-v$VERSION.apk" "$OUT/aligned.apk"
-"$BT/apksigner" verify --verbose "Vera-v$VERSION.apk"
-"$BT/aapt" dump badging "Vera-v$VERSION.apk" | head -5
-ls -l "Vera-v$VERSION.apk"
-sha256sum "Vera-v$VERSION.apk"
+  --out "Iris-v$VERSION.apk" "$OUT/aligned.apk"
+"$BT/apksigner" verify --verbose "Iris-v$VERSION.apk"
+"$BT/aapt" dump badging "Iris-v$VERSION.apk" | head -5
+ls -l "Iris-v$VERSION.apk"
+sha256sum "Iris-v$VERSION.apk"

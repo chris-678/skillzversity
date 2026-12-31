@@ -1,5 +1,5 @@
 <?php
-// Vera UIUX native app Google sign-in (Chris order 2026-12-28).
+// Iris UIUX native app Google sign-in (Chris order 2026-12-28).
 // Primary: Credential Manager ID token POST action=token, verified RS256
 // against Google certs, audience = existing Skillzversity web OAuth client,
 // issuer checked, email_verified required, allowlist izuchrisa@gmail.com

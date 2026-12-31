@@ -1,5 +1,5 @@
 <?php
-// Vera, Skillzversity UI/UX Vetting Agent core. State outside webroot.
+// Iris, Skillzversity UI/UX Vetting Agent core. State outside webroot.
 define('SV_VERA_DIR', '/home/elajremo/uiux-agent');
 function sv_vera_state_file(){ return SV_VERA_DIR.'/registry.json'; }
 function sv_vera_load(){ $f=sv_vera_state_file(); $d=file_exists($f)?json_decode(file_get_contents($f),true):null;
@@ -12,7 +12,7 @@ function sv_vera_allowed_url($u){ $h=strtolower((string)parse_url($u,PHP_URL_HOS
 function sv_vera_fetch($url){ $sep=strpos($url,'?')===false?'?':'&';
   $ch=curl_init($url.$sep.'sv_internal=1');
   curl_setopt_array($ch,[CURLOPT_RETURNTRANSFER=>1,CURLOPT_FOLLOWLOCATION=>1,CURLOPT_TIMEOUT=>30,
-    CURLOPT_HTTPHEADER=>['X-SV-Internal-Check: 1','User-Agent: Vera-UIUX-Vetting/1.0']]);
+    CURLOPT_HTTPHEADER=>['X-SV-Internal-Check: 1','User-Agent: Iris-UIUX-Vetting/1.0']]);
   $body=curl_exec($ch); $code=curl_getinfo($ch,CURLINFO_RESPONSE_CODE); curl_close($ch);
   return [$code,(string)$body]; }
 function sv_vera_shot($url,$w,$h,$name,$dark=false){
@@ -79,13 +79,13 @@ function sv_vera_vet($url,$industry='general',$personLed=false){
     'verdict'=>count($blocking)?'FAIL - do not ship':'PASS WITH NOTES',
     'gate'=>count($blocking)?'blocked':'cleared','checks'=>$checks,'screenshots'=>$shots,
     'vetted_at'=>gmdate('c'),'approval_first'=>true,
-    'note'=>'Vera reports and proposes fixes only. No production change, spend or send without Chris approval.'];
+    'note'=>'Iris reports and proposes fixes only. No production change, spend or send without Chris approval.'];
 }
 function sv_vera_brain($msg,$history=[]){
   $keyfile='/home/elajremo/sales-agent/.gemini_key';
   if(!file_exists($keyfile)) return ['error'=>'no_brain'];
   $key=trim(file_get_contents($keyfile));
-  $sys='You are Vera, Skillzversity UI/UX Vetting Agent, created for Chris. '
+  $sys='You are Iris, Skillzversity UI/UX Vetting Agent, created for Chris. '
     .'Specialty: design and user experience vetting of every Skillzversity build. '
     .'Rules you enforce: phone first, person leads, real human images never cartoon, one children picture enough on care pages, '
     .'Skillzversity navy blue orange, industry-tailored structure, share preview person one side image other, '
