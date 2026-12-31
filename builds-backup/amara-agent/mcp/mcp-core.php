@@ -25,7 +25,7 @@ function sv_mcp_tools(){
     ['name'=>'get_courses','description'=>'List published Skillzversity courses with USD prices and URLs. Read-only.','inputSchema'=>$ro],
     ['name'=>'get_student_counts','description'=>'Registered users, students, enrolments by status (active/paused/completed), subscribers. Read-only, aggregate only.','inputSchema'=>$ro],
     ['name'=>'get_orders','description'=>'WooCommerce orders summary by status/currency, recent orders count and revenue. Read-only. Legacy completed total is labelled, not claimed as paid revenue.','inputSchema'=>['type'=>'object','properties'=>['days'=>['type'=>'integer','description'=>'Lookback days for recent orders, default 30']]]],
-    ['name'=>'get_traffic','description'=>'Full Traffic aggregate pageviews/visitors today and last 7 days, Chris/internal views excluded, bots separate. Read-only.','inputSchema'=>$ro],
+    ['name'=>'get_traffic','description'=>'Full Traffic aggregate pageviews/visitors today and last 7 days, Chris/Muse views excluded, bots separate. Read-only.','inputSchema'=>$ro],
     ['name'=>'get_tool_usage','description'=>'Career Tools usage from Full Traffic tool dimension, last 7 days and all recorded. Read-only.','inputSchema'=>$ro],
     ['name'=>'search_lessons','description'=>'Search published lesson titles. Read-only.','inputSchema'=>['type'=>'object','properties'=>['query'=>['type'=>'string']],'required'=>['query']]],
     // v2 approval-first: creates pending approval only, never executes.
@@ -37,6 +37,9 @@ function sv_mcp_tools(){
     ['name'=>'get_pipeline_analysis','description'=>'Elite funnel/pipeline analysis from aggregate counts only: conversion ratios, segment scores, bottlenecks, next experiments. No personal data, no invented leads. Read-only.','inputSchema'=>$ro],
     ['name'=>'get_market_watchlist','description'=>'Market research watchlist: competitor categories, pricing topics, communities, public sources and research queries. Verify live before quoting any competitor price. Read-only.','inputSchema'=>$ro],
     ['name'=>'fetch_public_source','description'=>'Fetch and summarise-ready extract of ONE public source URL from an allowlist of reputable domains (sales/startup/competitor/community). HTTPS only, no login, no scraping behind auth, cite the URL. Read-only.','inputSchema'=>['type'=>'object','properties'=>['url'=>['type'=>'string']],'required'=>['url']]],
+    ['name'=>'register_build_for_uiux_vetting','description'=>'BUILD GATE: register every build with Vera UI/UX agent before live. Creates pending_vet registry entry only, changes nothing live.','inputSchema'=>['type'=>'object','properties'=>['id'=>['type'=>'string'],'name'=>['type'=>'string'],'url'=>['type'=>'string'],'industry'=>['type'=>'string'],'person_led'=>['type'=>'boolean']],'required'=>['id','url']]],
+    ['name'=>'vet_build_uiux','description'=>'BUILD GATE: Vera screenshots phone/desktop/dark and vets share preview, images, industry fit, brand, duplicate copy, accessibility, primary action. Returns verdict/score/defects. Approval-first fixes, never changes production.','inputSchema'=>['type'=>'object','properties'=>['id'=>['type'=>'string'],'url'=>['type'=>'string'],'industry'=>['type'=>'string'],'person_led'=>['type'=>'boolean']]]],
+    ['name'=>'get_uiux_gate','description'=>'Read Vera build gate registry: every build, gate status, last verdict. Read-only.','inputSchema'=>$ro],
     ['name'=>'propose_experiment','description'=>'ELITE APPROVAL-FIRST: queue a sales/pricing/offer experiment proposal for Chris approval. Does NOT run, send, post or spend.','inputSchema'=>['type'=>'object','properties'=>['title'=>['type'=>'string'],'hypothesis'=>['type'=>'string'],'segment'=>['type'=>'string'],'offer'=>['type'=>'string'],'metric'=>['type'=>'string'],'effort'=>['type'=>'string']],'required'=>['title','hypothesis','metric']]],
   ];
 }
@@ -69,7 +72,7 @@ function sv_mcp_call($agent,$name,$args){
       // Pure read: no log parsing, no transient, no DB write in MCP.
       $tz=new DateTimeZone('America/Toronto'); $now=new DateTimeImmutable('now',$tz);
       $today=$now->format('Y-m-d'); $d7=$now->modify('-6 days')->format('Y-m-d');
-      $res=['label'=>'Aggregate only, cookies or no cookies, Chris/internal views excluded, bots separate','timezone'=>'America/Toronto','updated'=>$now->format('Y-m-d H:i:s'),
+      $res=['label'=>'Aggregate only, cookies or no cookies, Chris/Muse views excluded, bots separate','timezone'=>'America/Toronto','updated'=>$now->format('Y-m-d H:i:s'),
         'today'=>SV_Full_Traffic::totals($today,$today),'last7d'=>SV_Full_Traffic::totals($d7,$today),'windows'=>['today'=>$today,'last7d'=>"$d7 to $today"]]; break; }
     case 'get_tool_usage':{
       $tz=new DateTimeZone('America/Toronto'); $now=new DateTimeImmutable('now',$tz);
@@ -85,7 +88,7 @@ function sv_mcp_call($agent,$name,$args){
     case 'get_privileges':{
       $res=['agent'=>'Amara','level'=>'Elite Sales and Market Research (maximum internal privileges within Chris guardrails, 2026-12-28)',
         'privileges'=>['Full Skillzversity MCP tool menu','Live aggregate traffic/orders/students/courses/tool usage','Pipeline and funnel analysis with aggregate segment scoring','Market research: competitor/course/pricing watchlist and allowlisted public-source reading with citations','Community listening watchlist and value-first draft generation','Elite sales brain: discovery, objection handling, offer and pricing experiment proposals','Proactive study curriculum, memory, morning brief and noticed feed','Draft email / coupon / enrolment / experiment proposals queued approval-first'],
-        'hard_limits'=>['Nothing external sends, posts or spends without Chris exact approval','Posting ceased until Chris resumes; no Telegram group posting','No social login impersonation, no the supervising assistant account access, no credentials or passwords','No invented leads, prices, results, testimonials or personal data; aggregate only','Main Skillzversity site isolation: read-only analysis, writes only via approval queue','Paused students held to Dec 29 trust gate decision']]; break; }
+        'hard_limits'=>['Nothing external sends, posts or spends without Chris exact approval','Posting ceased until Chris resumes; no Telegram group posting','No social login impersonation, no Muse account access, no credentials or passwords','No invented leads, prices, results, testimonials or personal data; aggregate only','Main Skillzversity site isolation: read-only analysis, writes only via approval queue','Paused students held to Dec 29 trust gate decision']]; break; }
     case 'get_pipeline_analysis':{
       $users=(int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->users}");
       $students=(int)$wpdb->get_var("SELECT COUNT(DISTINCT user_id) FROM {$wpdb->prefix}sv_enrollments");
@@ -98,7 +101,7 @@ function sv_mcp_call($agent,$name,$args){
         $traffic=['today'=>SV_Full_Traffic::totals($today,$today),'last7d'=>SV_Full_Traffic::totals($d7,$today)];
         $tools=array_map(fn($r)=>['tool'=>$r['dim_key'],'human_pageviews_7d'=>(int)$r['hpv']],SV_Full_Traffic::top_dim('tool',$d7,$today,10)); }
       $pct=fn($a,$b)=>$b>0?round(100*$a/$b,2):null;
-      $res=['label'=>'Aggregate only. No personal data. No invented leads. Chris/internal traffic excluded, bots separate.',
+      $res=['label'=>'Aggregate only. No personal data. No invented leads. Chris/Muse traffic excluded, bots separate.',
         'funnel'=>['registered_users'=>$users,'students_with_enrolments'=>$students,'total_enrolments'=>$enr,'subscribers'=>$subs,'orders_last_30d'=>$recentOrders,
           'registered_to_student_pct'=>$pct($students,$users),'enrolments_per_student'=>$students?round($enr/$students,2):null,
           'paused_share_pct'=>$pct($by['paused']['enrolments']??0,$enr),'active_share_pct'=>$pct($by['active']['enrolments']??0,$enr)],
@@ -138,6 +141,21 @@ function sv_mcp_call($agent,$name,$args){
       $txt=trim(preg_replace('/\s+/',' ',html_entity_decode(strip_tags($txt),ENT_QUOTES)));
       $res=['url'=>$final,'http_code'=>$code,'title'=>$title,'extract'=>substr($txt,0,6000),'chars'=>strlen($txt),'citation_required'=>true,
         'note'=>'Public source extract, summaries only, cite this URL, never copy long copyrighted text into outbound copy.']; break; }
+    case 'register_build_for_uiux_vetting': case 'vet_build_uiux': case 'get_uiux_gate':{
+      require_once '/home/elajremo/uiux-agent/lib/uiux-lib.php'; $st=sv_vera_load();
+      if($name==='get_uiux_gate'){ $res=['gate'=>$st['gate'],'builds'=>array_values($st['builds'])]; break; }
+      $id=sanitize_key($args['id']??'');
+      if($name==='register_build_for_uiux_vetting'){
+        $st['builds'][$id]=['id'=>$id,'name'=>sanitize_text_field($args['name']??$id),'url'=>esc_url_raw($args['url']??''),
+          'industry'=>sanitize_key($args['industry']??'general'),'person_led'=>!empty($args['person_led']),
+          'gate_status'=>'pending_vet','registered_at'=>gmdate('c')];
+        sv_vera_save($st); $res=['ok'=>true,'build'=>$st['builds'][$id],'gate'=>'Must pass Vera vetting before live.']; break; }
+      $url=$args['url']??($st['builds'][$id]['url']??'');
+      $res=sv_vera_vet($url,sanitize_key($args['industry']??($st['builds'][$id]['industry']??'general')),
+        !empty($args['person_led'])||!empty($st['builds'][$id]['person_led']));
+      if($id&&isset($st['builds'][$id])){ $st['builds'][$id]['last_vet']=$res;
+        $st['builds'][$id]['gate_status']=$res['gate']??'blocked'; sv_vera_save($st); }
+      break; }
     case 'propose_experiment': case 'draft_email': case 'create_coupon': case 'enrol_student':{
       // V2: pending approval only. NEVER execute here.
       $item=['id'=>bin2hex(random_bytes(6)),'tool'=>$name,'agent'=>$agent,'args'=>$args,'status'=>'pending','created'=>gmdate('c'),
