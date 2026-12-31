@@ -26,7 +26,7 @@ code/
       sv-social-auth/        Google/Facebook social login
     themes/
       skillzversity-theme/   Custom theme incl. WooCommerce email templates (text files; images excluded — see EXCLUDED-BINARIES.md)
-    mu-plugins/              Must-use plugins (forced password reset, legacy redirects, multicurrency, links hub, cookie consent, internal-view exclusion, full-traffic totals, admin dashboard tidy, Eden mentor dashboard card)
+    mu-plugins/              Must-use plugins (forced password reset, legacy redirects, multicurrency, links hub, cookie consent, internal-view exclusion, full-traffic totals, admin dashboard tidy, Eden mentor dashboard card, Aegis security)
     advanced-cache.php       Custom anonymous page cache (currency-aware)
     object-cache.php         Custom Memcached object-cache drop-in
   server-scripts/            Direct-mail warmup + reporting scripts (from /root/bin)

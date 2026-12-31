@@ -116,8 +116,10 @@ final class Plugin {
     }
 
     public static function storage_dir(): string {
-        $up = wp_upload_dir();
-        return trailingslashit($up['basedir']) . 'sv-backups/';
+        // Outside the webroot (Aegis, Chris approved 2026-12-30): backups in
+        // uploads are one server misconfiguration away from download.
+        $default = dirname(rtrim(ABSPATH, '/')) . '/private-backups/sv-backups/';
+        return trailingslashit((string) apply_filters('sv_backup_storage_dir', $default));
     }
 
     public static function ensure_storage(): void {
