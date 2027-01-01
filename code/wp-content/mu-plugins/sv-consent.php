@@ -5,7 +5,7 @@
  *              analytics gating for Skillzversity. Categories: Necessary
  *              (always on), Analytics (GA4 + Analytics Pro), Marketing
  *              (future Meta pixel; nothing marketing loads today).
- * Version:     1.0.3
+ * Version:     1.0.4
  * Author:      Skillzversity
  *
  * Consent storage (necessary cookies, 12 months, SameSite=Lax, Secure):
@@ -111,7 +111,15 @@ add_action( 'wp_footer', function () {
 	$bottom      = ( false !== strpos( $host, 'staging' ) || 0 === strpos( $host, 'qa.' ) ) ? '64px' : '16px';
 	?>
 <style id="sv-consent-css">
-#sv-consent-banner,#sv-consent-settings{position:fixed;left:16px;right:16px;bottom:<?php echo esc_html( $bottom ); ?>;z-index:100000;max-width:560px;margin:0 auto;background:#0A1F44;color:#fff;border-radius:16px;padding:20px;box-shadow:0 18px 50px rgba(7,23,61,.45);font-family:inherit}
+#sv-consent-banner{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:100000;max-width:760px;margin:0 auto;background:rgba(7,25,56,.98);color:#fff;border:1px solid rgba(255,255,255,.18);border-top:3px solid #ff7a00;border-radius:16px;padding:12px 14px;box-shadow:0 14px 40px rgba(7,23,61,.4);font-family:inherit;display:flex;align-items:center;gap:14px}
+#sv-consent-settings{position:fixed;left:16px;right:16px;bottom:<?php echo esc_html( $bottom ); ?>;z-index:100000;max-width:560px;margin:0 auto;background:#0A1F44;color:#fff;border-radius:16px;padding:20px;box-shadow:0 18px 50px rgba(7,23,61,.45);font-family:inherit}
+body.sv-consent-open{padding-bottom:112px}
+#sv-consent-banner h2{font-size:1rem!important;margin:0!important;white-space:nowrap}
+#sv-consent-banner p{font-size:.88rem!important;line-height:1.4!important;margin:2px 0 0!important}
+#sv-consent-banner .sv-consent-copy{flex:1 1 auto;min-width:0}
+#sv-consent-banner .sv-consent-actions{flex:0 0 auto;flex-wrap:nowrap}
+#sv-consent-banner .sv-consent-actions button{flex:0 0 auto;min-height:44px;padding:8px 18px}
+@media(max-width:640px){body.sv-consent-open{padding-bottom:148px}#sv-consent-banner{flex-direction:column;align-items:stretch;gap:8px;padding:12px}#sv-consent-banner .sv-consent-actions button{flex:1 1 0}}
 #sv-consent-banner[hidden],#sv-consent-settings[hidden]{display:none}
 #sv-consent-banner h2,#sv-consent-settings h2{margin:0 0 8px;font-size:1.15rem;line-height:1.3;color:#fff}
 #sv-consent-banner p,#sv-consent-settings p{margin:0 0 14px;font-size:.95rem;line-height:1.55;color:#DCE6FF}
@@ -131,8 +139,8 @@ add_action( 'wp_footer', function () {
 <?php if ( '64px' === $bottom ) : ?>body{padding-bottom:52px}<?php endif; ?>
 </style>
 <div id="sv-consent-banner" role="dialog" aria-label="Cookie choices" <?php echo $choice_made ? 'hidden' : ''; ?>>
-	<h2>We use cookies</h2>
-	<p>We use cookies to run the site and understand visits. You choose. <a href="<?php echo esc_url( $privacy_url ); ?>">Privacy policy</a></p>
+	<div class="sv-consent-copy"><h2>We use cookies</h2>
+	<p>You choose. <a href="<?php echo esc_url( $privacy_url ); ?>">Privacy policy</a></p></div>
 	<div class="sv-consent-actions">
 		<button type="button" class="sv-consent-accept" data-sv-consent="accept">Accept</button>
 		<button type="button" class="sv-consent-reject" data-sv-consent="reject">Reject</button>
@@ -165,6 +173,7 @@ add_action( 'wp_footer', function () {
 	var banner = document.getElementById('sv-consent-banner');
 	var settings = document.getElementById('sv-consent-settings');
 	if (!banner || !settings) { return; }
+	function syncConsentSpace(){document.body.classList.toggle('sv-consent-open', !banner.hidden);}
 	var analyticsBox = document.getElementById('sv-consent-analytics');
 	var marketingBox = document.getElementById('sv-consent-marketing');
 	// Sync with the actual cookies. Protects visitors if a cached page
@@ -176,7 +185,7 @@ add_action( 'wp_footer', function () {
 	var savedAnalytics = readCookie('sv_consent');
 	var savedMarketing = readCookie('sv_consent_mkt');
 	if (savedAnalytics !== null) {
-		banner.hidden = true;
+		banner.hidden = true; syncConsentSpace();
 		analyticsBox.checked = savedAnalytics === '1';
 		marketingBox.checked = savedMarketing === '1';
 		window.SVConsent = {
@@ -186,6 +195,7 @@ add_action( 'wp_footer', function () {
 		};
 	}
 
+	syncConsentSpace();
 	function setCookie(name, value) {
 		var secure = window.location.protocol === 'https:' ? '; Secure' : '';
 		document.cookie = name + '=' + value + '; Path=/; Max-Age=31536000; SameSite=Lax' + secure;
@@ -226,7 +236,7 @@ add_action( 'wp_footer', function () {
 			});
 		}
 		if (!analytics) { clearAnalyticsCookies(); }
-		banner.hidden = true;
+		banner.hidden = true; syncConsentSpace();
 		settings.hidden = true;
 		// Reload once so server-side gating matches the new choice:
 		// granting loads GA4 and Analytics Pro cleanly, withdrawing
@@ -236,7 +246,7 @@ add_action( 'wp_footer', function () {
 		}
 	}
 	function openSettings() {
-		banner.hidden = true;
+		banner.hidden = true; syncConsentSpace();
 		settings.hidden = false;
 		var title = document.getElementById('sv-consent-settings-title');
 		if (title) { title.focus(); }
@@ -251,13 +261,13 @@ add_action( 'wp_footer', function () {
 		else if (action === 'save') { applyChoice(analyticsBox.checked, marketingBox.checked); }
 		else if (action === 'close') {
 			settings.hidden = true;
-			if (!(window.SVConsent && window.SVConsent.choiceMade)) { banner.hidden = false; }
+			if (!(window.SVConsent && window.SVConsent.choiceMade)) { banner.hidden = false; syncConsentSpace(); }
 		}
 	});
 	document.addEventListener('keydown', function (event) {
 		if (event.key === 'Escape' && !settings.hidden) {
 			settings.hidden = true;
-			if (!(window.SVConsent && window.SVConsent.choiceMade)) { banner.hidden = false; }
+			if (!(window.SVConsent && window.SVConsent.choiceMade)) { banner.hidden = false; syncConsentSpace(); }
 		}
 	});
 	// Footer "Cookie settings" link: withdrawal as easy as giving.

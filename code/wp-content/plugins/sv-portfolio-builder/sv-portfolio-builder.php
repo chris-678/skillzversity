@@ -2,14 +2,14 @@
 /**
  * Plugin Name: Skillzversity Professional Portfolio Website Builder
  * Description: Career Tool that generates a professional portfolio website for every learner: templates, project showcases, GitHub import, dashboard embeds, verified certificates, biography, employer contact inbox, and visitor analytics.
- * Version: 2.1.0
+ * Version: 2.5.4
  * Author: Skillzversity
  */
 declare(strict_types=1);
 if (!defined('ABSPATH')) { exit; }
 
 final class SVPB {
-    const VERSION = '2.1.0';
+    const VERSION = '2.5.4';
     const GUEST_AI_PER_DAY = 3;
     const GUEST_PROJECTS = 10;
     const STUDENT_PROJECTS = 30;
@@ -48,6 +48,98 @@ final class SVPB {
         ];
     }
 
+
+    /* IRIS LOCKED PORTFOLIO STANDARD v1 (Chris, 2026-12-31): Mom's sleek
+       timeless portfolio is the standard for every portfolio build until Iris
+       proves something better with evidence, before/after, gate pass and Chris
+       approval for a standard change. Defaults: Skillzversity brand theme,
+       classic serif headings, split hero, orange accent; branded logo home,
+       Professional portfolio, premium navbar, larger professional portrait,
+       full-bleed hero, no duplicate or student labels, professional footer,
+       persistent Brand/Light/Dark visitor switcher. Industry tailoring happens
+       inside this standard, never instead of it. */
+    /* Industry-tailored design (Chris, 2026-12-30): Mom's PSW/care portfolio is
+       the bookmarked care reference. Structure, labels, examples, trust badges
+       and hero guidance adapt to the person's industry inside the Skillzversity
+       navy/blue/orange theme. */
+    private static function industries(): array {
+        return [
+            'care' => ['label'=>'Care, PSW and childcare','keywords'=>'psw personal support worker childcare child care nanny babysitter caregiver care worker home care eldercare infant toddler',
+                'order'=>['about','skills','projects','certificates','contact'],
+                'labels'=>['about'=>'About my care','skills'=>'Care skills and training','projects'=>'Care experience','certificates'=>'Verified certificates'],
+                'badges'=>'Lead with years of experience, CPR, first aid and current studies, exactly as Mom reference portfolio does.',
+                'hero'=>'One warm hero image of you caring, plus your portrait. One children picture is enough; keep cards text-led, no gallery overload.',
+                'accent'=>'orange'],
+            'data' => ['label'=>'Data and technology','keywords'=>'data analyst excel sql power bi python developer software engineer it support cybersecurity machine learning tableau dashboard',
+                'order'=>['projects','skills','about','certificates','contact'],
+                'labels'=>['about'=>'About','skills'=>'Tools and skills','projects'=>'Projects and dashboards','certificates'=>'Verified certificates'],
+                'badges'=>'Lead with your strongest tools and one true result number.',
+                'hero'=>'A clean dashboard or project screenshot as the hero image; portrait beside your name.',
+                'accent'=>'blue'],
+            'marketing' => ['label'=>'Marketing and sales','keywords'=>'marketing sales social media seo ads advertising brand growth retail customer service copywriting',
+                'order'=>['projects','about','skills','certificates','contact'],
+                'labels'=>['about'=>'About','skills'=>'Marketing skills','projects'=>'Campaigns and results','certificates'=>'Verified certificates'],
+                'badges'=>'Lead with channels you run and a true result, such as growth or sales.',
+                'hero'=>'A campaign visual or a confident portrait; show proof early.',
+                'accent'=>'orange'],
+            'business' => ['label'=>'Business and admin','keywords'=>'admin office assistant virtual assistant receptionist finance accounting bookkeeping human resources project manager operations business analyst',
+                'order'=>['about','projects','skills','certificates','contact'],
+                'labels'=>['about'=>'About','skills'=>'Office and business skills','projects'=>'Work highlights','certificates'=>'Verified certificates'],
+                'badges'=>'Lead with reliability proof: systems you run, volume you handle, tools you know.',
+                'hero'=>'A professional portrait; hero image optional and tidy, not busy.',
+                'accent'=>'blue'],
+            'creative' => ['label'=>'Creative and design','keywords'=>'graphic designer design creative photographer videographer writer content artist illustrator ui ux figma canva',
+                'order'=>['projects','about','skills','certificates','contact'],
+                'labels'=>['about'=>'About the artist','skills'=>'Creative skills','projects'=>'Selected work','certificates'=>'Verified certificates'],
+                'badges'=>'Lead with your craft and style; let the work speak first.',
+                'hero'=>'Your strongest piece as the large hero image; galleries welcome here.',
+                'accent'=>'orange'],
+            'trades' => ['label'=>'Trades and services','keywords'=>'electrician plumber carpenter mechanic welder technician construction cleaner driver warehouse logistics security hospitality cook chef',
+                'order'=>['projects','skills','about','certificates','contact'],
+                'labels'=>['about'=>'About','skills'=>'Trade skills','projects'=>'Jobs done','certificates'=>'Licences and verified certificates'],
+                'badges'=>'Lead with trade, years on the job, licence or safety training you truly hold.',
+                'hero'=>'One clear photo of finished work or you on the job, safely presented.',
+                'accent'=>'orange'],
+            'education' => ['label'=>'Education','keywords'=>'teacher teaching tutor education school instructor lecturer classroom',
+                'order'=>['about','projects','skills','certificates','contact'],
+                'labels'=>['about'=>'About my teaching','skills'=>'Teaching skills','projects'=>'Teaching highlights','certificates'=>'Verified certificates'],
+                'badges'=>'Lead with subjects, levels and a true student result.',
+                'hero'=>'A warm classroom-safe image or portrait; protect student privacy.',
+                'accent'=>'blue'],
+            'healthcare' => ['label'=>'Healthcare','keywords'=>'nurse nursing healthcare health medical clinic pharmacy dental physiotherapy patient',
+                'order'=>['about','skills','certificates','projects','contact'],
+                'labels'=>['about'=>'About my practice','skills'=>'Clinical skills','projects'=>'Experience highlights','certificates'=>'Verified certificates'],
+                'badges'=>'Lead with role, setting and training you truly hold; never claim a licence you do not have.',
+                'hero'=>'A calm professional portrait; no patient images without consent.',
+                'accent'=>'blue'],
+            'general' => ['label'=>'General professional','keywords'=>'',
+                'order'=>['about','skills','projects','certificates','contact'],
+                'labels'=>['about'=>'About','skills'=>'Skills','projects'=>'Projects','certificates'=>'Verified certificates'],
+                'badges'=>'Lead with your four strongest true skills.',
+                'hero'=>'A clear portrait, plus one hero image of your best work if you have it.',
+                'accent'=>'orange'],
+        ];
+    }
+    private static function suggest_industry(string $role, string $headline = '', array $skills = []): string {
+        $hay = ' ' . strtolower($role . ' ' . $headline . ' ' . implode(' ', $skills)) . ' ';
+        $best = 'general'; $best_score = 0;
+        foreach (self::industries() as $key => $cfg) {
+            if ($key === 'general') { continue; }
+            $score = 0;
+            foreach (explode(' ', $cfg['keywords']) as $kw) {
+                if ($kw !== '' && strpos($hay, $kw) !== false) { $score += strlen($kw) > 4 ? 2 : 1; }
+            }
+            if ($score > $best_score) { $best_score = $score; $best = $key; }
+        }
+        return $best;
+    }
+    private static function resolve_industry(array $p): string {
+        $stored = (string) ($p['industry'] ?? '');
+        if (isset(self::industries()[$stored])) { return $stored; }
+        $skills = json_decode((string) ($p['skills'] ?? ''), true) ?: [];
+        return self::suggest_industry((string) ($p['role'] ?? ''), (string) ($p['headline'] ?? ''), (array) $skills);
+    }
+
     public static function maybe_install(): void {
         if (get_option('svpb_version') !== self::VERSION) { self::install(); }
     }
@@ -67,6 +159,8 @@ final class SVPB {
             headline VARCHAR(220) NOT NULL DEFAULT '',
             location VARCHAR(120) NOT NULL DEFAULT '',
             photo_url VARCHAR(500) NOT NULL DEFAULT '',
+            hero_image_url VARCHAR(500) NOT NULL DEFAULT '',
+            industry VARCHAR(30) NOT NULL DEFAULT '',
             skills LONGTEXT NULL,
             theme VARCHAR(30) NOT NULL DEFAULT 'navy',
             status VARCHAR(20) NOT NULL DEFAULT 'draft',
@@ -81,8 +175,8 @@ final class SVPB {
             bio_short TEXT NULL,
             bio_full TEXT NULL,
             accent VARCHAR(20) NOT NULL DEFAULT 'orange',
-            font_choice VARCHAR(20) NOT NULL DEFAULT 'modern',
-            layout_choice VARCHAR(20) NOT NULL DEFAULT 'classic',
+            font_choice VARCHAR(20) NOT NULL DEFAULT 'classic',
+            layout_choice VARCHAR(20) NOT NULL DEFAULT 'split',
             github_username VARCHAR(60) NOT NULL DEFAULT '',
             auto_reply TINYINT(1) NOT NULL DEFAULT 0,
             views BIGINT UNSIGNED NOT NULL DEFAULT 0,
@@ -183,17 +277,17 @@ final class SVPB {
                 'The manager could spot the top products in minutes instead of reading the full sales file.',
                 "The team could not see which products sold best each month.\n\nI cleaned the sales file, built pivot tables, and made a simple dashboard with charts.\n\nThe manager could spot the top products in minutes instead of reading the full sales file.",
                 (int) $exists, 'Sales dashboard in Excel'));
-            $wpdb->update($t['portfolios'], ['bio_short' => 'Sample biography. A real portfolio shows the student background here, in their own words, for any profession: teaching, healthcare, sales, admin, creative work, trades, or data.'], ['id' => (int) $exists]);
+            $wpdb->update($t['portfolios'], ['name' => 'Sample Professional', 'theme' => 'navy', 'accent' => 'orange', 'font_choice' => 'classic', 'layout_choice' => 'split', 'bio_short' => 'Sample biography. A real portfolio shows the professional background here, in their own words, for any profession: teaching, healthcare, sales, admin, creative work, trades, or data.'], ['id' => (int) $exists]);
             return;
         }
         $now = current_time('mysql');
         $wpdb->insert($t['portfolios'], [
             'user_id' => 0, 'guest_hash' => '', 'slug' => 'sample-portfolio',
-            'name' => 'Sample Student', 'role' => 'Data Analyst',
+            'name' => 'Sample Professional', 'role' => 'Data Analyst',
             'headline' => 'Sample portfolio. This page shows how a Skillzversity portfolio looks.',
             'location' => 'Toronto, Canada', 'photo_url' => '',
             'skills' => wp_json_encode(['Excel','SQL','Power BI']),
-            'theme' => 'navy', 'status' => 'published', 'hide_contact' => 1,
+            'theme' => 'navy', 'accent' => 'orange', 'font_choice' => 'classic', 'layout_choice' => 'split', 'status' => 'published', 'hide_contact' => 1,
             'contact_mode' => 'relay', 'contact_email' => '', 'noindex' => 1,
             'partner' => '', 'showcase_consent' => 0, 'is_sample' => 1,
             'views' => 0, 'created_at' => $now, 'updated_at' => $now, 'expires_at' => null,
@@ -406,15 +500,15 @@ final class SVPB {
         }
         return [
             'id' => (int) $p['id'], 'slug' => $p['slug'], 'name' => $p['name'], 'role' => $p['role'],
-            'headline' => $p['headline'], 'location' => $p['location'], 'photoUrl' => $p['photo_url'],
-            'skills' => json_decode((string) $p['skills'], true) ?: [], 'theme' => $p['theme'],
+            'headline' => $p['headline'], 'location' => $p['location'], 'photoUrl' => $p['photo_url'], 'heroImageUrl' => $p['hero_image_url'] ?? '',
+            'skills' => json_decode((string) $p['skills'], true) ?: [], 'theme' => $p['theme'], 'industry' => self::resolve_industry($p),
             'status' => $p['status'], 'hideContact' => (bool) $p['hide_contact'],
             'contactMode' => $p['contact_mode'], 'contactEmail' => $p['contact_email'],
             'noindex' => (bool) $p['noindex'], 'partner' => $p['partner'],
             'showcaseConsent' => (bool) $p['showcase_consent'], 'views' => (int) $p['views'],
             'bioHeadline' => $p['bio_headline'] ?? '', 'bioShort' => $p['bio_short'] ?? '', 'bioFull' => $p['bio_full'] ?? '',
-            'accent' => $p['accent'] ?? 'orange', 'fontChoice' => $p['font_choice'] ?? 'modern',
-            'layoutChoice' => $p['layout_choice'] ?? 'classic', 'githubUsername' => $p['github_username'] ?? '',
+            'accent' => $p['accent'] ?? 'orange', 'fontChoice' => $p['font_choice'] ?? 'classic',
+            'layoutChoice' => $p['layout_choice'] ?? 'split', 'githubUsername' => $p['github_username'] ?? '',
             'autoReply' => (bool) ($p['auto_reply'] ?? 0),
             'publicUrl' => home_url('/portfolio/' . $p['slug'] . '/'), 'projects' => $projects,
         ];
@@ -570,22 +664,50 @@ final class SVPB {
           </div>
           <div class="svpb-grid">
             <section class="svpb-card" aria-label="Build your portfolio">
-              <h2>1. About you</h2>
+              <nav class="svpb-steps" aria-label="Portfolio steps">
+                <a href="#svpb-step-profile">1. Profile</a>
+                <a href="#svpb-projects-heading">2. Projects</a>
+                <a href="#svpb-step-look">3. Appearance &amp; privacy</a>
+                <a href="#svpb-preview-heading">Preview</a>
+              </nav>
+              <div class="svpb-savebar">
+                <p class="svpb-status" id="svpb-status" role="status" aria-live="polite">Not saved yet in this visit.</p>
+                <button type="button" class="svpb-btn" id="svpb-save">Save draft</button>
+                <button type="button" class="svpb-btn svpb-btn-primary" id="svpb-publish">Publish portfolio</button>
+              </div>
+              <h2 id="svpb-step-profile">1. Profile</h2>
               <label>Full name <input id="svpb-name" type="text" maxlength="120" autocomplete="name" placeholder="Your name"></label>
               <label>Target role
                 <input id="svpb-role" type="text" list="svpb-roles" placeholder="Type your job, for example teacher, nurse, sales rep, data analyst">
                 <datalist id="svpb-roles"></datalist>
               </label>
+              <label>Industry <span class="svpb-hint">Your portfolio design and structure adapt to your industry, in the Skillzversity navy, blue and orange theme</span>
+                <select id="svpb-industry">
+                  <option value="auto">Auto-suggest from my role</option>
+                  <option value="care">Care, PSW and childcare</option>
+                  <option value="data">Data and technology</option>
+                  <option value="marketing">Marketing and sales</option>
+                  <option value="business">Business and admin</option>
+                  <option value="creative">Creative and design</option>
+                  <option value="trades">Trades and services</option>
+                  <option value="education">Education</option>
+                  <option value="healthcare">Healthcare</option>
+                  <option value="general">General professional</option>
+                </select>
+              </label>
+              <div class="svpb-industry-guide" id="svpb-industry-guide" role="status" aria-live="polite"></div>
               <label>One line about you <input id="svpb-headline" type="text" maxlength="220" placeholder="What you do and who you help"></label>
               <label>City and country <input id="svpb-location" type="text" maxlength="120" placeholder="Toronto, Canada"></label>
               <label>Your link name <span class="svpb-hint">skillzversity.com/portfolio/ then your name in small letters with hyphens, for example adaeze-okafor</span><input id="svpb-slug" type="text" maxlength="80" placeholder="your-name"></label>
               <label>Photo, optional <input id="svpb-photo-file" type="file" accept="image/jpeg,image/png,image/webp"></label>
               <input id="svpb-photo-url" type="hidden">
+              <label>Large hero image, optional <span class="svpb-hint">Shown big at the top of your portfolio, beside your name</span><input id="svpb-hero-file" type="file" accept="image/jpeg,image/png,image/webp"></label>
+              <input id="svpb-hero-url" type="hidden">
               <label>Skills, separated by commas
                 <input id="svpb-skills" type="text" list="svpb-skill-list" placeholder="Your skills, for example lesson planning, patient care, sales, Excel">
                 <datalist id="svpb-skill-list"></datalist>
               </label>
-              <p class="svpb-hint">Skills you type are labelled as written by you. Course certificates are shown only when Skillzversity verifies them.</p>
+              <p class="svpb-hint">Add the skills that best represent your work. Course certificates are shown only when Skillzversity verifies them.</p>
               <div id="svpb-course-projects"></div>
               <div class="svpb-pro-box">
                 <h3>One-tap start</h3>
@@ -607,19 +729,18 @@ final class SVPB {
                 <button type="button" class="svpb-btn svpb-btn-ghost" id="svpb-github-import">Import my public repositories</button>
                 <div id="svpb-github-results"></div>
               </div>
-              <h2>2. Your projects</h2>
+              <h2 id="svpb-projects-heading">2. Your projects</h2>
               <div id="svpb-projects"></div>
               <button type="button" class="svpb-btn svpb-btn-ghost" id="svpb-add-project">Add another project</button>
-              <h2>3. Look and privacy</h2>
-              <label>Theme
+              <h2 id="svpb-step-look">3. Appearance &amp; privacy</h2>
+              <label>Default portfolio theme
                 <select id="svpb-theme">
-                  <option value="navy">Skillzversity navy</option>
-                  <option value="light">Light professional</option>
-                  <option value="dark">Dark executive</option>
-                  <option value="emerald">Emerald growth</option>
-                  <option value="sunset">Sunset creative</option>
-                  <option value="minimal">Minimal editorial</option>
+                  <option value="navy" selected>Skillzversity brand (navy, blue and orange)</option>
+                  <option value="system">System (visitor device)</option>
+                  <option value="light">Light</option>
+                  <option value="dark">Dark</option>
                 </select>
+                <span class="svpb-hint">Visitors can switch between Brand, Light and Dark on your published portfolio. Their choice is remembered on their device.</span>
               </label>
               <label>Accent colour
                 <select id="svpb-accent">
@@ -633,19 +754,20 @@ final class SVPB {
               </label>
               <label>Font style
                 <select id="svpb-font">
+                  <option value="classic" selected>Classic serif headings</option>
                   <option value="modern">Modern sans</option>
-                  <option value="classic">Classic serif headings</option>
                   <option value="rounded">Friendly rounded</option>
                 </select>
               </label>
               <label>Layout
                 <select id="svpb-layout">
+                  <option value="split" selected>Split hero</option>
                   <option value="classic">Classic sections</option>
-                  <option value="split">Split hero</option>
                   <option value="grid">Project grid</option>
                 </select>
               </label>
               <label class="svpb-check"><input type="checkbox" id="svpb-hide-contact"> Hide the contact form and contact section</label>
+              <div id="svpb-contact-fields">
               <label class="svpb-check"><input type="checkbox" id="svpb-auto-reply"> Show employers a thank-you message after they write</label>
               <label>Contact method
                 <select id="svpb-contact-mode">
@@ -654,25 +776,27 @@ final class SVPB {
                 </select>
               </label>
               <label>Contact email <input id="svpb-contact-email" type="email" maxlength="190" autocomplete="email" placeholder="you@example.com"></label>
+              </div>
               <label class="svpb-check"><input type="checkbox" id="svpb-noindex"> Hide my portfolio from search engines</label>
               <div id="svpb-partner-box" hidden>
                 <label>Partner code <span class="svpb-hint">Only approved partner codes work. Clear this box to remove partner reporting.</span><input id="svpb-partner" type="text" maxlength="40" placeholder="Partner code"></label>
                 <label class="svpb-check"><input type="checkbox" id="svpb-showcase"> Allow my published portfolio on this partner showcase page</label>
               </div>
               <div class="svpb-actions">
-                <button type="button" class="svpb-btn" id="svpb-save">Save draft</button>
-                <button type="button" class="svpb-btn svpb-btn-primary" id="svpb-publish">Publish portfolio</button>
                 <button type="button" class="svpb-btn svpb-btn-ghost" id="svpb-unpublish">Unpublish</button>
-                <button type="button" class="svpb-btn svpb-btn-danger" id="svpb-delete">Delete</button>
               </div>
-              <p class="svpb-status" id="svpb-status" role="status" aria-live="polite"></p>
+              <div class="svpb-danger-zone">
+                <p class="svpb-hint">Deleting removes your portfolio and its data. This cannot be undone.</p>
+                <button type="button" class="svpb-btn svpb-btn-danger" id="svpb-delete">Delete portfolio</button>
+              </div>
               <div id="svpb-analytics" class="svpb-pro-box"></div>
               <div id="svpb-inbox" class="svpb-pro-box"></div>
               <div id="svpb-stats" class="svpb-stats"></div>
               <div id="svpb-share" class="svpb-share"></div>
             </section>
-            <section class="svpb-card svpb-preview-wrap" aria-label="Portfolio preview" aria-hidden="true">
-              <h2>Preview</h2>
+            <section class="svpb-card svpb-preview-wrap" aria-label="Portfolio preview">
+              <h2 id="svpb-preview-heading">Preview</h2>
+              <p class="svpb-hint">This is how employers will see your published portfolio.</p>
               <div id="svpb-preview"></div>
             </section>
           </div>
@@ -734,7 +858,9 @@ final class SVPB {
             $s = self::clean_line((string) $s, 60);
             if ($s !== '') { $skills[] = $s; }
         }
-        $theme = in_array(($data['theme'] ?? ''), ['navy','light','dark','emerald','sunset','minimal'], true) ? $data['theme'] : 'navy';
+        $theme = in_array(($data['theme'] ?? ''), ['system','navy','light','dark'], true) ? $data['theme'] : 'navy';
+        $industry_in = (string) ($data['industry'] ?? 'auto');
+        $industry = isset(self::industries()[$industry_in]) ? $industry_in : self::suggest_industry((string) ($data['role'] ?? ''), (string) ($data['headline'] ?? ''), $skills);
         $contact_mode = in_array(($data['contactMode'] ?? ''), ['relay','mailto'], true) ? $data['contactMode'] : 'relay';
         $contact_email = sanitize_email((string) ($data['contactEmail'] ?? ''));
         if ($contact_email === '' && $uid) {
@@ -759,8 +885,9 @@ final class SVPB {
             'headline' => self::clean_line((string) ($data['headline'] ?? ''), 220),
             'location' => self::clean_line((string) ($data['location'] ?? ''), 120),
             'photo_url' => esc_url_raw((string) ($data['photoUrl'] ?? '')),
+            'hero_image_url' => esc_url_raw((string) ($data['heroImageUrl'] ?? '')),
             'skills' => wp_json_encode(array_slice(array_values(array_unique($skills)), 0, 24)),
-            'theme' => $theme,
+            'theme' => $theme, 'industry' => $industry,
             'status' => $publish ? 'published' : ($own ? $own['status'] : 'draft'),
             'hide_contact' => !empty($data['hideContact']) ? 1 : 0,
             'contact_mode' => $contact_mode,
@@ -772,8 +899,8 @@ final class SVPB {
             'bio_short' => self::clean((string) ($data['bioShort'] ?? ''), 1200),
             'bio_full' => self::clean((string) ($data['bioFull'] ?? ''), 4000),
             'accent' => in_array(($data['accent'] ?? ''), ['orange','blue','teal','purple','green','red'], true) ? $data['accent'] : 'orange',
-            'font_choice' => in_array(($data['fontChoice'] ?? ''), ['modern','classic','rounded'], true) ? $data['fontChoice'] : 'modern',
-            'layout_choice' => in_array(($data['layoutChoice'] ?? ''), ['classic','split','grid'], true) ? $data['layoutChoice'] : 'classic',
+            'font_choice' => in_array(($data['fontChoice'] ?? ''), ['modern','classic','rounded'], true) ? $data['fontChoice'] : 'classic',
+            'layout_choice' => in_array(($data['layoutChoice'] ?? ''), ['classic','split','grid'], true) ? $data['layoutChoice'] : 'split',
             'github_username' => self::clean_line((string) ($data['githubUsername'] ?? ''), 60),
             'auto_reply' => !empty($data['autoReply']) ? 1 : 0,
             'updated_at' => $now,
@@ -1468,16 +1595,33 @@ final class SVPB {
     }
 
     /* QA fix A-2: employer-facing standalone page, no shop chrome. */
-    private static function standalone_head(string $title): void {
+    private static function standalone_head(string $title, array $nav_links = [], string $default_theme = 'brand'): void {
         if (!defined('DONOTCACHEPAGE')) { define('DONOTCACHEPAGE', true); }
         nocache_headers();
-        echo '<!DOCTYPE html><html ' . get_language_attributes() . '><head><meta charset="' . esc_attr(get_bloginfo('charset')) . '">';
+        $default_theme = in_array($default_theme, ['system','brand','light','dark'], true) ? $default_theme : 'brand';
+        echo '<!DOCTYPE html><html ' . get_language_attributes() . ' data-svpb-theme-default="' . esc_attr($default_theme) . '"><head><meta charset="' . esc_attr(get_bloginfo('charset')) . '">';
         echo '<meta name="viewport" content="width=device-width, initial-scale=1">';
+        // IRIS theme feature: resolve before styles paint, so no flash.
+        echo '<style>html[data-svpb-theme="light"]{background:#f7f9fc}html[data-svpb-theme="dark"]{background:#050e22}html[data-svpb-theme="brand"]{background:#eef2f8}</style>';
+        echo '<script>(function(){var d=document.documentElement.getAttribute("data-svpb-theme-default")||"brand",s=null;try{s=window.localStorage.getItem("svpb-portfolio-theme")}catch(e){}var t=(s==="light"||s==="dark"||s==="brand")?s:(d==="system"?((window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)?"dark":"light"):d);document.documentElement.setAttribute("data-svpb-theme",t);document.documentElement.style.colorScheme=(t==="dark"?"dark":"light");})();</script>';
         wp_head();
         echo '</head><body class="svpb-standalone">';
-        echo '<div class="svpb-brandbar"><a href="' . esc_url(home_url('/')) . '">Skillzversity</a><span>Student portfolio</span></div>';
+        echo '<header class="svpb-topbar"><div class="svpb-topbar-inner"><a class="svpb-brand" href="https://skillzversity.com/" aria-label="Skillzversity home"><img class="svpb-brand-logo svpb-logo-on-dark" src="' . esc_url(home_url('/wp-content/themes/skillzversity-theme/assets/img/logo-lockup-dark.webp')) . '" alt="Skillzversity" width="220" height="80" fetchpriority="high" decoding="async"><img class="svpb-brand-logo svpb-logo-on-light" src="' . esc_url(home_url('/wp-content/themes/skillzversity-theme/assets/img/logo-lockup-light.webp')) . '" alt="" aria-hidden="true" width="220" height="80" decoding="async"><span class="svpb-brand-note">Professional portfolio</span></a>';
+        if ($nav_links) {
+            echo '<nav class="svpb-p-nav" aria-label="Portfolio sections">';
+            foreach ($nav_links as $link) {
+                echo '<a href="' . esc_url($link[0]) . '">' . esc_html($link[1]) . '</a>';
+            }
+            echo '</nav>';
+        }
+        echo '<label class="svpb-theme-switch"><span>Theme</span><select data-svpb-theme-select aria-label="Portfolio theme"><option value="brand">Brand</option><option value="light">Light</option><option value="dark">Dark</option></select></label>';
+        echo '</div></header>';
+    }
+    private static function theme_footer_switcher(): string {
+        return '<div class="svpb-footer-theme"><span id="svpb-theme-label">Theme</span><div class="svpb-theme-segmented" role="group" aria-labelledby="svpb-theme-label"><button type="button" data-svpb-theme-choice="brand" aria-pressed="false">Brand</button><button type="button" data-svpb-theme-choice="light" aria-pressed="false">Light</button><button type="button" data-svpb-theme-choice="dark" aria-pressed="false">Dark</button></div></div>';
     }
     private static function standalone_foot(): void {
+        echo '<script>(function(){var root=document.documentElement;function stored(){try{return window.localStorage.getItem("svpb-portfolio-theme")}catch(e){return null}}function apply(t,save){if(["brand","light","dark"].indexOf(t)<0)t="brand";root.setAttribute("data-svpb-theme",t);root.style.colorScheme=(t==="dark"?"dark":"light");var main=document.querySelector(".svpb-public");if(main){main.classList.remove("svpb-theme-navy","svpb-theme-light","svpb-theme-dark","svpb-theme-system");main.classList.add("svpb-theme-"+(t==="brand"?"navy":t));}document.querySelectorAll("[data-svpb-theme-select]").forEach(function(el){el.value=t});document.querySelectorAll("[data-svpb-theme-choice]").forEach(function(el){el.setAttribute("aria-pressed",el.getAttribute("data-svpb-theme-choice")===t?"true":"false")});if(save){try{window.localStorage.setItem("svpb-portfolio-theme",t)}catch(e){}}}apply(root.getAttribute("data-svpb-theme")||"brand",false);document.querySelectorAll("[data-svpb-theme-select]").forEach(function(el){el.addEventListener("change",function(){apply(el.value,true)})});document.querySelectorAll("[data-svpb-theme-choice]").forEach(function(el){el.addEventListener("click",function(){apply(el.getAttribute("data-svpb-theme-choice"),true)})});if(root.getAttribute("data-svpb-theme-default")==="system"&&window.matchMedia){var mq=window.matchMedia("(prefers-color-scheme: dark)");var onChange=function(e){if(!stored())apply(e.matches?"dark":"light",false)};if(mq.addEventListener)mq.addEventListener("change",onChange);else if(mq.addListener)mq.addListener(onChange);}})();</script>';
         wp_footer();
         echo '</body></html>';
     }
@@ -1492,6 +1636,172 @@ final class SVPB {
         self::record_event($p, 'view');
     }
 
+
+    /* Share card: 1200x630 preview image per portfolio so chat/social apps
+       show the person, not the generic site image. Filename carries a hash of
+       name/role/headline/skills/theme/photo, so edits regenerate fresh. */
+    private static function share_card_url(array $p): string {
+        if (!function_exists('imagecreatetruecolor') || !function_exists('imagettftext')) { return ''; }
+        $name = trim((string) ($p['name'] ?? ''));
+        if ($name === '') { return ''; }
+        $skills = json_decode((string) ($p['skills'] ?? ''), true) ?: [];
+        $skills = array_values(array_filter(array_map('strval', (array) $skills)));
+        $photo_url = (string) ($p['photo_url'] ?? '');
+        $photo_path = '';
+        if ($photo_url !== '') {
+            $up = wp_upload_dir();
+            if (strpos($photo_url, $up['baseurl']) === 0) {
+                $candidate = $up['basedir'] . substr($photo_url, strlen($up['baseurl']));
+                if (is_file($candidate)) { $photo_path = $candidate; }
+            }
+        }
+        $seed = implode('|', ['v5-sleek-powered-by', $name, (string) ($p['role'] ?? ''), (string) ($p['headline'] ?? ''),
+            implode(',', array_slice($skills, 0, 4)), (string) ($p['location'] ?? ''),
+            (string) ($p['theme'] ?? ''), (string) ($p['accent'] ?? ''), $photo_url,
+            $photo_path !== '' ? (string) filemtime($photo_path) : '']);
+        $hash = substr(hash('sha256', $seed), 0, 12);
+        $up = wp_upload_dir();
+        $dir = $up['basedir'] . '/svpb-share';
+        $file = $dir . '/' . sanitize_file_name((string) $p['slug']) . '-' . $hash . '.jpg';
+        $url = $up['baseurl'] . '/svpb-share/' . basename($file);
+        if (is_file($file)) { return $url; }
+        if (!wp_mkdir_p($dir)) { return ''; }
+
+        $themes = [
+            'navy' => ['#0b1f4b', '#16407f', '#ffffff', '#dbeafe'],
+            'system' => ['#0b1f4b', '#16407f', '#ffffff', '#dbeafe'],
+            'sunset' => ['#431407', '#9a3412', '#ffffff', '#ffedd5'],
+            'emerald' => ['#064e3b', '#0f766e', '#ffffff', '#ccfbf1'],
+            'dark' => ['#111827', '#374151', '#ffffff', '#e5e7eb'],
+            'light' => ['#f8fafc', '#e0e7ff', '#0f172a', '#334155'],
+            'minimal' => ['#ffffff', '#f1f5f9', '#0f172a', '#475569'],
+        ];
+        $accents = ['orange' => '#f97316', 'blue' => '#2563eb', 'teal' => '#0d9488',
+            'purple' => '#7c3aed', 'green' => '#16a34a', 'red' => '#dc2626'];
+        $theme = $themes[$p['theme'] ?? 'navy'] ?? $themes['navy'];
+        $accent_hex = $accents[$p['accent'] ?? 'orange'] ?? $accents['orange'];
+        $hex = static function ($im, string $h) {
+            return imagecolorallocate($im, hexdec(substr($h, 1, 2)), hexdec(substr($h, 3, 2)), hexdec(substr($h, 5, 2)));
+        };
+        $W = 1200; $H = 630;
+        $im = imagecreatetruecolor($W, $H);
+        $c1 = [hexdec(substr($theme[0],1,2)), hexdec(substr($theme[0],3,2)), hexdec(substr($theme[0],5,2))];
+        $c2 = [hexdec(substr($theme[1],1,2)), hexdec(substr($theme[1],3,2)), hexdec(substr($theme[1],5,2))];
+        for ($y = 0; $y < $H; $y++) {
+            $t = $y / $H;
+            $col = imagecolorallocate($im,
+                (int) round($c1[0] + ($c2[0] - $c1[0]) * $t),
+                (int) round($c1[1] + ($c2[1] - $c1[1]) * $t),
+                (int) round($c1[2] + ($c2[2] - $c1[2]) * $t));
+            imageline($im, 0, $y, $W, $y, $col);
+        }
+        $white = $hex($im, $theme[2]);
+        $soft = $hex($im, $theme[3]);
+        $accent = $hex($im, $accent_hex);
+        imagefilledrectangle($im, 0, 0, 14, $H, $accent);
+        $bold = '/usr/share/fonts/dejavu-sans-fonts/DejaVuSans-Bold.ttf';
+        $regular = '/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf';
+        if (!is_file($bold) || !is_file($regular)) { imagedestroy($im); return ''; }
+        $wrap = static function (string $text, string $font, int $size, int $max_w, int $max_lines) {
+            $words = preg_split('/\s+/', trim($text)) ?: [];
+            $lines = []; $line = '';
+            foreach ($words as $w) {
+                $try = $line === '' ? $w : $line . ' ' . $w;
+                $box = imagettfbbox($size, 0, $font, $try);
+                if (($box[2] - $box[0]) > $max_w && $line !== '') {
+                    $lines[] = $line; $line = $w;
+                    if (count($lines) >= $max_lines) { break; }
+                } else { $line = $try; }
+            }
+            if ($line !== '' && count($lines) < $max_lines) { $lines[] = $line; }
+            return $lines;
+        };
+        $x = 70; $text_w = 655; $y = 112;
+        $name_size = 56; $name_lines = $wrap($name, $bold, $name_size, $text_w, 3);
+        while (count($name_lines) > 2 && $name_size > 38) {
+            $name_size -= 6; $name_lines = $wrap($name, $bold, $name_size, $text_w, 3);
+        }
+        foreach ($name_lines as $line) {
+            imagettftext($im, $name_size, 0, $x, $y, $white, $bold, $line); $y += $name_size + 14;
+        }
+        $y += 6;
+        foreach ($wrap((string) ($p['role'] ?? ''), $bold, 33, $text_w, 2) as $line) {
+            imagettftext($im, 33, 0, $x, $y, $accent, $bold, $line); $y += 44;
+        }
+        // Skill badges (first four), two per row.
+        $badges = array_slice($skills, 0, 4);
+        $mix = $theme[2] === '#ffffff' ? [255, 255, 255] : [15, 23, 42];
+        $chip_bg = imagecolorallocate($im,
+            (int) round($c2[0] * 0.72 + $mix[0] * 0.28),
+            (int) round($c2[1] * 0.72 + $mix[1] * 0.28),
+            (int) round($c2[2] * 0.72 + $mix[2] * 0.28));
+        $bx = $x; $by = $y + 14;
+        foreach ($badges as $i => $badge) {
+            $box = imagettfbbox(24, 0, $bold, $badge);
+            $bw = ($box[2] - $box[0]) + 44; $bh = 50;
+            if ($bx + $bw > $x + $text_w && $bx > $x) { $bx = $x; $by += $bh + 16; }
+            imagefilledrectangle($im, $bx + 25, $by, $bx + $bw - 25, $by + $bh, $chip_bg);
+            imagefilledellipse($im, $bx + 25, $by + 25, 50, 50, $chip_bg);
+            imagefilledellipse($im, $bx + $bw - 25, $by + 25, 50, 50, $chip_bg);
+            imagettftext($im, 24, 0, $bx + 22, $by + 34, $white, $bold, $badge);
+            $bx += $bw + 16;
+        }
+        if ($badges) { $y = $by + 50 + 34; }
+        $loc = trim((string) ($p['location'] ?? ''));
+        if ($loc !== '' && $y < 540) {
+            imagettftext($im, 26, 0, $x, $y, $soft, $regular, $loc);
+        }
+        imagettftext($im, 24, 0, $x, 582, $soft, $bold, 'Powered by Skillzversity');
+        $brand = imagettfbbox(24, 0, $bold, 'Powered by Skillzversity');
+        $path = 'skillzversity.com/portfolio/' . (string) $p['slug'];
+        imagettftext($im, 21, 0, $x + ($brand[2] - $brand[0]) + 22, 582, $soft, $regular, $path);
+
+        // Photo circle on the right, or initials when no photo.
+        $d = 420; $cx = 960; $cy = 300;
+        $drawn = false;
+        if ($photo_path !== '') {
+            $src = @imagecreatefromstring((string) file_get_contents($photo_path));
+            if ($src) {
+                $sw = imagesx($src); $sh = imagesy($src); $side = min($sw, $sh);
+                $sq = imagecreatetruecolor($d, $d);
+                imagecopyresampled($sq, $src, 0, 0, (int) (($sw - $side) / 2), (int) (($sh - $side) / 2), $d, $d, $side, $side);
+                $mask = imagecreatetruecolor($d, $d);
+                imagealphablending($mask, false); imagesavealpha($mask, true);
+                $trans = imagecolorallocatealpha($mask, 0, 0, 0, 127);
+                imagefilledrectangle($mask, 0, 0, $d, $d, $trans);
+                $r = $d / 2;
+                for ($py = 0; $py < $d; $py++) {
+                    for ($px = 0; $px < $d; $px++) {
+                        if ((($px - $r) ** 2 + ($py - $r) ** 2) <= $r * $r) {
+                            imagesetpixel($mask, $px, $py, imagecolorat($sq, $px, $py));
+                        }
+                    }
+                }
+                imagealphablending($im, true);
+                imagecopy($im, $mask, $cx - (int) $r, $cy - (int) $r, 0, 0, $d, $d);
+                imagedestroy($src); imagedestroy($sq); imagedestroy($mask);
+                $drawn = true;
+            }
+        }
+        if (!$drawn) {
+            imagefilledellipse($im, $cx, $cy, $d, $d, $accent);
+            $parts = preg_split('/\s+/', $name) ?: [];
+            $initials = strtoupper(substr($parts[0] ?? '', 0, 1) . substr($parts[count($parts) - 1] ?? '', 0, 1));
+            $box = imagettfbbox(120, 0, $bold, $initials);
+            imagettftext($im, 120, 0, $cx - (int) (($box[2] - $box[0]) / 2), $cy + 44, $hex($im, '#ffffff'), $bold, $initials);
+        }
+        for ($i = 0; $i < 7; $i++) {
+            imageellipse($im, $cx, $cy, $d + $i, $d + $i, $accent);
+        }
+        $ok = imagejpeg($im, $file, 88);
+        imagedestroy($im);
+        if (!$ok || !is_file($file)) { return ''; }
+        foreach (glob($dir . '/' . sanitize_file_name((string) $p['slug']) . '-*.jpg') ?: [] as $old) {
+            if ($old !== $file) { @unlink($old); }
+        }
+        return $url;
+    }
+
     private static function seo_filters(array $p): void {
         global $wpdb;
         $t = self::tables();
@@ -1503,14 +1813,32 @@ final class SVPB {
         add_filter('document_title_parts', static function ($parts) use ($title) { $parts['title'] = $title; return $parts; });
         add_filter('sv_seo_description', static function () use ($desc) { return $desc; });
         add_filter('sv_seo_canonical', static function () use ($url) { return $url; });
-        if (!empty($p['photo_url'])) {
-            $img = $p['photo_url'];
-            add_filter('sv_seo_og_image', static function () use ($img) { return $img; });
+        // Share preview: generated 1200x630 card with the person's photo,
+        // name and role, so chat/social apps show them, not generic branding.
+        $share_img = self::share_card_url($p);
+        $share_alt = $p['name'] . ($p['role'] ? ' - ' . $p['role'] : '') . ' portfolio';
+        $is_card = $share_img !== '';
+        if ($share_img === '') {
+            $share_img = (string) ($p['photo_url'] ?? '');
+            if ($share_img === '') {
+                foreach (self::projects_of((int) $p['id']) as $pr) {
+                    if (!empty($pr['image_url'])) { $share_img = (string) $pr['image_url']; break; }
+                    $gal = json_decode((string) ($pr['gallery'] ?? ''), true) ?: [];
+                    if (!empty($gal[0])) { $share_img = (string) $gal[0]; break; }
+                }
+            }
         }
-        add_action('wp_head', static function () use ($p, $url) {
-            if (!empty($p['photo_url'])) {
-                echo '<meta property="og:image:alt" content="' . esc_attr('Photo of ' . $p['name']) . '">' . "\n";
-                $att_id = attachment_url_to_postid($p['photo_url']);
+        if ($share_img !== '') {
+            add_filter('sv_seo_og_image', static function () use ($share_img) { return $share_img; });
+            add_filter('sv_seo_og_image_alt', static function () use ($share_alt) { return $share_alt; });
+        }
+        add_action('wp_head', static function () use ($p, $url, $share_img, $is_card) {
+            if ($is_card) {
+                echo '<meta property="og:image:width" content="1200">' . "\n";
+                echo '<meta property="og:image:height" content="630">' . "\n";
+                echo '<meta property="og:image:type" content="image/jpeg">' . "\n";
+            } elseif ($share_img !== '') {
+                $att_id = attachment_url_to_postid($share_img);
                 if ($att_id) {
                     $meta = wp_get_attachment_metadata($att_id);
                     if (!empty($meta['width'])) { echo '<meta property="og:image:width" content="' . (int) $meta['width'] . '">' . "\n"; }
@@ -1522,7 +1850,7 @@ final class SVPB {
             $person = ['@context' => 'https://schema.org', '@type' => 'ProfilePage', 'url' => $url,
                 'mainEntity' => ['@type' => 'Person', 'name' => $p['name'], 'url' => $url]];
             if ($p['role']) { $person['mainEntity']['jobTitle'] = $p['role']; }
-            if (!empty($p['photo_url'])) { $person['mainEntity']['image'] = $p['photo_url']; }
+            if ($share_img !== '') { $person['mainEntity']['image'] = $share_img; }
             if ($p['location']) { $person['mainEntity']['address'] = $p['location']; }
             echo '<script type="application/ld+json">' . wp_json_encode($person) . '</script>' . "\n";
         }, 5);
@@ -1541,22 +1869,60 @@ final class SVPB {
         $skills = json_decode((string) $p['skills'], true) ?: [];
         $certs = self::certificates_for((int) $p['user_id']);
         $url = home_url('/portfolio/' . $p['slug'] . '/');
-        $theme = in_array($p['theme'], ['navy','light','dark','emerald','sunset','minimal'], true) ? $p['theme'] : 'navy';
+        $theme = in_array($p['theme'], ['system','navy','light','dark'], true) ? $p['theme'] : 'navy';
+        $default_theme = $theme === 'navy' ? 'brand' : $theme;
         $accent = in_array(($p['accent'] ?? ''), ['orange','blue','teal','purple','green','red'], true) ? $p['accent'] : 'orange';
-        $font = in_array(($p['font_choice'] ?? ''), ['modern','classic','rounded'], true) ? $p['font_choice'] : 'modern';
-        $layout = in_array(($p['layout_choice'] ?? ''), ['classic','split','grid'], true) ? $p['layout_choice'] : 'classic';
-        self::standalone_head($p['name'] . ' Portfolio | Skillzversity');
+        $font = in_array(($p['font_choice'] ?? ''), ['modern','classic','rounded'], true) ? $p['font_choice'] : 'classic';
+        $layout = in_array(($p['layout_choice'] ?? ''), ['classic','split','grid'], true) ? $p['layout_choice'] : 'split';
+        $industry = self::resolve_industry($p);
+        $ind = self::industries()[$industry];
+        $labels = $ind['labels'];
+        $care_images_shown = 0;
+        $nav_links = [['#home', 'Home']];
+        if (!empty($p['bio_full']) || !empty($p['bio_short'])) { $nav_links[] = ['#about', $labels['about']]; }
+        $nav_links[] = ['#projects', $labels['projects']];
+        if ($certs) { $nav_links[] = ['#certificates', 'Certificates']; }
+        $nav_links[] = ['#contact', (!$p['hide_contact'] && empty($p['is_sample'])) ? 'Contact' : 'Share'];
+        self::standalone_head($p['name'] . ' Portfolio | Skillzversity', $nav_links, $default_theme);
         ?>
-        <main class="svpb-public svpb-theme-<?php echo esc_attr($theme); ?> svpb-accent-<?php echo esc_attr($accent); ?> svpb-font-<?php echo esc_attr($font); ?> svpb-layout-<?php echo esc_attr($layout); ?>">
+        <main class="svpb-public svpb-industry-<?php echo esc_attr($industry); ?> svpb-theme-<?php echo esc_attr($theme); ?> svpb-accent-<?php echo esc_attr($accent); ?> svpb-font-<?php echo esc_attr($font); ?> svpb-layout-<?php echo esc_attr($layout); ?>">
           <div class="svpb-wrap">
             <?php if (!empty($p['is_sample'])) : ?>
-              <p class="svpb-sample-banner">Sample portfolio. This is an example page, not a real student.</p>
+              <p class="svpb-sample-banner">Sample portfolio. This is an example page, not a real person.</p>
             <?php endif; ?>
-            <nav class="svpb-p-nav" aria-label="Portfolio sections">
-              <a href="#home">Home</a><a href="#about">About</a><a href="#projects">Projects</a>
-              <a href="#certificates">Certificates</a><a href="#contact">Contact</a>
-            </nav>
-            <p class="svpb-trust-note">This profile was written by the student. Only certificates in the verified section below are checked by Skillzversity.</p>
+            <?php
+              // IRIS hierarchy: one role line, one value line, location once.
+              // Drop headline segments already said by role/location/badges.
+              $hero_headline = trim((string) ($p['headline'] ?? ''));
+              if ($hero_headline !== '') {
+                  $norm = static function ($t) { return trim(preg_replace('/[^a-z0-9+]+/', ' ', strtolower((string) $t))); };
+                  $said = [];
+                  foreach (preg_split('/[|·•]/', (string) ($p['role'] ?? '')) as $seg) { $said[] = $norm($seg); }
+                  $said[] = $norm($p['location'] ?? '');
+                  foreach (array_slice($skills, 0, 4) as $sk) { $said[] = $norm($sk); }
+                  $kept = [];
+                  foreach (preg_split('/[|·•]/', $hero_headline) as $seg) {
+                      $seg = trim((string) $seg); if ($seg === '') { continue; }
+                      $n = $norm($seg); $dup = false;
+                      foreach ($said as $one) {
+                          if ($one !== '' && ($n === $one || strpos($n, $one) !== false || strpos($one, $n) !== false)) { $dup = true; break; }
+                      }
+                      // Credential/years segments duplicate trust badges.
+                      if (!$dup && preg_match('/\b(cpr|first aid|years?|psw student|based in)\b/i', $seg) && $skills) { $dup = true; }
+                      if (!$dup) { $kept[] = $seg; }
+                  }
+                  $hero_headline = implode(' · ', $kept);
+                  // A bio value line already carries the story; keep headline only if distinct.
+                  if (!empty($p['bio_headline']) && $hero_headline !== '') {
+                      $bio_n = $norm($p['bio_headline']); $head_n = $norm($hero_headline);
+                      $words = array_filter(explode(' ', $head_n), static function ($w) { return strlen($w) > 3; });
+                      $hit = 0; foreach ($words as $w) { if (strpos($bio_n, $w) !== false) { $hit++; } }
+                      if ($words && ($hit / count($words)) >= 0.5) { $hero_headline = ''; }
+                  }
+              }
+              $hero_location = trim((string) ($p['location'] ?? ''));
+              if ($hero_location !== '' && !empty($p['bio_headline']) && stripos((string) $p['bio_headline'], $hero_location) !== false) { $hero_location = ''; }
+            ?>
             <header class="svpb-p-hero" id="home">
               <?php if (!empty($p['photo_url'])) : ?>
                 <?php $photo_att = attachment_url_to_postid($p['photo_url']); $photo_src = $photo_att ? wp_get_attachment_image_src($photo_att, 'medium') : null; ?>
@@ -1567,28 +1933,36 @@ final class SVPB {
               <div>
                 <h1><?php echo esc_html($p['name']); ?></h1>
                 <?php if ($p['role']) : ?><p class="svpb-p-role"><?php echo esc_html($p['role']); ?></p><?php endif; ?>
-                <?php if ($p['headline']) : ?><p class="svpb-p-headline"><?php echo esc_html($p['headline']); ?></p><?php endif; ?>
+                <?php if ($hero_headline !== '') : ?><p class="svpb-p-headline"><?php echo esc_html($hero_headline); ?></p><?php endif; ?>
                 <?php if (!empty($p['bio_headline'])) : ?><p class="svpb-p-bio-headline"><?php echo esc_html($p['bio_headline']); ?></p><?php endif; ?>
-                <?php if ($p['location']) : ?><p class="svpb-p-location"><?php echo esc_html($p['location']); ?></p><?php endif; ?>
+                <?php if ($hero_location !== '') : ?><p class="svpb-p-location"><?php echo esc_html($hero_location); ?></p><?php endif; ?>
+                <?php if ($skills) : ?><div class="svpb-chips svpb-trust-badges" aria-label="Trust badges"><?php foreach (array_slice($skills, 0, 4) as $s) : ?><span><?php echo esc_html($s); ?></span><?php endforeach; ?></div><?php endif; ?>
               </div>
+              <?php if (!empty($p['hero_image_url'])) : ?>
+                <?php $hero_att = attachment_url_to_postid($p['hero_image_url']); $hero_alt = $hero_att ? (string) get_post_meta($hero_att, '_wp_attachment_image_alt', true) : ''; ?>
+                <img class="svpb-p-hero-img" src="<?php echo esc_url($p['hero_image_url']); ?>" <?php if ($hero_att) : ?>srcset="<?php echo esc_attr((string) wp_get_attachment_image_srcset($hero_att, 'large')); ?>" sizes="(max-width: 700px) 100vw, 520px"<?php endif; ?> width="1200" height="675" alt="<?php echo esc_attr($hero_alt !== '' ? $hero_alt : $p['name']); ?>" fetchpriority="high">
+              <?php endif; ?>
             </header>
+            <?php $section_html = []; ob_start(); ?>
             <?php if (!empty($p['bio_full']) || !empty($p['bio_short'])) : ?>
-              <section aria-label="About" id="about">
-                <h2>About</h2>
+              <section aria-label="<?php echo esc_attr($labels['about']); ?>" id="about">
+                <h2><?php echo esc_html($labels['about']); ?></h2>
                 <?php foreach (preg_split('/\n\s*\n/', trim((string) ($p['bio_full'] ?: $p['bio_short']))) as $para) : if (trim($para) !== '') : ?>
                   <p><?php echo esc_html(trim($para)); ?></p>
                 <?php endif; endforeach; ?>
               </section>
             <?php endif; ?>
+            <?php $section_html['about'] = ob_get_clean(); ob_start(); ?>
             <?php if ($skills) : ?>
-              <section aria-label="Skills">
-                <h2>Skills <span class="svpb-tag">written by the student</span></h2>
+              <section aria-label="<?php echo esc_attr($labels['skills']); ?>">
+                <h2><?php echo esc_html($labels['skills']); ?></h2>
                 <div class="svpb-chips"><?php foreach ($skills as $s) : ?><span><?php echo esc_html($s); ?></span><?php endforeach; ?></div>
               </section>
             <?php endif; ?>
-              <section aria-label="Verified certificates" id="certificates" class="svpb-cert-showcase">
-                <h2>Verified Skillzversity certificates</h2>
-                <?php if (!$certs) : ?><p>No verified Skillzversity certificates on this portfolio yet.</p><?php endif; ?>
+            <?php $section_html['skills'] = ob_get_clean(); ob_start(); ?>
+            <?php if ($certs) : ?>
+              <section aria-label="<?php echo esc_attr($labels['certificates']); ?>" id="certificates" class="svpb-cert-showcase">
+                <h2><?php echo esc_html($labels['certificates']); ?></h2>
                 <ul class="svpb-certs">
                 <?php foreach ($certs as $c) : ?>
                   <li><?php echo esc_html($c['course']); ?>
@@ -1597,8 +1971,10 @@ final class SVPB {
                 <?php endforeach; ?>
                 </ul>
               </section>
-            <section aria-label="Projects" id="projects">
-              <h2>Projects</h2>
+            <?php endif; ?>
+            <?php $section_html['certificates'] = ob_get_clean(); ob_start(); ?>
+            <section aria-label="<?php echo esc_attr($labels['projects']); ?>" id="projects">
+              <h2><?php echo esc_html($labels['projects']); ?></h2>
               <?php if (!$projects) : ?><p>No projects published yet.</p><?php endif; ?>
               <?php foreach ($projects as $pr) :
                 $pskills = json_decode((string) $pr['skills'], true) ?: [];
@@ -1609,17 +1985,17 @@ final class SVPB {
                 <h3><?php echo esc_html($pr['title']); ?></h3>
                 <?php if ($pr['date_label']) : ?><p class="svpb-p-date"><?php echo esc_html($pr['date_label']); ?></p><?php endif; ?>
                 <?php if ($pskills) : ?><div class="svpb-chips"><?php foreach ($pskills as $s) : ?><span><?php echo esc_html($s); ?></span><?php endforeach; ?></div><?php endif; ?>
-                <?php if (!empty($pr['metrics'])) : ?><p class="svpb-metrics">Result highlight, written by the student: <?php echo esc_html($pr['metrics']); ?></p><?php endif; ?>
+                <?php if (!empty($pr['metrics'])) : ?><p class="svpb-metrics">Result highlight: <?php echo esc_html($pr['metrics']); ?></p><?php endif; ?>
                 <?php if (!empty($pr['repo_language']) || !empty($pr['repo_stars'])) : ?>
                   <p class="svpb-repo-meta">GitHub project<?php echo !empty($pr['repo_language']) ? ' - ' . esc_html($pr['repo_language']) : ''; ?><?php echo !empty($pr['repo_stars']) ? ' - ' . (int) $pr['repo_stars'] . ' stars' : ''; ?></p>
                 <?php endif; ?>
-                <?php if (!empty($pr['image_url'])) : ?>
+                <?php if (!empty($pr['image_url']) && ($industry !== 'care' || $care_images_shown < 1)) : $care_images_shown++; ?>
                   <?php $img_att = attachment_url_to_postid($pr['image_url']); ?>
                   <img src="<?php echo esc_url($pr['image_url']); ?>" <?php if ($img_att) : ?>srcset="<?php echo esc_attr((string) wp_get_attachment_image_srcset($img_att, 'large')); ?>" sizes="(max-width: 700px) 100vw, 820px"<?php endif; ?> width="820" height="460" alt="Screenshot for <?php echo esc_attr($pr['title']); ?>" loading="lazy">
                 <?php endif; ?>
-                <?php $gallery = json_decode((string) ($pr['gallery'] ?? ''), true) ?: []; if ($gallery) : ?>
+                <?php $gallery = json_decode((string) ($pr['gallery'] ?? ''), true) ?: []; if ($industry === 'care') { $gallery = []; } if ($gallery) : ?>
                   <div class="svpb-gallery">
-                    <?php foreach (array_slice($gallery, 0, 8) as $gimg) : ?>
+                    <?php foreach (array_slice($gallery, 0, $industry === 'creative' ? 8 : 4) as $gimg) : ?>
                       <img src="<?php echo esc_url($gimg); ?>" width="400" height="180" alt="Project image for <?php echo esc_attr($pr['title']); ?>" loading="lazy">
                     <?php endforeach; ?>
                   </div>
@@ -1628,12 +2004,14 @@ final class SVPB {
                   <div class="svpb-embed-facade" data-embed="<?php echo esc_attr($pr['video_url']); ?>" data-title="Video for <?php echo esc_attr($pr['title']); ?>">
                     <button type="button" class="svpb-btn svpb-btn-primary svpb-embed-load">Load video</button>
                     <p class="svpb-hint">Loads from the video service only when you tap. It may set its own cookies.</p>
+                    <p class="svpb-embed-fallback"><a href="<?php echo esc_url($pr['video_url']); ?>" target="_blank" rel="noopener noreferrer">Open video in a new tab</a></p>
                   </div>
                 <?php endif; ?>
                 <?php if (!empty($pr['embed_url'])) : ?>
                   <div class="svpb-embed-facade svpb-embed-dashboard" data-embed="<?php echo esc_attr($pr['embed_url']); ?>" data-title="Dashboard for <?php echo esc_attr($pr['title']); ?>">
                     <button type="button" class="svpb-btn svpb-btn-primary svpb-embed-load">Load live dashboard</button>
-                    <p class="svpb-hint">Live dashboard published by the student with no private data. Loads only when you tap and may set its own cookies.</p>
+                    <p class="svpb-hint">Live dashboard published by the portfolio owner with no private data. Loads only when you tap and may set its own cookies.</p>
+                    <p class="svpb-embed-fallback"><a href="<?php echo esc_url($pr['embed_url']); ?>" target="_blank" rel="noopener noreferrer">Open dashboard in a new tab</a></p>
                   </div>
                 <?php endif; ?>
                 <?php foreach (preg_split('/\n\s*\n/', $case) as $para) : if (trim($para) !== '') : ?>
@@ -1645,6 +2023,7 @@ final class SVPB {
               </article>
               <?php endforeach; ?>
             </section>
+            <?php $section_html['projects'] = ob_get_clean(); ob_start(); ?>
             <section class="svpb-p-actions" aria-label="Share and contact" id="contact">
               <h2>Share this portfolio</h2>
               <div class="svpb-share-row">
@@ -1673,8 +2052,28 @@ final class SVPB {
               <?php endif; ?>
               <p class="svpb-report-row"><button type="button" class="svpb-textbtn" id="svpb-report" data-slug="<?php echo esc_attr($p['slug']); ?>">Report this page</button></p>
             </section>
+            <?php $section_html['contact'] = ob_get_clean(); foreach ($ind['order'] as $sec) { echo $section_html[$sec] ?? ''; } ?>
             <footer class="svpb-p-footer">
-              <p>Built with the <a href="<?php echo esc_url(home_url('/tools/portfolio-builder/')); ?>">Skillzversity Professional Portfolio Website Builder</a>, free for every profession.</p>
+              <div class="svpb-footer-main">
+                <div class="svpb-footer-brand">
+                  <a class="svpb-footer-logo" href="<?php echo esc_url(home_url('/')); ?>" aria-label="Skillzversity home"><img class="svpb-logo-on-dark" src="<?php echo esc_url(home_url('/wp-content/themes/skillzversity-theme/assets/img/logo-lockup-dark.png')); ?>" alt="Skillzversity" width="220" height="80" loading="lazy" decoding="async"><img class="svpb-logo-on-light" src="<?php echo esc_url(home_url('/wp-content/themes/skillzversity-theme/assets/img/logo-lockup-light.png')); ?>" alt="" aria-hidden="true" width="220" height="80" loading="lazy" decoding="async"><span>Professional portfolio</span></a>
+                  <p class="svpb-footer-person"><?php echo esc_html($p['name']); ?></p>
+                  <?php if ($p['role']) : ?><p class="svpb-footer-role"><?php echo esc_html($p['role']); ?></p><?php endif; ?>
+                </div>
+                <nav class="svpb-footer-nav" aria-label="Portfolio sections">
+                  <?php foreach ($nav_links as $link) : ?><a href="<?php echo esc_url($link[0]); ?>"><?php echo esc_html($link[1]); ?></a><?php endforeach; ?>
+                </nav>
+                <div class="svpb-footer-cta">
+                  <a class="svpb-footer-contact" href="#contact"><?php echo (!$p['hide_contact'] && empty($p['is_sample'])) ? 'Contact ' . esc_html($p['name']) : 'Share this portfolio'; ?></a>
+                  <p>Built with the <a href="<?php echo esc_url(home_url('/tools/portfolio-builder/')); ?>">Skillzversity Professional Portfolio Website Builder</a>, free for every profession.</p>
+                </div>
+              </div>
+              <?php echo self::theme_footer_switcher(); ?>
+              <div class="svpb-footer-base">
+                <span>Powered by <a href="<?php echo esc_url(home_url('/')); ?>">Skillzversity</a></span>
+                <span>&copy; <?php echo esc_html(gmdate('Y')); ?> <?php echo esc_html($p['name']); ?></span>
+                <a href="<?php echo esc_url(home_url('/privacy-policy/')); ?>">Privacy policy</a>
+              </div>
             </footer>
           </div>
         </main>
@@ -1714,10 +2113,20 @@ final class SVPB {
             f.src=box.getAttribute('data-embed');f.title=box.getAttribute('data-title')||'Embedded content';
             f.setAttribute('allowfullscreen','');f.setAttribute('referrerpolicy','strict-origin-when-cross-origin');
             f.setAttribute('sandbox','allow-scripts allow-same-origin allow-presentation');
-            box.innerHTML='';box.classList.add('svpb-embed');box.appendChild(f);
+            var help=document.createElement('p');help.className='svpb-hint';help.setAttribute('role','status');
+            help.textContent='Loading. If it stays blank, the service may be blocking embeds. Use the open in a new tab link below.';
+            box.innerHTML='';box.classList.add('svpb-embed');box.appendChild(f);box.parentNode.insertBefore(help,box.nextSibling);
+            f.addEventListener('load',function(){help.textContent='';});
           });});
-          var banner=document.querySelector('.sv-consent-banner, #sv-consent-banner, [class*=sv-consent][class*=banner]');
-          if(banner&&document.body.firstChild!==banner){document.body.insertBefore(banner,document.body.firstChild);}
+          var navLinks=[].slice.call(document.querySelectorAll('.svpb-p-nav a'));
+          function setActive(id){navLinks.forEach(function(a){var on=a.getAttribute('href')==='#'+id;a.classList.toggle('is-active',on);if(on){a.setAttribute('aria-current','true');}else{a.removeAttribute('aria-current');}});}
+          setActive('home');
+          if('IntersectionObserver' in window){var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting)setActive(e.target.id);});},{rootMargin:'-30% 0px -60% 0px'});navLinks.forEach(function(a){var t=document.querySelector(a.getAttribute('href'));if(t)io.observe(t);});}
+          document.addEventListener('DOMContentLoaded',function(){
+            var banner=document.querySelector('#sv-consent-banner');
+            var topbar=document.querySelector('.svpb-topbar');
+            if(banner&&topbar&&banner.previousElementSibling!==topbar){topbar.insertAdjacentElement('afterend',banner);}
+          });
         })();
         </script>
         <?php
@@ -1741,7 +2150,7 @@ final class SVPB {
         }
         self::standalone_head('Graduate Showcase | Skillzversity');
         echo '<main class="svpb-public svpb-theme-navy"><div class="svpb-wrap">';
-        echo '<h1>Graduate showcase</h1><p>Published student portfolios shared with consent.</p>';
+        echo '<h1>Graduate showcase</h1><p>Published professional portfolios shared with consent.</p>';
         if (!$rows) { echo '<p>No portfolios are on this showcase yet.</p>'; }
         echo '<div class="svpb-showcase-grid">';
         foreach ((array) $rows as $p) {
@@ -1750,7 +2159,7 @@ final class SVPB {
             if ($p['headline']) { echo '<p>' . esc_html($p['headline']) . '</p>'; }
             echo '</article>';
         }
-        echo '</div><footer class="svpb-p-footer"><p>Built with Skillzversity Career Tools.</p></footer></div></main>';
+        echo '</div><footer class="svpb-p-footer"><div class="svpb-footer-main"><div class="svpb-footer-brand"><a class="svpb-footer-logo" href="' . esc_url(home_url('/')) . '" aria-label="Skillzversity home"><img class="svpb-logo-on-dark" src="' . esc_url(home_url('/wp-content/themes/skillzversity-theme/assets/img/logo-lockup-dark.png')) . '" alt="Skillzversity" width="220" height="80" loading="lazy" decoding="async"><img class="svpb-logo-on-light" src="' . esc_url(home_url('/wp-content/themes/skillzversity-theme/assets/img/logo-lockup-light.png')) . '" alt="" aria-hidden="true" width="220" height="80" loading="lazy" decoding="async"><span>Professional portfolio</span></a></div><div class="svpb-footer-cta"><a class="svpb-footer-contact" href="' . esc_url(home_url('/tools/portfolio-builder/')) . '">Build your portfolio</a></div></div>' . self::theme_footer_switcher() . '<div class="svpb-footer-base"><span>Powered by <a href="' . esc_url(home_url('/')) . '">Skillzversity</a></span><span>&copy; ' . esc_html(gmdate('Y')) . ' Skillzversity</span><a href="' . esc_url(home_url('/privacy-policy/')) . '">Privacy policy</a></div></footer></div></main>';
         self::standalone_foot();
         exit;
     }
@@ -1763,7 +2172,7 @@ final class SVPB {
         $wrap = static function (string $text) use (&$lines): void {
             foreach (explode("\n", wordwrap($text, 92)) as $l) { $lines[] = $l; }
         };
-        if (!empty($p['is_sample'])) { $lines[] = 'Sample portfolio. This is an example, not a real student.'; $lines[] = ''; }
+        if (!empty($p['is_sample'])) { $lines[] = 'Sample portfolio. This is an example, not a real person.'; $lines[] = ''; }
         $wrap($p['name']);
         if ($p['role']) { $wrap($p['role']); }
         if ($p['headline']) { $wrap($p['headline']); }
@@ -1775,11 +2184,10 @@ final class SVPB {
         } elseif (!$p['hide_contact'] && !empty($p['contact_email'])) {
             $lines[] = 'Contact: use the contact form on the portfolio page.';
         }
-        $lines[] = 'This profile was written by the student. Only certificates in the verified section are checked by Skillzversity.';
         $lines[] = '';
         $bio = trim((string) ($p['bio_full'] ?: $p['bio_short']));
         if ($bio !== '') { $lines[] = 'About'; $wrap($bio); $lines[] = ''; }
-        if ($skills) { $wrap('Skills (written by the student): ' . implode(', ', $skills)); $lines[] = ''; }
+        if ($skills) { $wrap('Skills: ' . implode(', ', $skills)); $lines[] = ''; }
         if ($certs) {
             $lines[] = 'Verified Skillzversity certificates';
             foreach ($certs as $c) {
@@ -1791,7 +2199,7 @@ final class SVPB {
         foreach ($projects as $pr) {
             $wrap($pr['title']);
             if (!empty($pr['date_label'])) { $wrap($pr['date_label']); }
-            if (!empty($pr['metrics'])) { $wrap('Result highlight, written by the student: ' . $pr['metrics']); }
+            if (!empty($pr['metrics'])) { $wrap('Result highlight: ' . $pr['metrics']); }
             if (!empty($pr['repo_language']) || !empty($pr['repo_stars'])) {
                 $wrap('GitHub project' . (!empty($pr['repo_language']) ? ' - ' . $pr['repo_language'] : '') . (!empty($pr['repo_stars']) ? ' - ' . (int) $pr['repo_stars'] . ' stars' : ''));
             }

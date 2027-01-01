@@ -372,7 +372,7 @@ final class Output {
 				return html_entity_decode( $title, ENT_QUOTES, 'UTF-8' );
 			}
 		}
-		return get_bloginfo( 'name' );
+		return (string) apply_filters( 'sv_seo_og_image_alt', get_bloginfo( 'name' ), $image );
 	}
 
 	private static function clean_text_source( string $text, bool $strip_markup = true ): string {

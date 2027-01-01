@@ -1,3 +1,4 @@
+/* IRIS LOCKED PORTFOLIO STANDARD v1 (Chris, 2026-12-31): defaults Brand theme, classic serif headings, split hero; industry tailoring inside the standard. Replacement only with evidence, before/after, Iris gate pass and Chris approval. */
 (function () {
   'use strict';
   var cfg = window.SVPB || {};
@@ -46,6 +47,33 @@
   $('svpb-skill-list').innerHTML = skillIdeas.map(function (r) { return '<option value="' + esc(r) + '">'; }).join('');
 
   var state = { portfolio: null, certificates: [], courseProjects: [] };
+
+  /* Industry-tailored design (Chris, 2026-12-30). Care reference: Mom PSW
+     portfolio - one hero caring image, portrait, trust badges, text cards. */
+  var INDUSTRIES = {
+    care:{label:'Care, PSW and childcare',match:/psw|personal support|childcare|child care|nanny|babysitter|caregiver|care worker|home care|eldercare|infant|toddler/i,order:['about','skills','projects','certificates'],labels:{about:'About my care',skills:'Care skills and training',projects:'Care experience',certificates:'Verified certificates'},badges:'Lead with years of experience, CPR, first aid and current studies.',hero:'One warm hero image of you caring, plus your portrait. One children picture is enough; keep cards text-led, no gallery overload.',headline:'25+ years caring for infants to adolescents, CPR and first aid',skills:'Childcare, infant care, CPR, first aid',goal:'A live-out childcare role',title:'Care for two families in Canada',link:'Certificate or program link, optional',metrics:'Example: 25+ years, infants to adolescents',tools:'Childcare, child safety, first aid',problem:'What care did the family need?',did:'How did you care for the children day to day?'},
+    data:{label:'Data and technology',match:/data|excel|sql|power bi|python|developer|software|engineer|it support|cybersecurity|machine learning|tableau|dashboard|analyst/i,order:['projects','skills','about','certificates'],labels:{about:'About',skills:'Tools and skills',projects:'Projects and dashboards',certificates:'Verified certificates'},badges:'Lead with your strongest tools and one true result number.',hero:'A clean dashboard or project screenshot as the hero image; portrait beside your name.',headline:'Excel and SQL projects for small business teams',skills:'Excel, SQL, Power BI',goal:'A data analyst role in Toronto',title:'Sales dashboard in Excel',link:'GitHub, Tableau, Power BI, or live site link',metrics:'Example: 12 reports automated',tools:'Excel, pivot tables',problem:'The team could not see which products sold best...',did:'I cleaned the data and built a simple dashboard...'},
+    marketing:{label:'Marketing and sales',match:/marketing|sales|social media|seo|ads|advertising|brand|growth|retail|customer service|copywriting/i,order:['projects','about','skills','certificates'],labels:{about:'About',skills:'Marketing skills',projects:'Campaigns and results',certificates:'Verified certificates'},badges:'Lead with channels you run and a true result, such as growth or sales.',hero:'A campaign visual or a confident portrait; show proof early.',headline:'Friendly sales help that turns visitors into buyers',skills:'Sales, social media, customer service',goal:'A marketing or sales role',title:'Weekend sales display that sold out',link:'Shop, campaign or social media link',metrics:'Example: sales up 20 percent that month',tools:'POS, inventory, display',problem:'Slow products were not moving...',did:'I rebuilt the display and greeted every customer...'},
+    business:{label:'Business and admin',match:/admin|office|assistant|reception|virtual|finance|accounting|bookkeeping|human resources|project manager|operations|business analyst/i,order:['about','projects','skills','certificates'],labels:{about:'About',skills:'Office and business skills',projects:'Work highlights',certificates:'Verified certificates'},badges:'Lead with reliability proof: systems you run, volume you handle, tools you know.',hero:'A professional portrait; hero image optional and tidy, not busy.',headline:'Organized admin support that keeps offices running',skills:'Scheduling, Microsoft Office, record keeping',goal:'An admin assistant role',title:'Filing system for a busy office',link:'Document or portfolio link',metrics:'Example: cut search time from hours to minutes',tools:'Excel, email, calendars',problem:'Files were hard to find...',did:'I sorted, named, and indexed every file...'},
+    creative:{label:'Creative and design',match:/graphic|design|creative|photographer|videographer|writer|content|artist|illustrator|ui|ux|figma|canva/i,order:['projects','about','skills','certificates'],labels:{about:'About the artist',skills:'Creative skills',projects:'Selected work',certificates:'Verified certificates'},badges:'Lead with your craft and style; let the work speak first.',hero:'Your strongest piece as the large hero image; galleries welcome here.',headline:'Bold design that helps small brands get noticed',skills:'Graphic design, Canva, social media design',goal:'A design role or freelance clients',title:'Brand identity for a local shop',link:'Behance, Instagram or live work link',metrics:'Example: 30 designs delivered',tools:'Canva, Figma, Photoshop',problem:'What did the client need?',did:'How did you design it, step by step?'},
+    trades:{label:'Trades and services',match:/electrician|plumber|carpenter|mechanic|welder|technician|construction|cleaner|driver|warehouse|logistics|security|hospitality|cook|chef/i,order:['projects','skills','about','certificates'],labels:{about:'About',skills:'Trade skills',projects:'Jobs done',certificates:'Licences and verified certificates'},badges:'Lead with trade, years on the job, licence or safety training you truly hold.',hero:'One clear photo of finished work or you on the job, safely presented.',headline:'Reliable trade work, done safely and on time',skills:'Your trade, safety, customer service',goal:'A trades or services role',title:'Kitchen renovation completed',link:'Photo album or review link, optional',metrics:'Example: 50 jobs completed',tools:'Tools and materials you used',problem:'What was broken or needed doing?',did:'How did you do the job safely?'},
+    education:{label:'Education',match:/teacher|teaching|tutor|education|school|instructor|lecturer|classroom/i,order:['about','projects','skills','certificates'],labels:{about:'About my teaching',skills:'Teaching skills',projects:'Teaching highlights',certificates:'Verified certificates'},badges:'Lead with subjects, levels and a true student result.',hero:'A warm classroom-safe image or portrait; protect student privacy.',headline:'Helping students read, write, and pass with confidence',skills:'Lesson planning, classroom management, tutoring',goal:'A teaching role in Toronto',title:'Reading program for my class',link:'School page, video, or document link',metrics:'Example: 28 students improved reading levels',tools:'Lesson plans, Google Classroom',problem:'Many students were reading below grade level...',did:'I planned weekly reading groups and tracked progress...'},
+    healthcare:{label:'Healthcare',match:/nurse|nursing|healthcare|health|medical|clinic|pharmacy|dental|physiotherapy|patient/i,order:['about','skills','certificates','projects'],labels:{about:'About my practice',skills:'Clinical skills',projects:'Experience highlights',certificates:'Verified certificates'},badges:'Lead with role, setting and training you truly hold; never claim a licence you do not have.',hero:'A calm professional portrait; no patient images without consent.',headline:'Calm, reliable care support for patients and families',skills:'Patient care, record keeping, communication',goal:'A healthcare support role',title:'Patient intake support at a clinic',link:'Certificate or program link',metrics:'Example: supported 40 patients a week',tools:'Patient records, scheduling',problem:'Patients waited too long at intake...',did:'I organized intake forms and guided patients...'},
+    general:{label:'General professional',match:/$^/,order:['about','skills','projects','certificates'],labels:{about:'About',skills:'Skills',projects:'Projects',certificates:'Verified certificates'},badges:'Lead with your four strongest true skills.',hero:'A clear portrait, plus one hero image of your best work if you have it.',headline:'What you do and who you help',skills:'Your strongest skills',goal:'The job you want next',title:'Name of your best work or project',link:'Link to your work, if you have one',metrics:'Example: a true result with a number',tools:'Tools you used',problem:'What problem did you solve?',did:'What did you do, step by step?'}
+  };
+  function suggestIndustry(role, headline, skills) {
+    var hay = (role || '') + ' ' + (headline || '') + ' ' + (skills || '');
+    var keys = ['care','healthcare','education','data','marketing','creative','trades','business'];
+    for (var i = 0; i < keys.length; i++) { if (INDUSTRIES[keys[i]].match.test(hay)) return keys[i]; }
+    return 'general';
+  }
+  function currentIndustry() {
+    var sel = $('svpb-industry');
+    var v = sel ? sel.value : 'auto';
+    if (v && v !== 'auto' && INDUSTRIES[v]) return v;
+    return suggestIndustry($('svpb-role').value, $('svpb-headline').value, $('svpb-skills').value);
+  }
+
   var professionExamples = [
     { match: /teach|education|tutor|school/i, headline: 'Helping students read, write, and pass with confidence', skills: 'Lesson planning, classroom management, tutoring', goal: 'A teaching role in Toronto', title: 'Reading program for my class', link: 'School page, video, or document link', metrics: 'Example: 28 students improved reading levels', tools: 'Lesson plans, Google Classroom', problem: 'Many students were reading below grade level...', did: 'I planned weekly reading groups and tracked progress...' },
     { match: /health|nurse|care|medical|clinic/i, headline: 'Calm, reliable care support for patients and families', skills: 'Patient care, record keeping, communication', goal: 'A healthcare support role', title: 'Patient intake support at a clinic', link: 'Certificate or program link', metrics: 'Example: supported 40 patients a week', tools: 'Patient records, scheduling', problem: 'Patients waited too long at intake...', did: 'I organized intake forms and guided patients...' },
@@ -55,13 +83,16 @@
   ];
   var genericExamples = { headline: 'What you do and who you help', skills: 'Your strongest skills', goal: 'The job you want next', title: 'Name of your best work or project', link: 'Link to your work, if you have one', metrics: 'Example: a true result with a number', tools: 'Tools you used', problem: 'What problem did you solve?', did: 'What did you do, step by step?' };
   function examplesFor(role) {
-    for (var i = 0; i < professionExamples.length; i++) {
-      if (professionExamples[i].match.test(role || '')) return professionExamples[i];
-    }
-    return genericExamples;
+    return INDUSTRIES[currentIndustry()] || genericExamples;
   }
   function applyExamples() {
-    var ex = examplesFor($('svpb-role').value);
+    var indKey = currentIndustry();
+    var ex = INDUSTRIES[indKey];
+    var guide = $('svpb-industry-guide');
+    if (guide) guide.innerHTML = '<strong>' + esc(ex.label) + ' design.</strong> ' + esc(ex.hero) + '<br><span class="svpb-hint">Trust badges: ' + esc(ex.badges) + ' Sections: ' + ex.order.map(function (s) { return esc(ex.labels[s]); }).join(', ') + '.</span>';
+    var ph = $('svpb-projects-heading');
+    if (ph) ph.textContent = '2. Your ' + ex.labels.projects.toLowerCase();
+    document.querySelectorAll('.svpb-project h3').forEach(function (h, i) { h.textContent = ex.labels.projects.replace(/s$/, '') + ' ' + (i + 1); });
     $('svpb-headline').placeholder = ex.headline;
     $('svpb-skills').placeholder = ex.skills;
     $('svpb-bio-goal').placeholder = ex.goal;
@@ -88,7 +119,10 @@
     fd.append('action', 'svpb_' + action);
     fd.append('nonce', cfg.nonce);
     return fetch(cfg.ajax, { method: 'POST', body: fd, credentials: 'same-origin' })
-      .then(function (r) { return r.json().then(function (j) { j._status = r.status; return j; }); });
+      .then(function (r) { return r.text().then(function (t) {
+        try { var j = JSON.parse(t); j._status = r.status; return j; }
+        catch (e) { throw new Error('bad-response'); }
+      }); });
   }
 
   function projectCard(p, index) {
@@ -152,9 +186,9 @@
     return {
       name: $('svpb-name').value.trim(), role: $('svpb-role').value.trim(),
       headline: $('svpb-headline').value.trim(), location: $('svpb-location').value.trim(),
-      slug: $('svpb-slug').value.trim(), photoUrl: $('svpb-photo-url').value.trim(),
+      slug: $('svpb-slug').value.trim(), photoUrl: $('svpb-photo-url').value.trim(), heroImageUrl: ($('svpb-hero-url') ? $('svpb-hero-url').value.trim() : ''),
       skills: $('svpb-skills').value.split(',').map(function (s) { return s.trim(); }).filter(Boolean),
-      theme: $('svpb-theme').value, hideContact: $('svpb-hide-contact').checked,
+      theme: $('svpb-theme').value, industry: currentIndustry(), hideContact: $('svpb-hide-contact').checked,
       contactMode: $('svpb-contact-mode').value, contactEmail: $('svpb-contact-email').value.trim(),
       noindex: $('svpb-noindex').checked, showcaseConsent: $('svpb-showcase').checked,
       partner: ($('svpb-partner') ? $('svpb-partner').value.trim() : (cfg.partner || '')), partnerSet: !!$('svpb-partner'), projects: projects,
@@ -166,46 +200,71 @@
   }
   function preview() {
     var d = collect();
-    var theme = d.theme || 'navy';
-    var html = '<div class="svpb-public svpb-theme-' + esc(theme) + ' svpb-accent-' + esc(d.accent || 'orange') + ' svpb-font-' + esc(d.fontChoice || 'modern') + ' svpb-layout-' + esc(d.layoutChoice || 'classic') + '" style="padding:0;background:transparent">' +
-      '<nav class="svpb-p-nav" aria-hidden="true"><span>Home</span> <span>About</span> <span>Projects</span> <span>Certificates</span> <span>Contact</span></nav>' +
+    var theme = d.theme || 'navy'; if (theme === 'system') theme = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light'; if (['navy','light','dark'].indexOf(theme) < 0) theme = 'navy';
+    var ind = INDUSTRIES[d.industry] || INDUSTRIES.general;
+    var html = '<div class="svpb-public svpb-industry-' + esc(d.industry) + ' svpb-theme-' + esc(theme) + ' svpb-accent-' + esc(d.accent || 'orange') + ' svpb-font-' + esc(d.fontChoice || 'classic') + ' svpb-layout-' + esc(d.layoutChoice || 'split') + '" style="padding:0;background:transparent">' +
+      '<nav class="svpb-p-nav" aria-label="Portfolio sections preview"><span>Home</span>' +
+      ((d.bioFull || d.bioShort) ? '<span>' + esc(ind.labels.about) + '</span>' : '') +
+      '<span>' + esc(ind.labels.projects) + '</span>' +
+      (state.certificates.length ? '<span>Certificates</span>' : '') +
+      '<span>' + (d.hideContact ? 'Share' : 'Contact') + '</span></nav>' +
       '<header class="svpb-p-hero">' +
       (d.photoUrl ? '<img class="svpb-p-photo" src="' + esc(d.photoUrl) + '" alt="Photo of ' + esc(d.name || 'you') + '">' :
         '<div class="svpb-p-initial">' + esc((d.name || 'Y').charAt(0).toUpperCase()) + '</div>') +
       '<div><p class="svpb-preview-name" style="font-size:28px;font-weight:900;margin:0">' + esc(d.name || 'Your name') + '</p>' +
       (d.role ? '<p class="svpb-p-role">' + esc(d.role) + '</p>' : '') +
       (d.headline ? '<p class="svpb-p-headline">' + esc(d.headline) + '</p>' : '') +
+      (d.bioHeadline ? '<p class="svpb-p-bio-headline">' + esc(d.bioHeadline) + '</p>' : '') +
       (d.location ? '<p class="svpb-p-location">' + esc(d.location) + '</p>' : '') +
-      '</div></header>';
+      (d.skills.length ? '<div class="svpb-chips svpb-trust-badges">' + d.skills.slice(0, 4).map(function (s) { return '<span>' + esc(s) + '</span>'; }).join('') + '</div>' : '') +
+      '</div>' +
+      (d.heroImageUrl ? '<img class="svpb-p-hero-img" src="' + esc(d.heroImageUrl) + '" alt="' + esc(d.name || 'Portfolio') + ' hero image">' : '') +
+      '</header>';
+    var sec = { about: '', skills: '', certificates: '', projects: '' };
     if (d.bioFull || d.bioShort) {
-      html += '<section><p class="svpb-preview-h">About</p>' +
+      sec.about += '<section><p class="svpb-preview-h">' + esc(ind.labels.about) + '</p>' +
         (d.bioFull || d.bioShort).split(/\n\s*\n/).filter(Boolean).map(function (para) { return '<p>' + esc(para) + '</p>'; }).join('') + '</section>';
     }
     if (d.skills.length) {
-      html += '<section><p class="svpb-preview-h">Skills <span class="svpb-tag">written by the student</span></p><div class="svpb-chips">' +
+      sec.skills += '<section><p class="svpb-preview-h">' + esc(ind.labels.skills) + '</p><div class="svpb-chips">' +
         d.skills.map(function (s) { return '<span>' + esc(s) + '</span>'; }).join('') + '</div></section>';
     }
     if (state.certificates.length) {
-      html += '<section><p class="svpb-preview-h">Verified Skillzversity certificates</p><ul class="svpb-certs">' +
+      sec.certificates += '<section><p class="svpb-preview-h">' + esc(ind.labels.certificates) + '</p><ul class="svpb-certs">' +
         state.certificates.map(function (c) { return '<li>' + esc(c.course) + '</li>'; }).join('') + '</ul></section>';
     }
-    html += '<section><p class="svpb-preview-h">Projects</p>';
+    sec.projects += '<section><p class="svpb-preview-h">' + esc(ind.labels.projects) + '</p>';
+    if (!d.projects.some(function (p) { return p.title; })) sec.projects += '<p>No projects published yet.</p>';
+    var careImages = 0;
     d.projects.forEach(function (p) {
       if (!p.title) return;
       var caseText = p.caseStudy || [p.problem, p.did, p.result].filter(Boolean).join('\n\n');
-      html += '<article class="svpb-p-project">' +
-        (p.imageUrl ? '<img src="' + esc(p.imageUrl) + '" alt="Screenshot for ' + esc(p.title) + '">' : '') +
-        ((p.gallery && p.gallery.length) ? '<div class="svpb-gallery">' + p.gallery.map(function(g){return '<img src="' + esc(g) + '" alt="Project image for ' + esc(p.title) + '">';}).join('') + '</div>' : '') +
-        (p.metrics ? '<p class="svpb-metrics">' + esc(p.metrics) + '</p>' : '') +
+      var showImage = p.imageUrl && (d.industry !== 'care' || careImages < 1);
+      if (showImage) careImages++;
+      sec.projects += '<article class="svpb-p-project">' +
+        '<p class="svpb-preview-h">' + esc(p.title) + '</p>' +
+        (p.dateLabel ? '<p class="svpb-p-date">' + esc(p.dateLabel) + '</p>' : '') +
+        (p.skills.length ? '<div class="svpb-chips">' + p.skills.map(function (s) { return '<span>' + esc(s) + '</span>'; }).join('') + '</div>' : '') +
+        (p.metrics ? '<p class="svpb-metrics">Result highlight: ' + esc(p.metrics) + '</p>' : '') +
+        (showImage ? '<img src="' + esc(p.imageUrl) + '" alt="Screenshot for ' + esc(p.title) + '">' : '') +
+        ((p.gallery && p.gallery.length && d.industry !== 'care') ? '<div class="svpb-gallery">' + p.gallery.slice(0, d.industry === 'creative' ? 8 : 4).map(function(g){return '<img src="' + esc(g) + '" alt="Project image for ' + esc(p.title) + '">';}).join('') + '</div>' : '') +
         (p.embedUrl ? '<p class="svpb-hint">Live dashboard embed will show on your published site.</p>' : '') +
         (p.videoUrl ? '<p class="svpb-hint">Video will show on your published site.</p>' : '') +
-        '<p class="svpb-preview-h">' + esc(p.title) + '</p>' +
-        (p.skills.length ? '<div class="svpb-chips">' + p.skills.map(function (s) { return '<span>' + esc(s) + '</span>'; }).join('') + '</div>' : '') +
         caseText.split(/\n\s*\n/).filter(Boolean).map(function (para) { return '<p>' + esc(para) + '</p>'; }).join('') +
         (p.link ? '<p><span class="svpb-p-link">View project</span></p>' : '') +
         '</article>';
     });
-    html += '</section><footer class="svpb-p-footer"><p>Built with the Skillzversity Professional Portfolio Website Builder.</p></footer></div>';
+    sec.projects += '</section>';
+    ind.order.forEach(function (k) { html += sec[k] || ''; });
+    html += '<section><p class="svpb-preview-h">Share this portfolio</p>' +
+      (d.hideContact ? '<p class="svpb-hint">Contact is hidden. Employers will see share links only, not your email or a contact form.</p>'
+        : '<p class="svpb-hint">' + (d.contactMode === 'mailto' ? 'Employers will see a contact button with your email link.' : 'Employers will see a contact form. Your email stays hidden.') + '</p>') +
+      '</section>';
+    html += '<footer class="svpb-p-footer"><div class="svpb-footer-main"><div class="svpb-footer-brand"><span class="svpb-footer-logo"><span>Professional portfolio</span></span>' +
+      (d.name ? '<p class="svpb-footer-person">' + esc(d.name) + '</p>' : '') +
+      (d.role ? '<p class="svpb-footer-role">' + esc(d.role) + '</p>' : '') +
+      '</div><div class="svpb-footer-cta"><span class="svpb-footer-contact">Contact</span><p>Built with the Skillzversity Professional Portfolio Website Builder, free for every profession.</p></div></div>' +
+      '<div class="svpb-footer-base"><span>Powered by Skillzversity</span><span>Privacy policy</span></div></footer></div>';
     $('svpb-preview').innerHTML = html;
   }
   function bindProjects() {
@@ -315,8 +374,10 @@
     $('svpb-location').value = p.location || '';
     $('svpb-slug').value = p.slug || '';
     $('svpb-photo-url').value = p.photoUrl || '';
+    if ($('svpb-hero-url')) $('svpb-hero-url').value = p.heroImageUrl || '';
     $('svpb-skills').value = (p.skills || []).join(', ');
-    $('svpb-theme').value = p.theme || 'navy';
+    $('svpb-theme').value = (['system','navy','light','dark'].indexOf(p.theme) >= 0 ? p.theme : 'navy');
+    if ($('svpb-industry')) $('svpb-industry').value = p.industry || 'auto';
     $('svpb-hide-contact').checked = !!p.hideContact;
     $('svpb-contact-mode').value = p.contactMode || 'relay';
     $('svpb-contact-email').value = p.contactEmail || '';
@@ -326,14 +387,15 @@
     $('svpb-bio-short').value = p.bioShort || '';
     $('svpb-bio-full').value = p.bioFull || '';
     $('svpb-accent').value = p.accent || 'orange';
-    $('svpb-font').value = p.fontChoice || 'modern';
-    $('svpb-layout').value = p.layoutChoice || 'classic';
+    $('svpb-font').value = p.fontChoice || 'classic';
+    $('svpb-layout').value = p.layoutChoice || 'split';
     $('svpb-github-username').value = p.githubUsername || '';
     $('svpb-auto-reply').checked = !!p.autoReply;
     if ($('svpb-partner')) $('svpb-partner').value = p.partner || cfg.partner || '';
     var partnerBox = $('svpb-partner-box');
     if (partnerBox) partnerBox.hidden = !((p.partner || cfg.partner || ''));
     renderProjects(p.projects && p.projects.length ? p.projects : [{}]);
+    if (typeof syncContactFields === 'function') syncContactFields();
     applyExamples();
     renderStats(p);
     renderAnalytics();
@@ -456,34 +518,62 @@
       preview();
     }).catch(function (msg) { status(msg); });
   });
+  if ($('svpb-hero-file')) $('svpb-hero-file').addEventListener('change', function () {
+    if (!this.files.length) return;
+    upload(this.files[0]).then(function (url) {
+      $('svpb-hero-url').value = url;
+      status('Hero image added.');
+      preview();
+    }).catch(function (msg) { status(msg); });
+  });
+  function setBusy(on) {
+    ['svpb-save','svpb-publish','svpb-unpublish','svpb-delete'].forEach(function (id) {
+      var b = $(id); if (b) b.disabled = on;
+    });
+  }
   $('svpb-save').addEventListener('click', function () {
-    status('Saving...');
+    status('Saving...'); setBusy(true);
     post('save', collect()).then(function (j) {
-      if (j.success) { fill(j.data.portfolio); status(j.data.message); }
-      else status((j.data && j.data.message) || 'Saving did not finish.');
+      setBusy(false);
+      if (j.success) { dirty = false; fill(j.data.portfolio); status(j.data.message); }
+      else status(((j.data && j.data.message) || 'Saving did not finish.') + ' Your work is still here. Tap Save draft to try again.');
+    }).catch(function () {
+      setBusy(false);
+      status('Saving did not finish. Check your connection. Your work is still here. Tap Save draft to try again.');
     });
   });
   $('svpb-publish').addEventListener('click', function () {
-    status('Publishing...');
+    status('Publishing...'); setBusy(true);
     post('publish', collect()).then(function (j) {
-      if (j.success) { fill(j.data.portfolio); status(j.data.message); }
+      setBusy(false);
+      if (j.success) { dirty = false; fill(j.data.portfolio); status(j.data.message); }
       else {
-        status((j.data && j.data.message) || 'Publishing did not finish.');
+        status(((j.data && j.data.message) || 'Publishing did not finish.') + ' Your work is still here.');
         if (j.data && j.data.loginUrl) {
           $('svpb-share').innerHTML = '<a href="' + esc(j.data.loginUrl) + '">Log in free</a> or <a href="' + esc(cfg.registerUrl) + '">create a free account</a> to publish. Your draft will move into your account.';
         }
       }
+    }).catch(function () {
+      setBusy(false);
+      status('Publishing did not finish. Check your connection. Your work is still here. Tap Publish portfolio to try again.');
     });
   });
   $('svpb-unpublish').addEventListener('click', function () {
+    status('Unpublishing...'); setBusy(true);
     post('unpublish', {}).then(function (j) {
+      setBusy(false);
       if (j.success) { fill(j.data.portfolio); status(j.data.message); }
       else status((j.data && j.data.message) || 'Nothing to unpublish yet.');
+    }).catch(function () {
+      setBusy(false);
+      status('Unpublishing did not finish. Check your connection and try again.');
     });
   });
   $('svpb-delete').addEventListener('click', function () {
     if (!window.confirm('Delete your portfolio and its data? This cannot be undone.')) return;
+    setBusy(true);
     post('delete', {}).then(function (j) {
+      setBusy(false);
       if (j.success) {
         state.portfolio = null;
         app.querySelectorAll('input[type="text"],input[type="email"],textarea').forEach(function (el) { el.value = ''; });
@@ -492,10 +582,15 @@
         $('svpb-share').innerHTML = '';
         status(j.data.message);
       } else status((j.data && j.data.message) || 'Delete did not finish.');
+    }).catch(function () {
+      setBusy(false);
+      status('Delete did not finish. Check your connection and try again.');
     });
   });
 
   $('svpb-generate').addEventListener('click', function () {
+    var hasProjects = collect().projects.some(function (p) { return p.title; });
+    if (hasProjects && !window.confirm('Generate will replace the projects below with projects already on file. Your other fields stay. Continue?')) return;
     status('Generating your portfolio website...');
     post('generate', {}).then(function (j) {
       if (!j.success) { status('Generating did not finish.'); return; }
@@ -517,6 +612,8 @@
     }).catch(function(){ status('Generating did not finish. Your work is still here.'); });
   });
   $('svpb-bio-generate').addEventListener('click', function () {
+    var hasBio = $('svpb-bio-short').value.trim() || $('svpb-bio-full').value.trim();
+    if (hasBio && !window.confirm('Write my biography will replace your current bio headline, short bio and full bio. Continue?')) return;
     status('Writing your biography...');
     post('bio', {
       name: $('svpb-name').value.trim(), role: $('svpb-role').value.trim(),
@@ -562,16 +659,24 @@
 
   var dirty = false;
   app.addEventListener('input', function () {
-    dirty = true;
-    try { localStorage.setItem('svpb-autosave', JSON.stringify(collect())); } catch (e) {}
+    if (!dirty) { dirty = true; status('Unsaved changes. Tap Save draft to keep them.'); }
+    try {
+      var draft = collect(); delete draft.contactEmail;
+      localStorage.setItem('svpb-autosave', JSON.stringify(draft));
+    } catch (e) {}
   });
   window.addEventListener('beforeunload', function (e) {
     if (dirty) { e.preventDefault(); e.returnValue = ''; }
   });
-  ['svpb-save', 'svpb-publish'].forEach(function (id) {
-    $(id).addEventListener('click', function () { dirty = false; });
-  });
-  $('svpb-role').addEventListener('input', applyExamples);
+  function syncContactFields() {
+    var box = $('svpb-contact-fields');
+    if (box) box.hidden = $('svpb-hide-contact').checked;
+  }
+  $('svpb-hide-contact').addEventListener('change', function () { syncContactFields(); preview(); });
+  syncContactFields();
+  $('svpb-role').addEventListener('input', function () { applyExamples(); preview(); });
+  if ($('svpb-industry')) $('svpb-industry').addEventListener('change', function () { applyExamples(); preview(); });
+  applyExamples();
   var consentBanner = document.querySelector('.sv-consent-banner, #sv-consent-banner, [class*="sv-consent"][class*="banner"]');
   if (consentBanner && document.body.firstChild !== consentBanner) {
     document.body.insertBefore(consentBanner, document.body.firstChild);
@@ -616,5 +721,8 @@
     } else {
       renderProjects([{}]);
     }
-  }).catch(function () { renderProjects([{}]); });
+  }).catch(function () {
+    renderProjects([{}]);
+    status('Your saved portfolio did not load. Check your connection and refresh before editing, so you do not overwrite it.');
+  });
 })();
